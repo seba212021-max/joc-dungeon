@@ -94,7 +94,7 @@ case "vitrina":
     // scenele din spatele meniurilor
     let (s, c) = Demo.scene("tabara"), d = GameData.shared; var l = s.loadout; l.melee.rarity = .unic
     for (n, k, i) in [("erou", Showcase.Kind.hero, nil), ("fierar", .smith, Item(id: "x", def: "ciocan", rarity: .unic, power: 7)), ("negustor", .merchant, Item(id: "x", def: "placi", rarity: .rar, power: 7)), ("arc", .merchant, Item(id: "x", def: "arbaleta", rarity: .rar, power: 7))] as [(String, Showcase.Kind, Item?)] {
-        c.showcase = Showcase(kind: k, loadout: l, item: i); if n == "fierar" { c.startForging() }
+        c.showcase = Showcase(kind: k, loadout: l, item: i); if k != .hero { c.showcase!.zoom = 0.85 }; if n == "fierar" { c.startForging() }
         for _ in 0..<(n == "fierar" ? 50 : 90) { c.updateShowcase(1.0 / 60) }
         _ = d; let f = c.frame(s, aspect: 874.0 / 402); try! SoftwareRenderer.render(f, chunks: c.chunks, width: 874, height: 402).png().write(to: URL(fileURLWithPath: args[2] + "/v-" + n + ".png"))
     }

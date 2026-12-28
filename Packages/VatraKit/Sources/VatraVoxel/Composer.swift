@@ -400,7 +400,8 @@ public final class SceneComposer {
             put(lib.mesh("e_" + el.id), .move(w3(e.pos, m.height * sc + 0.02 + 0.03 * sin(time * 3))) * .rotY(el.id == "insetat" || el.id == "iute" ? yaw(e.facing) : time * 1.6) * .scale(sc), F4(1, 1, 1, 0), .zero)
             lights.append(PointLight(w3(e.pos, 1), radius: 3.2, color: c, intensity: 0.9)); if !reduceEffects, rng.chance(0.12) { mote(w3(e.pos, 0.2) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), c, size: 0.06, life: 0.8, up: 1.4) }
         }
-        if e.invulnerable > 0 { fx.x = 0.35 + 0.25 * sin(time * 30) }
+        if e.invulnerable > 0 { fx.x = max(fx.x, 0.07 + 0.06 * sin(time * 22)); fx.z = -0.8 } // schimbarea fazei: contur aprins, forma rămâne vizibilă
+        if id == "ocnasul", e.freezeT <= 0, e.frostT <= 0 { tint = F4(0.52, 0.47, 0.58, tint.w) } // sare umedă, mai închisă decât sala
         if e.boss != nil && e.state == .asleep { tint = F4(0.75, 0.75, 0.8, 0) }
         var lift: Float = 0
         if e.boss != nil, e.state == .windup, let b = e.boss, e.attack >= 0, b.phases[e.phase].attacks[e.attack].kind == .leap { let k = 1 - Float(e.t) / a.windMax; lift = k > 0.4 ? sin((k - 0.4) / 0.6 * .pi) * 2.6 : 0 }

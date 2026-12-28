@@ -234,7 +234,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         if let old = composer.showcase, old.kind == kind { s.angle = kind == .hero || old.item?.id == item?.id ? old.angle : 0 }
         // centrul coloanei din stânga, măsurat pe tot ecranul
         let w = max(UIScreen.main.bounds.width, UIScreen.main.bounds.height), wide = w >= 740
-        s.center = Float(((wide ? 62 : 12) + Self.stageWidth(kind) / 2) / w * 2 - 1); s.zoom = Float(Self.stageWidth(kind) / (kind == .hero ? 250 : 270)); composer.showcase = s
+        s.center = Float(((wide ? 62 : 12) + Self.stageWidth(kind) / 2) / w * 2 - 1); s.zoom = Float(Self.stageWidth(kind) / (kind == .hero ? 250 : 318)); composer.showcase = s
     }
     static func stageWidth(_ k: Showcase.Kind) -> CGFloat { let wide = max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) >= 740; return k == .hero ? (wide ? 250 : 180) : (wide ? 270 : 190) }
     func turn(_ d: CGFloat) { composer.showcase?.angle += Float(d) * 0.012 }

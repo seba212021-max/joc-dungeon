@@ -53,7 +53,7 @@ extension SceneComposer {
         if rng.chance(dt64 * (s.kind == .smith ? 16 : 6)) { mote(F3(r(-1.6, 1.6), r(0, 0.6), r(-1.3, 0.8)), F3(1, 0.6, 0.22), size: 0.022, life: 2.4, up: 0.4) }
         let i = s.item ?? s.loadout.melee; if i.rarity == .unic, rng.chance(dt64 * 9) { let at = s.kind == .hero ? F3(0.45, 1.2, 0.3) : itemSpot(s); mote(at + F3(r(-0.3, 0.3), r(-0.4, 0.4), r(-0.1, 0.3)), F3(1, 0.5, 0.12), size: 0.03, life: 0.8, up: 0.5) }
     }
-    private func itemSpot(_ s: Showcase) -> F3 { s.kind == .smith ? (forgeT >= 0 ? F3(0.42, 1.12, 0.45) : F3(0.5, 1.72, 0.45)) : F3(1.22, 1.3, 0.8) }
+    private func itemSpot(_ s: Showcase) -> F3 { s.kind == .smith ? (forgeT >= 0 ? F3(0.42, 1.12, 0.45) : F3(0.5, 1.72, 0.45)) : F3(0.52, 1.36, 0.95) }
 
     func showcaseFrame(_ s: Showcase, aspect: Float) -> RenderFrame {
         for i in buckets.indices { buckets[i].removeAll(keepingCapacity: true) }
@@ -70,8 +70,8 @@ extension SceneComposer {
         /// Obiectul mare, plutind și rotindu-se încet deasupra unui semn runic.
         func float(_ i: Item, _ at: F3) {
             let y = at + F3(0, 0.05 * sin(time * 1.6), 0), spin = Affine.rotY(sin(time * 0.6) * 0.7 + s.angle), d = i.definition(), c = rarityColor(i.rarity)
-            if d.slot == .armor { let m = lib.model("hero_" + d.style); var p = Pose(); p.time = time; _ = person(m, .move(y - F3(0, 0.62, 0)) * spin * .scale(0.72), p, rim: c) }
-            else { let id = lib.mesh("w_" + d.style), m = lib.meshes[id], e = m.hi - m.lo, k = 1.25 / max(e.x, e.y, e.z), flat = d.slot == .ranged && e.x > 0.5
+            if d.slot == .armor { let m = lib.model("hero_" + d.style); var p = Pose(); p.time = time; _ = person(m, .move(y - F3(0, 0.62, 0)) * spin * .scale(s.kind == .merchant ? 0.6 : 0.72), p, rim: c) }
+            else { let id = lib.mesh("w_" + d.style), m = lib.meshes[id], e = m.hi - m.lo, k = (s.kind == .merchant ? 1.0 : 1.25) / max(e.x, e.y, e.z), flat = d.slot == .ranged && e.x > 0.5
                 let lying: Affine = .rotX(-1.2) * .rotZ(0.9), turn: Affine = forgeT >= 0 && s.kind == .smith ? lying : spin
                 let show: Affine = flat ? .rotX(1.05) : Affine.rotZ(d.slot == .melee ? -0.6 : -0.2) * Affine.rotY(d.slot == .ranged ? 1.35 : 0.2)
                 let fit: Affine = Affine.scale(k) * Affine.move((m.lo + m.hi) * -0.5), t: Affine = Affine.move(y) * turn * show * fit
@@ -95,7 +95,7 @@ extension SceneComposer {
             if forgeT >= 0, forgeHits < 3 || forgeT < 1.3 { p.attack = min(0.99, (forgeT / 0.42).truncatingRemainder(dividingBy: 1)); p.combo = 2; p.style = "hammer" }
             let a = person(lib.model("fierar"), .move(-0.42, 0, -0.15) * .rotY(0.55), p, rim: F3(1, 0.55, 0.2)); if forgeT >= 0 { buckets[lib.mesh("w_hammer")].append(Instance(a.hand * .rotX(2.4) * .scale(0.75), tint: one, fx: F4(0, 0, 0.6, 0))) }
         case .merchant:
-            _ = person(lib.model("negustor"), .move(-0.42, -0.2, -0.5) * .rotY(0.18 + 0.12 * sin(time * 0.5)), p, rim: F3(1, 0.75, 0.35)); put("taraba", .move(-0.42, 0, 0.1) * .scale(0.95)); put("soclu", .move(1.22, 0, 0.75) * .scale(0.95))
+            _ = person(lib.model("negustor"), .move(-0.42, -0.12, -0.45) * .rotY(0.18 + 0.12 * sin(time * 0.5)), p, rim: F3(1, 0.75, 0.35)); put("taraba", .move(0, 0, 0.1))
         }
         if let i = s.item, s.kind != .hero { float(i, itemSpot(s)) }
         for q in particles { let f = min(1, q.life / (q.max * 0.5)); buckets[0].append(Instance(.move(q.p) * .rotY(q.spin * q.life) * .scale(q.size * f), tint: F4(q.c.x, q.c.y, q.c.z, q.e))) }

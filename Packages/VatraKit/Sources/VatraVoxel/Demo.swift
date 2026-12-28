@@ -27,7 +27,7 @@ public enum Demo {
             facing = !s.enemies.contains { $0.state != .asleep && $0.pos.distance(s.hero.pos) < 4 && $0.pos.x + $0.pos.y > s.hero.pos.x + s.hero.pos.y + ($0.boss == nil ? 0.9 : -0.8) }
             let ready: Bool = switch effect[0] {
             case "tabara": k > 90
-            case "boss": s.bossActive && s.bossPhaseIndex >= 1 && s.telegraphs.contains { $0.t > $0.duration * 0.55 } && (facing || bossT > 4500)
+            case "boss": s.bossActive && s.bossPhaseIndex >= 1 && !s.enemies.contains { $0.boss != nil && ($0.invulnerable > 0 || $0.freezeT > 0 || $0.frostT > 0) } && s.telegraphs.contains { $0.t > $0.duration * 0.55 } && (facing || bossT > 4500)
             case "start": k > 60
             case "cufar": seen >= 0 && k > seen + 26
             case "nivel", "efect", "relicva", "vatra", "vindecare": foes >= 1 && k > 300 && facing && !s.hero.swinging
