@@ -68,9 +68,9 @@ public enum Textures {
             if v == 2, abs(X - 16) < 4, abs(Y - 20) < 4, abs(X - 16) + abs(Y - 20) > 3 { t.c = hex(0xC070FF); t.glow = 0.55 }
         case .saltBrick: // straturi de sare, linii ondulate
             let w = Y + 2.5 * sin(X * 0.39 + Float(v) * 2) + 3 * n4, band = Int(w / 4), id = hash(band + 40, s)
-            t.c = mix(hex(0xB07E88), hex(0xD8B4B0), id) * (0.80 + 0.16 * n8 + 0.08 * grain); t.h = 0.4 + 0.4 * id
+            t.c = mix(hex(0x6E4960), hex(0x87697C), id) * (0.80 + 0.16 * n8 + 0.08 * grain); t.h = 0.4 + 0.4 * id
             if w.truncatingRemainder(dividingBy: 4) < 0.9 { t.c *= 0.8; t.h -= 0.2 }
-            if grain > 0.95 { t.c = F3(1, 0.96, 0.94); t.gloss = 1 } else { t.gloss = 0.35 }
+            if grain > 0.985 { t.c = F3(0.86, 0.72, 0.78); t.gloss = 1 } else { t.gloss = 0.35 }
             if crack(0.4, 0.035) { t.c *= 0.62 }
         case .moss, .algae:
             let k = n8 * 0.55 + n4 * 0.45, a: UInt32 = l == .moss ? 0x2C4A2C : 0x1B4C48, b: UInt32 = l == .moss ? 0x5F8A42 : 0x3F8C7A
@@ -88,8 +88,8 @@ public enum Textures {
             if (x + off) % 26 == 0 { t.c *= 0.4; t.h = 0.1 }; if (x + off) % 26 == 3 && (y % 8 == 2 || y % 8 == 5) { t.c = hex(0x3A3038); t.gloss = 0.7 }
         case .salt: // sare bătătorită
             let k = cells(X, Y, 3, s)
-            t.c = mix(hex(0x8E6A74), hex(0xBC9A9A), 0.5 * hash(k.id, s) + 0.4 * n8 + 0.1 * grain); t.h = 0.45 + 0.3 * n8; t.gloss = 0.3
-            if k.edge < 0.06 { t.c *= 0.72; t.h = 0.1 }; if grain > 0.965 { t.c = F3(1, 0.95, 0.94); t.gloss = 1 }
+            t.c = mix(hex(0x583D52), hex(0x755A6C), 0.5 * hash(k.id, s) + 0.4 * n8 + 0.1 * grain); t.h = 0.45 + 0.3 * n8; t.gloss = 0.3
+            if k.edge < 0.06 { t.c *= 0.72; t.h = 0.1 }; if grain > 0.988 { t.c = F3(0.86, 0.72, 0.78); t.gloss = 1 }
         case .basalt: // lespezi neregulate
             let k = cells(X, Y, 3, s)
             t.c = mix(hex(0x4E464E), hex(0x6E6168), hash(k.id, s) * 0.8 + 0.25 * n8) * (0.9 + 0.16 * grain); t.h = 0.5 + 0.25 * hash(k.id, s) + 0.1 * n8; t.gloss = 0.28

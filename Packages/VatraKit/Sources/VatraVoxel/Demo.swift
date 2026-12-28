@@ -38,11 +38,12 @@ public enum Demo {
         }
         // momente cerute anume: se pornește efectul și se lasă să ajungă la vârf
         func play(_ e: [SimEvent], _ sec: Double) { c.consume(e, s); for _ in 0..<Int(sec * 60) { c.update(dt, s) }; _ = c.consumeHitStop(1) }
-        let ahead = s.hero.pos + Vec2(-1.5, -0.6)
+        // în fața eroului, pe podea liberă, spre cameră dacă se poate
+        let ahead = s.hero.pos + ([Vec2(1.7, 1.1), Vec2(1.8, -0.8), Vec2(-0.8, 1.8), Vec2(-1.7, 0.4), Vec2(0.4, -1.7), Vec2(-1.5, -0.6)].first { o in (1...6).allSatisfy { s.dungeon.walkable(s.hero.pos + o * (Double($0) / 5)) } } ?? Vec2(0, 0))
         switch effect[0] {
         case "nivel": c.celebrate(s); play([], 0.55)
         case "vatra": play([.hearthLit(pos: ahead, count: 1)], 0.5)
-        case "efect": let el: Element = switch effect.last { case "gheata": .frost; case "otrava": .poison; case "fulger": .lightning; case "umbra": .shadow; case "lumina": .light; case "izbitura": .physical; default: .fire }; play([.explosion(pos: ahead, radius: 1.9, element: el)], 0.22)
+        case "efect": let el: Element = switch effect.last { case "gheata": .frost; case "otrava": .poison; case "fulger": .lightning; case "umbra": .shadow; case "lumina": .light; case "izbitura": .physical; default: .fire }; play([.explosion(pos: ahead, radius: 1.9, element: el)], el == .lightning ? 0.1 : el == .poison ? 0.45 : 0.22)
         case "vindecare": play([.potion], 0.3)
         case "relicva": play([.relic(id: effect.count > 1 ? effect[1] : "corn", pos: s.hero.pos, radius: 2.6)], 0.25)
         default: break

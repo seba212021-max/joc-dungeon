@@ -33,7 +33,7 @@ extension SceneComposer {
             for k in 0..<(strong ? 9 : 2) { let a = r(0, 6.283), q = rad * r(0, 0.85); mark(Mark(kind: FX.dome, p: w3(p, r(0.1, 0.5)) + F3(cos(a) * q, 0, sin(a) * q), r0: 0.03, r1: r(0.13, 0.3), dur: r(0.4, 0.8), c: F3(0.55, 1, 0.2), a: 0.95, w: 1, height: r(0.2, 0.6), delay: Float(k) * 0.05, hold: 0.85)) }
             if n > 0 { mark(Mark(kind: FX.fog, p: w3(p, 0.05), r0: rad * 0.5, r1: rad * 1.25, dur: 3, c: F3(0.32, 0.62, 0.08), a: 0.95, z: r(0, 9), add: false)); mark(Mark(kind: FX.fog, p: w3(p, 0.5), r0: rad * 0.5, r1: rad * 1.3, dur: 1.4, c: F3(0.5, 0.95, 0.15), a: 0.55, z: r(0, 9))) }
         case .lightning:
-            if n > 0 || rng.chance(0.4) { let q = w3(p, 0.1); bolts.append(Bolt(pts: [q + F3(r(-0.6, 0.6), strong ? 5 : 2.4, r(-0.6, 0.6)), q], t: 0, dur: 0.22, c: F3(0.55, 0.72, 1), width: strong ? 0.13 : 0.06, jag: 0.35)) }
+            if n > 0 || rng.chance(0.4) { let q = w3(p, 0.1); bolts.append(Bolt(pts: [q + F3(r(-0.6, 0.6), strong ? 5 : 2.4, r(-0.6, 0.6)), q], t: 0, dur: strong ? 0.34 : 0.2, c: F3(0.55, 0.72, 1), width: strong ? 0.17 : 0.06, jag: 0.35)) }
             mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: rad * 0.3, r1: rad * (strong ? 1 : 0.7), dur: strong ? 0.9 : 0.35, c: F3(0.6, 0.72, 1), a: 0.9, z: 1, spin: 6))
             if n > 0 { mark(Mark(kind: FX.disc, p: w3(p, 0.032), r0: rad * 0.5, r1: rad * 0.6, dur: 2.6, c: F3(0.02, 0.02, 0.06), a: 0.55, add: false)) }
         case .shadow:

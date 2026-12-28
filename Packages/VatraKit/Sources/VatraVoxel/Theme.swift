@@ -28,9 +28,9 @@ public struct Theme: Sendable {
                   sun: hex(0xD4EEFF), sunPower: 0.95, sky: hex(0x4C82AC), ground: hex(0x1E4458), fog: hex(0x15405A), fogDensity: 0.8, abyss: hex(0x061C2B), mist: hex(0x5FA8C8), mistAmount: 0.45,
                   shade: F3(0.78, 0.94, 1.14), glow: F3(0.98, 1.03, 1.02), caustics: 1.0, liquidGlow: 0.55, wallHeight: 2.8, patchiness: 0.42, cloth: 0x1F5C86, clothTrim: 0xBFE8F0)
         case "ocna":
-            Theme(floor: hex(0xB08C90), floorAlt: hex(0xC6A8A6), wall: hex(0xB48890), wallTop: hex(0xD8C4C2), accent: hex(0xFF9FB4), light: hex(0xFFAE5C), liquid: hex(0x4FC9C0),
+            Theme(floor: hex(0x7A5A6C), floorAlt: hex(0x8A6C7C), wall: hex(0x745468), wallTop: hex(0x94788A), accent: hex(0xFF9FB4), light: hex(0xFFAE5C), liquid: hex(0x4FC9C0),
                   base: .salt, patch: .dirt, path: .planks, walls: .saltBrick, wallsAlt: .saltBrick, top: .salt, trim: .planks, trimTint: F3(1, 1, 1),
-                  sun: hex(0xFFD8BC), sunPower: 0.95, sky: hex(0x9276A4), ground: hex(0x6A4450), fog: hex(0x5E3A54), fogDensity: 0.72, abyss: hex(0x24122A), mist: hex(0xC898A8), mistAmount: 0.36,
+                  sun: hex(0xFFD8BC), sunPower: 0.98, sky: hex(0x8070A8), ground: hex(0x6A4450), fog: hex(0x5E3A54), fogDensity: 0.72, abyss: hex(0x24122A), mist: hex(0xC898A8), mistAmount: 0.36,
                   shade: F3(0.92, 0.88, 1.12), glow: F3(1.05, 1.0, 0.94), liquidGlow: 0.35, wallHeight: 3.0, patchiness: 0.35, cloth: 0xA84A58, clothTrim: 0xF4DCD0)
         case "forja":
             Theme(floor: hex(0x645862), floorAlt: hex(0x524A56), wall: hex(0x564A56), wallTop: hex(0x746470), accent: hex(0xFF7A2A), light: hex(0xFF8A34), liquid: hex(0xFF6A1E),
