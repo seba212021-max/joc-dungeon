@@ -7,7 +7,7 @@ import VatraVoxel
 final class Renderer {
     let device: MTLDevice
     private let queue: MTLCommandQueue
-    private let main, shadow, ghost, blend, additive, bright, blur, final: MTLRenderPipelineState
+    private let main, shadow, ghost, blend, additive, bright, blur, compose: MTLRenderPipelineState
     private let depthWrite, depthRead, depthGreater: MTLDepthStencilState
     private let textures: MTLTexture
     private let libVertices, libIndices: MTLBuffer
@@ -53,7 +53,7 @@ final class Renderer {
         shadow = try pipe("v_shadow", nil, .invalid, depth: true, samples: 1)
         bright = try pipe("v_quad", "f_bright", hdr, depth: false, samples: 1)
         blur = try pipe("v_quad", "f_blur", hdr, depth: false, samples: 1)
-        final = try pipe("v_quad", "f_final", pixelFormat, depth: false, samples: 1)
+        compose = try pipe("v_quad", "f_final", pixelFormat, depth: false, samples: 1)
         func ds(_ c: MTLCompareFunction, _ w: Bool) throws -> MTLDepthStencilState { let d = MTLDepthStencilDescriptor(); d.depthCompareFunction = c; d.isDepthWriteEnabled = w; guard let r = device.makeDepthStencilState(descriptor: d) else { throw Failure.unavailable("adâncime") }; return r }
         depthWrite = try ds(.lessEqual, true); depthRead = try ds(.lessEqual, false); depthGreater = try ds(.greater, false)
 
@@ -193,7 +193,7 @@ final class Renderer {
             for _ in 0..<2 { for (a, b, d) in [(0, 1, SIMD2<Float>(1.4, 0)), (1, 0, SIMD2<Float>(0, 1.4))] { var dir = d; full(blur, from: [half[a]], to: half[b]) { $0.setFragmentBytes(&dir, length: 8, index: 0) } } }
         }
         if let drawable = view.currentDrawable {
-            full(final, from: [resolved, half[0]], to: drawable.texture) { $0.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0) }
+            full(compose, from: [resolved, half[0]], to: drawable.texture) { $0.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0) }
             cmd.present(drawable)
         }
         cmd.commit()
