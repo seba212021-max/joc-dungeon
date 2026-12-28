@@ -120,7 +120,8 @@ public struct Bot {
         let hearths = s.props.filter { $0.kind == .hearth && !$0.used && dist($0.pos) < .max }
         if let h = hearths.min(by: { dist($0.pos) < dist($1.pos) }) {
             // camera trebuie curățată înainte
-            if s.dungeon.rooms[h.room].contains(s.hero.pos), let e = s.enemies.filter({ $0.room == h.room }).min(by: { $0.pos.distance(s.hero.pos) < $1.pos.distance(s.hero.pos) }) {
+            // și un paznic ieșit pe hol se urmărește, altfel botul ezită la nesfârșit pe prag
+            if let e = s.enemies.filter({ $0.room == h.room }).min(by: { $0.pos.distance(s.hero.pos) < $1.pos.distance(s.hero.pos) }), s.dungeon.rooms[h.room].contains(s.hero.pos) || (e.state != .asleep && e.pos.distance(s.hero.pos) < 8) {
                 return reach(e) // pe lichid nu se poate merge: țintește cel mai apropiat tile accesibil
             }
             return h.pos.tile

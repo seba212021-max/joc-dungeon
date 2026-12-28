@@ -75,6 +75,12 @@
 | **Condițiile urmăresc doar faptele eroului**: dușmanii uciși de zonă sau de ei înșiși nu se pun | Un secret nu se pierde din întâmplare |
 | **În labirint, vetrele se aprind și cu paznicii în viață** | Labirintul e despre drum; se poate trece și pe furiș |
 | **Săgeata de drum alege doar puncte spre care se poate merge drept** | Un colț de zid oprea jucătorul care o urma întocmai |
+| „Povestea completă” = 3 renașteri și toate cele 10 zone pe toate cele 5 dificultăți | E tot ce are un capăt; Adâncul e fără sfârșit și nu se numără |
+| Durata se măsoară cu un jucător simulat: timpul misiunii ×1,5, plus 60 s de tabără între misiuni | Botul nu explorează și nu citește; un om da. Ținta e verificată de `CareerTests` |
+| XP mai greu (baza 185), relicve mai rare, iar raritatea aduce mai puțină putere | Prima renaștere venea după 2 ore, în loc de 4-6 |
+| Negustorul și cuferele din tabără nu trec de cel mai greu loc terminat în viața aceasta (+1) | Banii săreau peste zone: marfa creștea cu echipamentul, iar echipamentul cu marfa |
+| Furtul de viață are o rezervă: cel mult 8% deodată și 3,5% pe secundă | Armele largi cu Foame refăceau toată viața la fiecare lovitură |
+| Limita de triunghiuri a unei hărți în test: 250 000 | Zonele mari (Ghețarul, camerele secrete) au 240 000; ecranul desenează doar bucățile vizibile |
 - Un subagent care nu a scris codul a comparat cele 42 de capturi cu cererea de redesign; cele 20 de observații au fost reparate într-un singur lot.
 - Când bossul acoperă eroul, eroul se desenează în fața lui, pe aceeași rază a camerei. O plasă transparentă pe boss strica silueta bossului și tot nu arăta eroul.
 - Obiectivul și lecțiile stau în coloana din stânga, sub viață; mijlocul ecranului rămâne liber pentru luptă. Butoanele se estompează când au un dușman în spate.

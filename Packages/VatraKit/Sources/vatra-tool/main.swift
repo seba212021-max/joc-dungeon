@@ -4,6 +4,11 @@ import VatraVoxel
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let args = CommandLine.arguments
+/// Harta din jurul eroului: @ erou, e dușman, p obiect, ~ lichid, # zid.
+func drawMap(_ s: GameSim) {
+    let c = s.hero.pos.tile
+    for y in (c.y - 10)...(c.y + 10) { print(String((c.x - 14...c.x + 14).map { x -> Character in if x == c.x && y == c.y { return "@" }; if s.enemies.contains(where: { $0.alive && $0.pos.tile == IPoint(x, y) }) { return "e" }; if s.props.contains(where: { $0.pos.tile == IPoint(x, y) }) { return "p" }; let t = s.dungeon[x, y]; return t.walkable ? (t == .decor ? "," : ".") : t == .liquid ? "~" : t == .void ? " " : "#" })) }
+}
 switch args.count > 1 ? args[1] : "" {
 case "balance":
     let d = GameData.shared
@@ -35,6 +40,7 @@ case "cariera":
             let (r, s) = BotRun.play(b.mission, loadout: b.loadout, skill: sk, limit: 1500)
             print("   BLOCAT \(b.mission.key) seed \(b.mission.seed) la reluare \(r.outcome) \(Int(r.time)) s, \([b.loadout.melee, b.loadout.ranged, b.loadout.armor].map { "\($0.def) \($0.activeRunes)" }) \(b.loadout.relics.compactMap { $0 })")
             print("     erou \(s.hero.pos) hp \(Int(s.hero.hp))/\(Int(s.stats.maxHP)) boss \(s.bossActive) vetre \(s.hearthsLit) țel \(String(describing: s.guidance()))")
+            print("     de făcut: \(s.props.filter { !$0.used && ($0.kind == .hearth || $0.kind == .chest || $0.kind == .exit) }.map { "\($0.kind) \($0.pos.tile)" }) în joc: \(s.dungeon[s.hero.pos.tile]) săgeți \(s.hero.arrows) zone \(s.zones.filter { $0.pos.distance(s.hero.pos) < 4 }.count) raze \(s.beams.count)"); drawMap(s)
             for e in s.enemies.sorted(by: { $0.pos.distance(s.hero.pos) < $1.pos.distance(s.hero.pos) }).prefix(4) { print("     \(e.def.id) \(e.state) hp \(Int(e.hp))/\(Int(e.maxHP)) \(e.pos) \(e.natures.map(\.id)) invulnerabil \(e.invulnerable) \(s.dungeon[e.pos.tile])") }
         }
         if args.count > 6 { for (m, h) in c.marks { switch m { case .zone(let z, let x): print("   \(String(format: "%5.2f", h)) h  \(z) \(x)"); case .rebirth(let q): print("   \(String(format: "%5.2f", h)) h  RENAȘTERE \(q)"); case .level(let l): if l % 5 == 0 { print("   \(String(format: "%5.2f", h)) h  nivel \(l)") } } } }
@@ -113,8 +119,7 @@ case "trace":
             print(String(format: "%.1f erou %.2f %.2f mers %.2f %.2f", s.time, s.hero.pos.x, s.hero.pos.y, i.move.x, i.move.y), "vel \(s.hero.vel.length) rost \(s.hero.rollT) atac \(i.attack) trage \(i.shoot) cd \(s.hero.shootCD) țintă \(s.dungeon[s.hero.pos.tile]) zone \(s.zones.map { "\($0.kind) \($0.life)" }) tele \(s.telegraphs.count)", "obiectiv", b.objective(s).map { "\($0.x),\($0.y)" } ?? "-", s.enemies.filter { $0.alive && $0.state != .asleep }.map { String(format: "%@ %@ %.2f %.2f", $0.def.id, "\($0.state)", $0.pos.x, $0.pos.y) }.prefix(4))
         }
     }
-    let c = s.hero.pos.tile
-    for y in (c.y - 10)...(c.y + 10) { print(String((c.x - 14...c.x + 14).map { x -> Character in if x == c.x && y == c.y { return "@" }; if s.enemies.contains(where: { $0.alive && $0.pos.tile == IPoint(x, y) }) { return "e" }; if s.props.contains(where: { $0.pos.tile == IPoint(x, y) }) { return "p" }; let t = s.dungeon[x, y]; return t.walkable ? (t == .decor ? "," : ".") : t == .liquid ? "~" : t == .void ? " " : "#" })) }
+    drawMap(s)
 case "skill":
     // rata de victorie pe dificultate, la abilitatea dată
     let d = GameData.shared, n = args.count > 2 ? Int(args[2])! : 150, skill = args.count > 3 ? Double(args[3])! : 0.5
