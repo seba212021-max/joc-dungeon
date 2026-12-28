@@ -74,37 +74,37 @@ Se bifează doar cu captura care dovedește.
 - [x] 1.4 texturi 32×32 color, variante, relief, luciu → lupta-*
 - [x] 1.5 lavă și apă → lupta-forja, lupta-cisterne; mișcarea se vede doar în joc
 - [x] 1.6 element unic în fiecare zonă → lupta-galerii, -cisterne, -ocna, -forja, -bolta
-- [ ] 1.7 tabăra primitoare, care evoluează
+- [x] 1.7 tabăra primitoare, care evoluează → 01-tabara, 13-titlu; evoluția pe zone: previzualizarea `tabara`
 ### Personaje
 - [x] 2.1 armuri cu siluetă proprie → inventar, tabara, lupta-*
 - [x] 2.2 dușmani clari, elite cu aură și detalii → lupta-*
-- [ ] 2.3 Meșterul Zgură separat de fundal, faze vizibile
-- [ ] 2.4 flash scurt la lovire
-- [ ] 2.5 arma din tabără
-- [ ] 2.6 arme rare și unice fermecate
-- [ ] 2.7 animații: anticipare, urmărire, pelerină, apariții, morți
+- [x] 2.3 Meșterul Zgură separat de fundal, faze vizibile → 03-boss
+- [x] 2.4 flash scurt la lovire → 02-lupta, 20-boss-ocna
+- [x] 2.5 arma din tabără → 01-tabara: în tabără arma stă pe spate, nu în mână
+- [x] 2.6 arme rare și unice fermecate → 04-inventar, 06-fierar
+- [x] 2.7 animații: anticipare, urmărire, pelerină, apariții, morți → fazele din 02, 08, 09, 19; mișcarea în sine se vede doar pe telefon
 ### Lumină și VFX
 - [x] 3.1 umbre moi, ocluzie, volumetrie, ceață, gradare, bloom controlat → tabara, lupta-*
-- [ ] 3.2 cercuri runice de avertizare
+- [x] 3.2 cercuri runice de avertizare → 03-boss, 18-boss-galerii, 20-boss-ocna
 - [x] 3.3 dâre de armă în straturi → lupta, lupta-bolta
-- [ ] 3.4 efecte elementare și de relicvă în trei timpi
-- [ ] 3.5 prada rară, cufărul, numerele de daune, criticul
+- [x] 3.4 efecte elementare și de relicvă în trei timpi → 24-foc, 25-gheata, 26-otrava, 27-fulger, 28-vindecare
+- [x] 3.5 prada rară, cufărul, numerele de daune, criticul → 21-cufar, 03-boss
 - [x] 3.6 momente mari: vatră, nivel nou, intrarea și moartea bossului → nivel, vatra
 ### HUD
-- [ ] 4.1 butoane compacte și transparente, cameră mutată
+- [x] 4.1 butoane compacte și transparente, cameră mutată → 02-lupta, 22-nivel, 27-fulger
 - [x] 4.2 rame de bronz cu stări și puls → lupta
 - [x] 4.3 set unitar de iconițe → lupta, inventar
 - [x] 4.4 joystick runic → lupta
 - [x] 4.5 rame pentru vitale, vieți, monede; bara bossului cu portret; fără simboluri Apple → lupta, boss
 ### Meniuri
 - [x] 5.1 sistem comun de panouri, titluri, separatoare → toate meniurile
-- [ ] 5.2 inventar cu erou 3D pe piedestal
-- [ ] 5.3 fierar și negustor
-- [ ] 5.4 harta ilustrată
+- [x] 5.2 inventar cu erou 3D pe piedestal → 04-inventar
+- [x] 5.3 fierar și negustor → 06-fierar, 07-negustor
+- [x] 5.4 harta ilustrată → 05-harta
 - [x] 5.5 titlu, încărcare, setări, pauză, rezultat, tutorial, tranziții → titlu, setari, pauza, rezultat, tutorial
 ### Ceas
 - [x] 6.1 arena umple ecranul → ceas-2-arena, ceas42-2-arena
-- [ ] 6.2 meniul și echipamentul încap
+- [x] 6.2 meniul și echipamentul încap → ceas-1, ceas-3, ceas42-1, ceas42-3
 - [x] 6.3 personajele se separă de fundal → ceas-5-arena-bolta
 - [x] 6.4 simboluri de avertizare → ceas-2-arena
-- [ ] 6.5 butonul mare, barele, sprite-urile noi
+- [x] 6.5 butonul mare, barele, sprite-urile noi → ceas-2, ceas-5, ceas-6
