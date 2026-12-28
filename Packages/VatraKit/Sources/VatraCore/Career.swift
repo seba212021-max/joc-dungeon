@@ -19,7 +19,7 @@ public struct Career: Sendable {
     /// Cea mai lungă pauză, în minute, fără nivel, zonă, relicvă sau obiect mai bun.
     public var longestWall = 0.0, wallAt = ""
     /// Misiunile pe care botul nu le-a dus la capăt în 25 de minute.
-    public var blocked: [MissionConfig] = []
+    public var blocked: [(mission: MissionConfig, loadout: Loadout)] = []
     private var news = 0.0, rng: SeededRNG, style: Style, stuck = 0
     public init(seed: UInt64, style: Style = Style()) { rng = SeededRNG(seed: seed); self.style = style; save.tutorialDone = true; save.refreshMerchant(seed: seed) }
 
@@ -53,7 +53,7 @@ public struct Career: Sendable {
     public mutating func step(top: Int) {
         let m = choose(top), before = save, (run, sim) = BotRun.play(m, loadout: save.loadout, skill: style.skill, limit: 1500)
         hours += (run.time * style.pace + style.camp) / 3600; missions += 1
-        if run.outcome == .running { blocked.append(m) }
+        if run.outcome == .running { blocked.append((m, before.loadout)) }
         for r in sim.drainRewards() { save.apply(r) }
         save.kills += sim.kills
         if run.outcome == .victory { save.missionCompleted(m, seed: rng.next()); stuck = 0 } else { defeats += 1; stuck += 1 }

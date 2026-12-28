@@ -1,13 +1,13 @@
 {
-  "growth": 1.07, "maxLevel": 100, "xpBase": 90, "xpExponent": 1.45, "runePointsPerLevel": 1,
+  "growth": 1.07, "maxLevel": 100, "xpBase": 185, "xpExponent": 1.45, "runePointsPerLevel": 1,
   "hero": { "hp": 100, "speed": 5.0, "radius": 0.34, "regenDelay": 8, "regenPerSecond": 0.01,
     "rollCooldown": 1.7, "rollTime": 0.34, "rollSpeed": 12.5, "rollInvulnerable": 0.30,
     "potionHeal": 0.65, "potionCooldown": 24, "potionTime": 1.6, "arrowsStart": 24, "arrowsMax": 60,
     "essenceMax": 100, "comboWindow": 0.75, "comboDamage": [1.0, 1.12, 1.7], "lives": 3, "hurtInvulnerable": 0.35,
     "critChance": 0.05, "critDamage": 2.0, "assistRange": 3.4 },
-  "loot": { "enemyItemChance": 0.03, "eliteItemChance": 0.4, "relicChance": 0.22, "arrowChance": 0.24, "heartChance": 0.07,
-    "coinSpread": 0.35, "powerSpread": 2, "slotWeights": { "comun": [0.35, 0.45, 0.17, 0.03], "rar": [0, 0.35, 0.45, 0.2], "unic": [0, 0, 0.5, 0.5], "mitic": [0, 0, 0, 1] },
-    "rarityStat": { "comun": 1.0, "rar": 1.12, "unic": 1.25, "mitic": 1.38 }, "rarityPower": { "comun": 0, "rar": 1, "unic": 2, "mitic": 3 }, "tierCap": { "comun": 3, "rar": 3, "unic": 4, "mitic": 5 }, "rareRune": 0.3 },
+  "loot": { "enemyItemChance": 0.03, "eliteItemChance": 0.4, "relicChance": 0.12, "arrowChance": 0.24, "heartChance": 0.07,
+    "coinSpread": 0.35, "powerSpread": 1.5, "slotWeights": { "comun": [0.35, 0.45, 0.17, 0.03], "rar": [0, 0.35, 0.45, 0.2], "unic": [0, 0, 0.5, 0.5], "mitic": [0, 0, 0, 1] },
+    "rarityStat": { "comun": 1.0, "rar": 1.12, "unic": 1.25, "mitic": 1.38 }, "rarityPower": { "comun": 0, "rar": 0, "unic": 1, "mitic": 2 }, "tierCap": { "comun": 3, "rar": 3, "unic": 4, "mitic": 5 }, "rareRune": 0.3 },
   "economy": { "recycleCoins": { "comun": 8, "rar": 20, "unic": 55, "mitic": 260 }, "upgradeBase": 18, "upgradeGrowth": 1.09, "upgradeRarity": { "comun": 1.0, "rar": 1.4, "unic": 2.0, "mitic": 2.8 },
-    "merchantSlots": 6, "merchantPrice": { "comun": 45, "rar": 110, "unic": 290, "mitic": 1400 }, "relicPrice": 180, "merchantReroll": 25, "duplicateRelicCoins": 70, "campChestEvery": 3, "priceGrowth": 1.05 }
+    "merchantSlots": 6, "merchantPrice": { "comun": 45, "rar": 110, "unic": 290, "mitic": 1400 }, "relicPrice": 320, "merchantReroll": 25, "duplicateRelicCoins": 70, "campChestEvery": 3, "priceGrowth": 1.05 }
 }

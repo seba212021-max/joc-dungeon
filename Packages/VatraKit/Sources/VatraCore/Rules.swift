@@ -6,7 +6,7 @@ public struct RulesDef: Codable, Sendable {
         public let steamRadius, plagueRadius, novaRadius, rollReach, frenzyMax, frenzyTime, momentumTime, stillTime: Double
         public let warp, warpCooldown, killShieldMax, killShieldTime, wispLife, homingRange, bloodFloor, rageCost, boomerangTime: Double, wispMax: Int
         public let shieldLeak, executeBelow, openerAbove, furyBelow, eliteKnock, bossKnock: Double
-        public let burnTime, poisonTime, frostTime, weakenTime, weakenMax, leechCap, echoDamage, chainDamage: Double
+        public let burnTime, poisonTime, frostTime, weakenTime, weakenMax, leechCap, leechBurst, leechPerSecond, echoDamage, chainDamage: Double
         public let chainCount: Int
         public let chainRange, explodeRadius, blastArrowRadius, hazardLife, hazardDamage, swingMove, drawMove, slow, auraRadius, whirlDamage, tutorialMinHP: Double
     }

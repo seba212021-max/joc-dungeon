@@ -42,7 +42,7 @@ extension GameSim {
             if let v = fx[.poison] { enemies[e].poisonT = R.poisonTime; enemies[e].poisonDPS = max(enemies[e].poisonDPS, base * v / R.poisonTime) }
             if let v = fx[.frost], rng.chance(v) { enemies[e].frostT = R.frostTime }
             if let v = fx[.weaken] { enemies[e].weakT = R.weakenTime; enemies[e].weak = min(R.weakenMax, v) }
-            if let v = fx[.lifesteal], hero.alive { hero.hp = min(stats.maxHP, hero.hp + min(dmg * v, stats.maxHP * R.leechCap)) }
+            if let v = fx[.lifesteal], hero.alive { let h = min(dmg * v, stats.maxHP * R.leechCap, stats.maxHP * hero.leech); hero.leech -= h / stats.maxHP; hero.hp = min(stats.maxHP, hero.hp + h) }
             if let v = fx[.chain], rng.chance(v) { chain(from: e, damage: base * R.chainDamage, count: R.chainCount) }
             if src == .melee, stats.meleeFX[.frenzy] != nil { hero.frenzy = min(Int(R.frenzyMax), hero.frenzy + 1); hero.frenzyT = R.frenzyTime }
             // foc și gheață pe același dușman: abur

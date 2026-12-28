@@ -31,8 +31,59 @@ case "cariera":
     for (k, c) in all.sorted(by: { $0.0 < $1.0 }) {
         let r = c.marks.compactMap { m -> Double? in if case .rebirth = m.0 { m.1 } else { nil } }, gaps = zip(r, [0] + r).map { String(format: "%.1f", $0 - $1) }
         print("jucător \(k): renașteri la \(gaps) h, total \(String(format: "%.1f", c.hours)) h, misiuni \(c.missions) de \(Int(c.hours * 3600 / Double(c.missions))) s, înfrângeri \(c.defeats), zid \(Int(c.longestWall)) min (\(c.wallAt)), nivel \(c.save.level), putere \(Int(c.save.loadout.power)), relicve \(c.save.relics.count), Cenușă \(c.save.ashEarned)")
-        for b in c.blocked { print("   BLOCAT \(b)") }
+        for b in c.blocked {
+            let (r, s) = BotRun.play(b.mission, loadout: b.loadout, skill: sk, limit: 1500)
+            print("   BLOCAT \(b.mission.key) seed \(b.mission.seed) la reluare \(r.outcome) \(Int(r.time)) s, \([b.loadout.melee, b.loadout.ranged, b.loadout.armor].map { "\($0.def) \($0.activeRunes)" }) \(b.loadout.relics.compactMap { $0 })")
+            print("     erou \(s.hero.pos) hp \(Int(s.hero.hp))/\(Int(s.stats.maxHP)) boss \(s.bossActive) vetre \(s.hearthsLit) țel \(String(describing: s.guidance()))")
+            for e in s.enemies.sorted(by: { $0.pos.distance(s.hero.pos) < $1.pos.distance(s.hero.pos) }).prefix(4) { print("     \(e.def.id) \(e.state) hp \(Int(e.hp))/\(Int(e.maxHP)) \(e.pos) \(e.natures.map(\.id)) invulnerabil \(e.invulnerable) \(s.dungeon[e.pos.tile])") }
+        }
         if args.count > 6 { for (m, h) in c.marks { switch m { case .zone(let z, let x): print("   \(String(format: "%5.2f", h)) h  \(z) \(x)"); case .rebirth(let q): print("   \(String(format: "%5.2f", h)) h  RENAȘTERE \(q)"); case .level(let l): if l % 5 == 0 { print("   \(String(format: "%5.2f", h)) h  nivel \(l)") } } } }
+    }
+case "combinatii":
+    // combinatii [câte] [putere în minus] [runde]: echipamente Mitice la întâmplare, cu toate runele la maximum, contra unor misiuni mult mai grele.
+    // Fiecare rundă păstrează cele mai bune și le schimbă câte o piesă, ca să găsească singură combinațiile invincibile.
+    let d = GameData.shared, n = args.count > 2 ? Int(args[2])! : 200, minus = args.count > 3 ? Double(args[3])! : 12, rounds = args.count > 4 ? Int(args[4])! : 4
+    struct Build { var l: Loadout, score = 0.0, wins = 0, text = "" }
+    func piece(_ s: Slot, _ r: inout SeededRNG, _ p: Int) -> Item {
+        let def = r.pick(d.items.filter { $0.slot == s && ($0.mythicFX != nil || $0.isSecret) })
+        var pool = r.shuffled(d.runes.filter { $0.slots.contains(s) }.map(\.id)), slots: [RuneSlot] = []
+        for c in r.shuffled(d.combos).prefix(3) where c.runes.allSatisfy(pool.contains) && slots.isEmpty { for x in c.runes { var z = RuneSlot(options: [x]); z.chosen = x; z.tier = 5; slots.append(z); pool.removeAll { $0 == x } } }
+        while slots.count < 3 { let x = pool.removeFirst(); var z = RuneSlot(options: [x]); z.chosen = x; z.tier = 5; slots.append(z) }
+        for k in slots.indices { slots[k].tier = min(5, d.rune(slots[k].chosen!)!.values.count) }
+        return Item(id: "\(s)", def: def.id, rarity: def.isSecret ? .unic : .mitic, power: p, slots: slots)
+    }
+    // cât își permite un erou de nivel 60 cu arborele de Cenușă plin; treptele urcă pe rând, întâi pe armă
+    let points = args.count > 5 ? Int(args[5])! : 75
+    func spend(_ l: inout Loadout) {
+        var left = points, going = true
+        for k in 0..<3 { l.melee.slots[k].tier = 0; l.ranged.slots[k].tier = 0; l.armor.slots[k].tier = 0 }
+        func up(_ i: inout Item, _ k: Int) { let r = d.rune(i.slots[k].chosen!)!, t = i.slots[k].tier; if t < i.tierCap(r), left >= r.cost * (t + 1) { left -= r.cost * (t + 1); i.slots[k].tier += 1; going = true } }
+        while going { going = false; for k in 0..<3 { up(&l.melee, k) }; for k in 0..<3 { up(&l.armor, k) }; for k in 0..<3 { up(&l.ranged, k) } }
+    }
+    func test(_ b: inout Build, _ round: Int) {
+        b.score = 0; b.wins = 0; spend(&b.l)
+        for k in 0..<4 {
+            let z = d.zones[(k * 3 + round) % d.zones.count].id, m = MissionConfig(zone: z, difficulty: "infern", threat: 1, seed: UInt64(k * 71 + round * 13 + 9)), p = Int((m.power() - minus).rounded())
+            b.l.melee.power = p; b.l.ranged.power = p; b.l.armor.power = p
+            let r = BotRun.play(m, loadout: b.l, skill: 0.85, limit: 600).0
+            if r.outcome == .victory { b.wins += 1; b.score += 1 + Double(r.livesLeft) * 0.4 + max(0, 400 - r.time) / 1000 } else { b.score += min(0.6, r.time / 1000) }
+        }
+        b.text = [b.l.melee, b.l.ranged, b.l.armor].map { "\($0.def)[\($0.activeRunes.joined(separator: " "))]" }.joined(separator: " ") + " | " + b.l.relics.compactMap { $0 }.joined(separator: " ")
+    }
+    var rng = SeededRNG(seed: 77), pop: [Build] = []
+    for round in 0..<rounds {
+        var next: [Build] = []
+        for k in 0..<n {
+            var l = Loadout(melee: piece(.melee, &rng, 1), ranged: piece(.ranged, &rng, 1), armor: piece(.armor, &rng, 1), relics: Array(rng.shuffled(d.relics.map(\.id)).prefix(3)))
+            if round > 0 { l = pop[k % max(1, min(pop.count, n / 6))].l; switch rng.int(4) { case 0: l.melee = piece(.melee, &rng, 1); case 1: l.ranged = piece(.ranged, &rng, 1); case 2: l.armor = piece(.armor, &rng, 1); default: l.relics[rng.int(3)] = rng.pick(d.relics.map(\.id).filter { !l.relics.contains($0) }) } }
+            next.append(Build(l: l))
+        }
+        if round > 0 { next += pop.prefix(n / 6) }
+        let lock = NSLock(); var done: [Build] = []; let work = next
+        DispatchQueue.concurrentPerform(iterations: work.count) { k in var b = work[k]; test(&b, round); lock.lock(); done.append(b); lock.unlock() }
+        pop = done.sorted { ($0.score, $0.text) > ($1.score, $1.text) }
+        print("runda \(round + 1), putere cu \(Int(minus)) mai mică: 4/4 victorii \(pop.filter { $0.wins == 4 }.count) din \(pop.count), media \(String(format: "%.2f", Double(pop.reduce(0) { $0 + $1.wins }) / Double(pop.count)))")
+        for b in pop.prefix(round == rounds - 1 ? 10 : 2) { print("   \(String(format: "%.2f", b.score)) \(b.text)") }
     }
 case "stuck":
     // caută misiuni pe care botul nu le termină și arată de ce

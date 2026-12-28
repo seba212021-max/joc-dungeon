@@ -1,6 +1,6 @@
 {
   "combat": { "shieldLeak": 0.12, "executeBelow": 0.3333, "openerAbove": 0.98, "furyBelow": 0.5, "eliteKnock": 0.6, "bossKnock": 0.05,
-    "burnTime": 3, "poisonTime": 4, "frostTime": 2.5, "weakenTime": 4, "weakenMax": 0.5, "leechCap": 0.04, "echoDamage": 0.7,
+    "burnTime": 3, "poisonTime": 4, "frostTime": 2.5, "weakenTime": 4, "weakenMax": 0.5, "leechCap": 0.04, "leechBurst": 0.08, "leechPerSecond": 0.035, "echoDamage": 0.7,
     "chainDamage": 0.55, "chainCount": 3, "chainRange": 4, "explodeRadius": 2.0, "blastArrowRadius": 1.5, "hazardLife": 3.5, "hazardDamage": 0.45,
     "swingMove": 0.38, "drawMove": 0.55, "slow": 0.6, "auraRadius": 2.2, "whirlDamage": 0.5, "tutorialMinHP": 0.3,
     "steamRadius": 1.9, "plagueRadius": 3.2, "novaRadius": 3.0, "rollReach": 0.85, "frenzyMax": 15, "frenzyTime": 2.5, "momentumTime": 2.5, "stillTime": 0.6,

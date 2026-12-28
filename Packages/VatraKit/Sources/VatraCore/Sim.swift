@@ -303,7 +303,7 @@ public final class GameSim {
     private func updateStances(_ dt: Double) {
         let R = data.rules.combat
         hero.warpT = max(0, hero.warpT - dt); hero.warpCD = max(0, hero.warpCD - dt); hero.reflectT = max(0, hero.reflectT - dt); hero.ghostT = max(0, hero.ghostT - dt)
-        hero.rageT = max(0, hero.rageT - dt); hero.thornsT = max(0, hero.thornsT - dt)
+        hero.leech = min(data.rules.combat.leechBurst, hero.leech + data.rules.combat.leechPerSecond * dt); hero.rageT = max(0, hero.rageT - dt); hero.thornsT = max(0, hero.thornsT - dt)
         let moving = hero.rolling || hero.vel.length > 1
         hero.momentum = clamp(hero.momentum + (moving ? dt / R.momentumTime : hero.swinging ? -dt * 0.3 : -dt * 1.5), 0, 1)
         hero.still = hero.rolling || hero.vel.length > 0.4 ? 0 : hero.still + dt

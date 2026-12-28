@@ -72,6 +72,8 @@ public struct Hero: Sendable {
     public var shield = 0.0, shieldT = 0.0, hasteT = 0.0, haste = 0.0, quiverT = 0.0, whirlT = 0.0, whirlTick = 0.0
     public var quiver = 0.0, whirlPower = 0.0, whirlRadius = 0.0
     /// Stări ale efectelor care schimbă stilul: avânt, nemișcare, frenezie, timp încetinit.
+    /// Cât mai poate vindeca acum furtul de viață, ca parte din viața maximă; se umple în timp.
+    public var leech = 0.05
     public var momentum = 0.0, still = 0.0, frenzy = 0, frenzyT = 0.0, warpT = 0.0, warpCD = 0.0
     public var reflectT = 0.0, reflectPower = 0.0, ghostT = 0.0, rage = 0.0, rageT = 0.0, thorns = 0.0, thornsT = 0.0, drumT = 0.0, drumLeft = 0, drumStep = 0.0, drumPower = 0.0, drumRadius = 0.0
     /// Tras de un cârlig sau de vânt.
