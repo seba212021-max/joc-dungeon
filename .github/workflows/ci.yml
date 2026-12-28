@@ -1,0 +1,46 @@
+name: CI
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  logica:
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift build --build-tests && swift test --skip-build --parallel
+        working-directory: Packages/VatraKit
+  aplicatii:
+    needs: logica
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build simulator (iPhone + ceas)
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project App/Vatra.xcodeproj -scheme Vatra -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build-sim.log | grep -E 'error:|warning: unre|BUILD|\*\*' || { tail -60 build-sim.log; exit 1; }
+      - name: Capturi
+        run: scripts/ci-screenshots.sh build/sim capturi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturi, path: capturi }
+      - name: Build dispozitiv + IPA
+        run: |
+          set -o pipefail
+          xcodebuild -project App/Vatra.xcodeproj -scheme Vatra -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/dev CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build-dev.log | grep -E 'error:|BUILD|\*\*' || { tail -60 build-dev.log; exit 1; }
+          mkdir -p build/ipa/Payload && cp -R build/dev/Build/Products/Release-iphoneos/Vatra.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../../JocDungeon.ipa Payload)
+          unzip -l JocDungeon.ipa | grep -q 'Payload/Vatra.app/Watch/VatraWatch.app/VatraWatch' && echo 'Folderul Watch este în IPA.'
+      - uses: actions/upload-artifact@v4
+        with: { name: ipa, path: JocDungeon.ipa }

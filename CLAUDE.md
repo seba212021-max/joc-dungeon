@@ -1,0 +1,23 @@
+# VATRA: note de lucru
+
+Citește PROGRESS.md întâi, apoi SPEC.md. Deciziile stau în DECISIONS.md. Textele din joc sunt în română.
+
+## Comenzi (Linux, prin Docker)
+- Teste: `scripts/swift.sh test` (un singur test: `scripts/swift.sh test --filter NumeTest`)
+- Previzualizare imagini: `scripts/swift.sh run -c release vatra-tool preview out/`
+- Simulare echilibru: `scripts/swift.sh run -c release vatra-tool balance`
+
+## macOS / CI
+- iPhone + ceas: `xcodebuild -project App/Vatra.xcodeproj -scheme Vatra -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO`
+- Workflow: `.github/workflows/ci.yml` (teste Linux, apoi build, capturi și IPA pe macOS, test install.ps1 pe Windows).
+
+## Structură
+- `Packages/VatraKit/Sources/VatraCore`: logica, fără UI. Echilibrarea e în `Resources/*.json`.
+- `Packages/VatraKit/Sources/VatraVoxel`: modele, mesh-uri, compunerea cadrului, rasterizor software.
+- `Packages/VatraKit/Sources/VatraAudio`: sinteză de sunet.
+- `App/iPhone` (Metal + SwiftUI), `App/Watch` (SpriteKit), `App/Shared` (WatchConnectivity). Fișierele noi intră automat în target.
+
+## Reguli
+- Nu pune valori de balans în cod. Nu importa UIKit/SwiftUI în pachet.
+- Modificarea formatului de salvare cere creșterea `SaveGame.currentVersion`, migrare și test.
+- Fără nume sau resurse din alte jocuri.
