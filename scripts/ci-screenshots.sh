@@ -2,7 +2,7 @@
 # Pornește aplicațiile în simulator și salvează capturi. Utilizare: ci-screenshots.sh <DerivedData> <folder capturi>
 set -euo pipefail
 DD="$1"; OUT="$2"; mkdir -p "$OUT"
-PHONE_NAME="${PHONE_NAME:-iPhone 17 Pro}"; WATCH_NAME="${WATCH_NAME:-Apple Watch Series 11 (46mm)}"
+PHONE_NAME="${PHONE_NAME:-iPhone 17 Pro}"; WATCH_NAME="${WATCH_NAME:-Apple Watch Series 10 (46mm)}"; WATCH_SMALL="Apple Watch Series 10 (42mm)"
 udid() { xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d=json.load(sys.stdin)['devices']; n=sys.argv[1]; r=[(k,x['udid']) for k in d for x in d[k] if x['name']==n]
@@ -14,7 +14,7 @@ sim() { lim "${LIM:-60}" xcrun simctl "$@"; }
 shot() { local k; for k in 1 2 3; do LIM=60 sim io "$1" screenshot "$2" >/dev/null 2>&1 && { flat "$2"; return 0; }; sleep 3; done; say "captura $(basename "$2") a eșuat"; }
 # telefonul se fotografiază în picioare: se întoarce pe loc, ca imaginile să fie bune și dacă pasul se oprește la jumătate
 flat() {
-  case "$(basename "$1")" in ceas-*) return 0;; esac
+  case "$(basename "$1")" in ceas*) return 0;; esac
   local w h; w=$(sips -g pixelWidth "$1" | awk '/pixelWidth/{print $2}'); h=$(sips -g pixelHeight "$1" | awk '/pixelHeight/{print $2}')
   [ "$h" -gt "$w" ] && sips -r 270 "$1" >/dev/null; sips -Z 1600 "$1" >/dev/null
 }
@@ -28,7 +28,11 @@ warm() { # warm <dispozitiv> <nume> <id> <scenă>
 go() { # go <dispozitiv> <nume> <id> <argumente>: lansează o scenă, cu o a doua încercare
   local d=$1 n=$2 k; shift 2; for k in 1 2; do LIM=120 sim launch --terminate-running-process "$d" "$@" >/dev/null && return 0; say "lansarea $n a eșuat ($k)"; done; return 1
 }
-P=$(udid "$PHONE_NAME"); W=$(udid "$WATCH_NAME")
+# modelele jucătorului: iPhone 17 Pro și Apple Watch Series 10; dacă simulatorul lipsește, se creează
+model() { udid "$1" 2>/dev/null || { local t; t=$(xcrun simctl list devicetypes | grep -F "$1 (com" | sed -E 's/.*\((com[^)]*)\).*/\1/' | head -1); [ -n "$t" ] && xcrun simctl create "$1" "$t" | tail -1; }; }
+P=$(model "$PHONE_NAME" || true); W=$(model "$WATCH_NAME" || true); W2=$(model "$WATCH_SMALL" || true)
+[ -n "$P" ] && [ -n "$W" ] && [ -n "$W2" ] || { echo "Lipsește un model: iPhone=$P ceas46=$W ceas42=$W2"; exit 1; }
+echo "iPhone: $PHONE_NAME, ceas: $WATCH_NAME și $WATCH_SMALL"
 start() { say "pornește $2"; LIM=60 sim boot "$1" || true; LIM=420 sim bootstatus "$1" -b >/dev/null || say "$2: bootstatus a expirat"; say "$2 pornit"; }
 
 alive() { # alive <dispozitiv> <id>: rulează încă? (se întreabă de până la 5 ori)
@@ -54,32 +58,20 @@ phone() {
   shot "$P" "$OUT/iphone-17-tutorial.png"
   alive "$P" "$id" && say "iPhone: aplicația rulează" || { say "iPhone: aplicația s-a închis"; return 1; }
 }
-watch() {
-  local id=ro.vatra.joc.watchkitapp; start "$W" ceas
-  LIM=180 sim install "$W" "$DD/Build/Products/Release-watchsimulator/VatraWatch.app"; say "Ceas: instalat"
-  warm "$W" ceas $id meniu || return 1; sleep 5
+watch() { # watch <dispozitiv> <prefixul capturilor>
+  local W=$1 pre=$2 id=ro.vatra.joc.watchkitapp; start "$W" "$pre"
+  LIM=180 sim install "$W" "$DD/Build/Products/Release-watchsimulator/VatraWatch.app"; say "$pre: instalat"
+  warm "$W" "$pre" $id meniu || return 1; sleep 5
   for d in 1-meniu:meniu 2-arena:arena 3-echipament:echipament 4-rezultat:rezultat 5-arena-bolta:arena2 6-arena-forja:arena3 7-optiuni:optiuni; do
     go "$W" "${d%%:*}" $id -demo "${d#*:}" || continue; sleep 7
-    shot "$W" "$OUT/ceas-${d%%:*}.png"; say "Ceas: ${d%%:*}"
+    shot "$W" "$OUT/$pre-${d%%:*}.png"; say "$pre: ${d%%:*}"
   done
-  alive "$W" "$id" && say "Ceas: aplicația rulează" || { say "Ceas: aplicația s-a închis"; return 1; }
-}
-# telefon îngust: se verifică doar că textele și butoanele încap
-small() {
-  local id=ro.vatra.joc n S
-  S=$(sim create "Vatra SE" "iPhone SE (3rd generation)" | tail -1) || { say "SE: nu există în acest Xcode"; return 0; }
-  start "$S" "iPhone SE"
-  LIM=180 sim install "$S" "$DD/Build/Products/Release-iphonesimulator/Vatra.app"
-  warm "$S" SE $id titlu || return 0
-  for n in tabara boss inventar fierar harta negustor setari rezultat; do
-    go "$S" "se-$n" $id -demo $n || continue; sleep 4
-    shot "$S" "$OUT/se-$n.png"; say "SE: $n"
-  done
+  alive "$W" "$id" && say "$pre: aplicația rulează" || { say "$pre: aplicația s-a închis"; return 1; }
 }
 # un singur simulator o dată: trei deodată au blocat lansările pe Mac-ul din CI
-R=0; phone || R=1; sim shutdown "$P" || true; watch || R=1; sim shutdown "$W" || true; small || true
+R=0; phone || R=1; sim shutdown "$P" || true; watch "$W" ceas || R=1; sim shutdown "$W" || true; watch "$W2" ceas42 || R=1; sim shutdown "$W2" || true
 # rapoartele de închidere, dacă există
 find ~/Library/Logs/DiagnosticReports -name 'Vatra*' 2>/dev/null | head -3 | while read -r f; do cp "$f" "$OUT/"; done
-N=$(ls "$OUT"/iphone-*.png "$OUT"/ceas-*.png | wc -l | tr -d ' '); say "$N capturi"
-[ "$N" -eq 35 ] || { echo "Lipsesc capturi: $N din 35"; R=1; }
+N=$(ls "$OUT"/iphone-*.png "$OUT"/ceas*.png | wc -l | tr -d ' '); say "$N capturi"
+[ "$N" -eq 42 ] || { echo "Lipsesc capturi: $N din 42"; R=1; }
 exit $R

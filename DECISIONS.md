@@ -38,3 +38,4 @@
 | **Podeaua arenei de pe ceas are contrast redus**, iar camera nu iese din fundal | Personajele ies în față; nu mai apare banda goală de jos |
 - Bara bossului stă jos, între joystick și butoane: sus acoperea capul bossului pe iPhone SE.
 - Capturile din CI folosesc un singur simulator o dată: trei deodată blocau lansările.
+- Jucătorul a cerut explicit doar iPhone 17 Pro și Apple Watch Series 10. Capturile pe iPhone SE au fost scoase; ceasul se verifică pe Series 10, 46 și 42 mm.

@@ -19,6 +19,7 @@ Citește PROGRESS.md întâi, apoi SPEC.md. Deciziile stau în DECISIONS.md. Tex
 - `App/iPhone` (Metal + SwiftUI), `App/Watch` (SpriteKit), `App/Shared` (WatchConnectivity). Fișierele noi intră automat în target.
 
 ## Reguli
+- Dispozitivele care contează sunt iPhone 17 Pro și Apple Watch Series 10 (42 și 46 mm). Aspectul, verificările și optimizarea se fac pentru ele; restul modelelor nu contează.
 - Nu pune valori de balans în cod. Nu importa UIKit/SwiftUI în pachet.
 - Modificarea formatului de salvare cere creșterea `SaveGame.currentVersion`, migrare și test.
 - Fără nume sau resurse din alte jocuri.
