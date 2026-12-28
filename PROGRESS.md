@@ -20,7 +20,7 @@
 - [x] E5. Ceasul
 - [x] E6. Auditul subagentului reparat și confirmat pe cele 42 de capturi din CI (rularea 18); build-ul 18 publicat, testul pe Windows trece
 
-Extinderea de conținut (renaștere, 10 zone, secrete) a intrat în `main` și e în build-urile de după 18.
+Extinderea de conținut (renaștere, 10 zone, secrete) a intrat în `main` și e publicată în build-ul 31.
 
 Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-tool ui <dosar> <lățime> <înălțime> <dreapta> <jos>`. Scenele din meniuri: `vatra-tool vitrina <dosar>`; harta: `vatra-tool harta <fișier> <lățime> <înălțime>`; arena de ceas: `vatra-tool watch <fișier> <zonă>`.
 
@@ -32,7 +32,7 @@ Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-t
 - [x] X2. 51 de obiecte, 28 de relicve, 13 obiecte Mitice, 10 seturi, 53 de rune cu 5 trepte, 16 combinații, rune cu preț; teste în `GearTests`. Ecranele sunt confirmate pe capturi (33-34)
 - [x] X3. 10 zone cu mecanici proprii, 10 boși, peste 100 de camere, 5 tipuri noi de misiuni, Adâncul, 2 dificultăți, riscuri; teste în `DepthTests`. Ecranele sunt confirmate pe capturi (35-52, ceas 8-10)
 - [x] X4. 17 obiecte secrete, zona și bossul secret, stele cu inscripții, Codex; soluțiile doar în SECRETE.md, testele în `SecretTests` (fiecare secret e obținut prin acțiuni din joc). Ecranele sunt confirmate pe capturi (53-57, ceas 11)
-- [ ] X5. Balans cu botul pe toată cariera, seed-uri, capturi, build
+- [x] X5. Botul a jucat toată cariera, seed-urile sunt terminabile, toate capturile privite, CI verde (rularea 31); build-ul 31 publicat
   - Balans făcut (14 cariere întregi, `vatra-tool cariera 14 3 5 0.75`): prima renaștere la 4,3 h în medie (3,8–5,5), următoarele la 3,2 și 2,9 h, tot jocul în 14,5 h (13,3–16,8). Cea mai lungă pauză fără nimic nou: 13 minute.
   - Ora la care se termină ultima zonă, prima viață: Scânteie 0,8 h, Flacără 1,65 h, Infern 3,65 h. A patra viață: Scânteie 10,6 h, Flacără 11,0 h, Infern 11,5 h, Văpaie 12,2 h, Beznă 13,3 h, apoi zonele rămase.
   - Combinații (`vatra-tool combinatii`): nicio combinație la 75 de puncte de rune nu câștigă 4 din 4 cu 20 de puteri mai puțin; cele bune câștigă cu 12 mai puțin.
