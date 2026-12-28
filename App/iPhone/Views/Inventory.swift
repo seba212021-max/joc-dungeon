@@ -43,12 +43,14 @@ struct InventoryView: View {
     @State private var pick: String?
     @State private var relic: String?
     @State private var confirm: String?
+    /// Pe telefoane înguste coloana cu eroul dispare, ca obiectele să rămână mari.
+    private var narrow: Bool { UIScreen.main.bounds.width < 740 }
     var body: some View {
         let s = game.save, list = items, sel = list.first { $0.id == pick } ?? list.first
         VStack(spacing: 8) {
             PanelHeader(title: smith ? "Fierar" : "Inventar")
             HStack(alignment: .top, spacing: 10) {
-                if !smith { hero.frame(width: 172) }
+                if !smith && !narrow { hero.frame(width: 172) }
                 VStack(spacing: 8) {
                     HStack(spacing: 5) {
                         ForEach(Tab.allCases.filter { !smith || $0 != .relics }, id: \.self) { t in
@@ -62,7 +64,7 @@ struct InventoryView: View {
                         }.padding(3)
                     }
                 }.frame(maxWidth: .infinity).slab(9)
-                Group { if tab == .relics { relicDetail } else if let sel { detail(sel) } else { Text("Nimic aici încă.").font(.chunky(14)) } }.frame(width: 292).slab(10)
+                Group { if tab == .relics { relicDetail } else if let sel { detail(sel) } else { Text("Nimic aici încă.").font(.chunky(14)) } }.frame(width: narrow ? 270 : 292).slab(10)
             }
         }.padding(.vertical, 10).foregroundStyle(.white)
     }

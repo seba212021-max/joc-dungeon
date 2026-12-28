@@ -41,16 +41,28 @@ watch() {
   done
   sim spawn "$W" launchctl list | grep "$id" >/dev/null && say "Ceas: aplicația rulează" || { say "Ceas: aplicația s-a închis"; return 1; }
 }
-phone & PP=$!; watch & WP=$!
+# telefon îngust: se verifică doar că textele și butoanele încap
+small() {
+  local id=ro.vatra.joc n S
+  S=$(sim create "Vatra SE" "iPhone SE (3rd generation)" | tail -1) || { say "SE: nu există în acest Xcode"; return 0; }
+  start "$S" "iPhone SE"
+  LIM=180 sim install "$S" "$DD/Build/Products/Release-iphonesimulator/Vatra.app"
+  LIM=120 sim launch "$S" $id -demo titlu >/dev/null || true; sleep 10
+  for n in tabara boss inventar harta negustor; do
+    sim launch --terminate-running-process "$S" $id -demo $n >/dev/null || say "lansarea se-$n a eșuat"; sleep 4
+    shot "$S" "$OUT/se-$n.png"; say "SE: $n"
+  done
+}
+phone & PP=$!; { R=0; watch || R=1; sim shutdown "$W" || true; small || true; exit $R; } & WP=$!
 R=0; wait $PP || R=1; wait $WP || R=1
 # rapoartele de închidere, dacă există
 find ~/Library/Logs/DiagnosticReports -name 'Vatra*' 2>/dev/null | head -3 | while read -r f; do cp "$f" "$OUT/"; done
-for f in "$OUT"/iphone-*.png; do
+for f in "$OUT"/iphone-*.png "$OUT"/se-*.png; do
   [ -f "$f" ] || continue
   w=$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}'); h=$(sips -g pixelHeight "$f" | awk '/pixelHeight/{print $2}')
   [ "$h" -gt "$w" ] && sips -r 270 "$f" >/dev/null
   sips -Z 1600 "$f" >/dev/null
 done
-N=$(ls "$OUT"/*.png | wc -l | tr -d ' '); say "$N capturi"
+N=$(ls "$OUT"/iphone-*.png "$OUT"/ceas-*.png | wc -l | tr -d ' '); say "$N capturi"
 [ "$N" -eq 22 ] || { echo "Lipsesc capturi: $N din 22"; R=1; }
 exit $R

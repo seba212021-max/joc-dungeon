@@ -19,7 +19,7 @@ jobs:
         working-directory: Packages/VatraKit
   aplicatii:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 50
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
@@ -30,7 +30,7 @@ jobs:
           set -o pipefail
           xcodebuild -project App/Vatra.xcodeproj -scheme Vatra -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim ARCHS=arm64 -IDEBuildingContinueBuildingAfterErrors=YES CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build-sim.log | grep -E 'error:|warning: unre|BUILD|\*\*' || { tail -60 build-sim.log; exit 1; }
       - name: Capturi
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: scripts/ci-screenshots.sh build/sim capturi
       - name: Publică capturile pe ramura „capturi”
         if: always()
