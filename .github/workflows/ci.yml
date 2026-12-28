@@ -30,6 +30,7 @@ jobs:
           set -o pipefail
           xcodebuild -project App/Vatra.xcodeproj -scheme Vatra -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim ARCHS=arm64 -IDEBuildingContinueBuildingAfterErrors=YES CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build-sim.log | grep -E 'error:|warning: unre|BUILD|\*\*' || { tail -60 build-sim.log; exit 1; }
       - name: Capturi
+        timeout-minutes: 20
         run: scripts/ci-screenshots.sh build/sim capturi
       - name: Publică capturile pe ramura „capturi”
         if: always()
@@ -42,6 +43,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturi, path: capturi }
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
       - name: Build dispozitiv + IPA
         run: |
           set -o pipefail
@@ -53,7 +61,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: ipa, path: 'JocDungeon.ipa*' }
   publicare:
-    needs: [logica, aplicatii]
+    needs: [logica, aplicatii, ipa]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
