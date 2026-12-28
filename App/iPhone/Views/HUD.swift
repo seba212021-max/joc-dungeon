@@ -22,7 +22,7 @@ struct HUDView: View {
             VStack(spacing: 6) {
                 if let b = h.boss { BossBar(b: b) } else if !h.objective.isEmpty { Text(h.objective).font(.chunky(14)).padding(.horizontal, 12).padding(.vertical, 6).background(Capsule().fill(.black.opacity(0.5))) }
                 if let t = h.tutorial { TutorialCard(text: t) }
-                if let d = h.dps { Text("\(d) damage pe secundă").font(.chunky(16)).foregroundStyle(Color.gold).padding(8).background(RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.5))) }
+                if let d = h.dps { Text("\(d) daune pe secundă").font(.chunky(16)).foregroundStyle(Color.gold).padding(8).background(RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.5))) }
                 if let b = game.banner {
                     VStack(spacing: 2) { Text(b.title).font(.chunky(32, .black)).foregroundStyle(Color.ember); Text(b.subtitle).font(.chunky(15, .semibold)) }
                         .shadow(color: .black, radius: 4).padding(.top, 18).transition(.scale(scale: 0.8).combined(with: .opacity))

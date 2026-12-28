@@ -10,16 +10,18 @@ final class SaveTests: XCTestCase {
         var l = LootRoller(power: 5, rarity: [.unic: 1], seed: 1); for _ in 0..<20 { s.apply(Reward.item(l.item())) }
         s.investRune(item: s.inventory[5].id, slot: 0, rune: s.inventory[5].slots[0].options[0]); s.apply(SyncEvent(device: "c", seq: 3, action: .reward(.coins(1)))); return s
     }
+    /// Copia de rezervă primește o revizie mai mare, ca ceasul să o accepte; restul e identic.
+    func same(_ s: SaveGame) -> SaveGame { var s = s; if s.revision >= 10_000 { s.revision -= 10_000 }; return s }
     /// G5
     func testRoundTrip() throws { let st = SaveStore(directory: dir), s = full(); try st.write(s); XCTAssertEqual(try st.load(), s) }
     func testCorruptMainFallsBackToBackup() throws {
         let st = SaveStore(directory: dir); var s = full(); try st.write(s); let old = s; s.coins = 999; try st.write(s)
         XCTAssertEqual(try st.load().coins, 999)
         var d = try Data(contentsOf: st.main); d[d.count / 2] ^= 0x01; try d.write(to: st.main)
-        XCTAssertEqual(try st.load(), old)
-        try Data("tăiat".utf8).write(to: st.main); XCTAssertEqual(try st.load(), old)
+        XCTAssertEqual(try same(st.load()), old)
+        try Data("tăiat".utf8).write(to: st.main); XCTAssertEqual(try same(st.load()), old)
         // o scriere nouă peste un fișier stricat nu distruge copia bună
-        try st.write(s); XCTAssertEqual(try st.load(), s); try Data().write(to: st.main); XCTAssertEqual(try st.load(), old)
+        try st.write(s); XCTAssertEqual(try st.load(), s); try Data().write(to: st.main); XCTAssertEqual(try same(st.load()), old)
     }
     func testUnreadableSaveIsKeptAside() throws {
         let st = SaveStore(directory: dir); try Data("x".utf8).write(to: st.main)
@@ -33,6 +35,30 @@ final class SaveTests: XCTestCase {
         XCTAssertEqual(s.version, SaveGame.currentVersion); XCTAssertEqual(s.coins, 250); XCTAssertEqual(s.level, 4)
         XCTAssertEqual(s.xp, Formula.totalXP(toReach: 4) + 17); XCTAssertTrue(s.tutorialDone); XCTAssertEqual(s.relics, ["corn", "ochi"])
         XCTAssertEqual(s.item("a")?.slots.first?.tier, 2); XCTAssertEqual(s.runePointsSpent, 3); XCTAssertEqual(s.equippedItem(.melee).id, "a"); XCTAssertEqual(s.equippedItem(.armor).def, "straie")
+    }
+    func testMigrationFromV3RemembersBestPower() throws {
+        let s = try Migration.decode(Data(#"{"version":3,"xp":0,"inventory":[{"i":"a","d":"arc","r":"rar","p":7,"s":[],"n":false},{"i":"b","d":"barda","r":"rar","p":4,"s":[],"n":false}]}"#.utf8))
+        XCTAssertEqual(s.bestPower, 7)
+    }
+    /// Întărirea unui obiect nu ridică și limita de întărire.
+    func testUpgradeCapDoesNotFollowUpgrades() {
+        var s = SaveGame(); s.coins = 1_000_000; s.xp = Formula.totalXP(toReach: 5); s.apply(Reward.item(Item(id: "a", def: "barda", rarity: .rar, power: 4)))
+        var n = 0; while s.upgrade("a"), n < 50 { n += 1 }
+        XCTAssertEqual(s.item("a")?.power, 5); XCTAssertEqual(s.upgradeCap, 5)
+        s.apply(Reward.item(Item(id: "b", def: "arc", rarity: .rar, power: 9))); XCTAssertEqual(s.upgradeCap, 10)
+    }
+    /// O salvare făcută de o versiune mai nouă nu e tratată ca stricată și nu se înlocuiește cu copia veche.
+    func testNewerFileOpensReadOnly() throws {
+        let st = SaveStore(directory: dir); var s = full(); try st.write(s); s.version = 99; try st.write(s)
+        XCTAssertTrue(st.open().readOnly); XCTAssertThrowsError(try st.load())
+    }
+    func testClockSetBackStillEquips() {
+        var s = SaveGame(); for k in ["a", "b"] { s.apply(Reward.item(Item(id: k, def: "barda", rarity: .rar, power: 4))) }
+        XCTAssertTrue(s.equip("a", at: 9_999_999_999)); XCTAssertTrue(s.equip("b")); XCTAssertEqual(s.equippedItem(.melee).id, "b")
+    }
+    func testMerchantCannotSellAnOwnedRelic() {
+        var s = SaveGame(); s.coins = 999; s.merchant.relic = "ochi"; s.apply(Reward.relic("ochi"))
+        XCTAssertNil(s.merchant.relic); s.merchant.relic = "ochi"; XCTAssertFalse(s.buyRelic()); XCTAssertEqual(s.coins, 999)
     }
     func testMigrationFromV2KeepsAppliedEvents() throws {
         let j = #"{"version":2,"coins":40,"xp":100,"inventory":[{"i":"a","d":"arc","r":"unic","p":3,"s":[],"n":false}],"appliedEvents":["ceas#1","ceas#2","ceas#5"]}"#
@@ -128,6 +154,20 @@ final class SyncTests: XCTestCase {
         p.apply(batch: [eq, get]); XCTAssertEqual(p.equippedItem(.melee).id, "n")
         p.equip("start-melee", at: 200); p.apply(SyncEvent(device: d, seq: 3, action: .equip(itemID: "n", at: 150))); XCTAssertEqual(p.equippedItem(.melee).id, "start-melee")
         p.recycle("n"); p.apply(batch: [SyncEvent(device: d, seq: 4, action: .equip(itemID: "n", at: 300))]); XCTAssertEqual(p.marks[d]!.upTo, 4); XCTAssertEqual(p.equippedItem(.melee).id, "start-melee")
+    }
+    /// Un obiect care nu mai există nicăieri nu ține evenimentul în coadă la nesfârșit.
+    func testOrphanEquipIsConfirmed() {
+        var w = WatchState(device: "c"), p = SaveGame(); w.receive(p)
+        w.record(.equip(itemID: "dispărut", at: 5)); p.apply(batch: w.pending); p.revision += 1; w.receive(p)
+        XCTAssertEqual(w.pending.count, 1); XCTAssertEqual(p.apply(batch: w.pending), 1); w.receive(p); XCTAssertTrue(w.pending.isEmpty)
+    }
+    /// După restaurarea din copia de rezervă, ceasul acceptă starea telefonului.
+    func testWatchAcceptsRestoredBackup() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString); defer { try? FileManager.default.removeItem(at: dir) }
+        let st = SaveStore(directory: dir); var p = SaveGame(), w = WatchState(device: "c")
+        p.revision = 4; try st.write(p); p.revision = 5; p.coins = 50; try st.write(p); w.receive(p)
+        try Data("stricat".utf8).write(to: st.main); let r = try st.load()
+        XCTAssertTrue(w.receive(r)); XCTAssertEqual(w.base.coins, 0)
     }
     func testTwoWatchesDoNotCollide() {
         var p = SaveGame(); p.apply(batch: [SyncEvent(device: "a", seq: 1, action: .reward(.coins(5))), SyncEvent(device: "b", seq: 1, action: .reward(.coins(7)))]); XCTAssertEqual(p.coins, 12)

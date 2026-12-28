@@ -5,6 +5,12 @@ public struct Input: Sendable {
     public var attack = false, shoot = false, roll = false, potion = false, interact = false
     public var relic: Int? = nil
     public init() {}
+    /// Adună apăsările unui cadru nou peste cele care nu au ajuns încă la simulare.
+    public mutating func merge(_ n: Input) {
+        move = n.move; moveTarget = n.moveTarget
+        attack = attack || n.attack; shoot = shoot || n.shoot; roll = roll || n.roll; potion = potion || n.potion; interact = interact || n.interact
+        relic = n.relic ?? relic
+    }
 }
 
 /// Multiplicatori aplicați peste date. Ceasul folosește varianta din watch.json.
@@ -75,7 +81,7 @@ public struct Enemy: Sendable, Identifiable {
     public var damage: Double, speed: Double, windup: Double
     public var actDir = Vec2.zero, actHit = false, target = Vec2.zero
     public var burnT = 0.0, burnDPS = 0.0, poisonT = 0.0, poisonDPS = 0.0, frostT = 0.0, freezeT = 0.0, weakT = 0.0, weak = 0.0, dotTick = 0.0
-    public var flash = 0.0, knock = Vec2.zero, orbit = 1.0, stormT = 0.0, trailT = 0.0, lastHit = 99.0
+    public var flash = 0.0, knock = Vec2.zero, orbit = 1.0, stormT = 0.0, trailT = 0.0, lastHit = 99.0, dead = false
     public var phase = 0, attack = -1, invulnerable = 0.0, summonedBy: Int?
     public var alive: Bool { hp > 0 }
     public var targetable: Bool { hp > 0 && state != .burrowed && state != .spawning }
@@ -88,6 +94,8 @@ public struct Telegraph: Sendable, Identifiable {
     public let id: Int
     public var owner: Int?, shape: TelegraphShape, pos: Vec2, angle: Double, t = 0.0, duration: Double, damage: Double
     public var hazard: HazardKind?, element: Element = .physical, warned = false, big = false, harmless = false, hitsEnemies = false
+    /// `harmless` = nu lovește singură (urmează un proiectil sau o șarjă); `peaceful` = nu urmează niciun atac.
+    public var peaceful = false
     public func contains(_ p: Vec2, radius r: Double) -> Bool {
         let d = p - pos
         switch shape {

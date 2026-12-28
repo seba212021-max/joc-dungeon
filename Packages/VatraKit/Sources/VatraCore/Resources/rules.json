@@ -1,0 +1,14 @@
+{
+  "combat": { "shieldLeak": 0.12, "executeBelow": 0.3333, "openerAbove": 0.98, "furyBelow": 0.5, "eliteKnock": 0.6, "bossKnock": 0.05,
+    "burnTime": 3, "poisonTime": 4, "frostTime": 2.5, "weakenTime": 4, "weakenMax": 0.5, "leechCap": 0.04, "echoDamage": 0.7,
+    "chainDamage": 0.55, "chainCount": 3, "chainRange": 4, "explodeRadius": 2.0, "blastArrowRadius": 1.5, "hazardLife": 3.5, "hazardDamage": 0.45,
+    "swingMove": 0.38, "drawMove": 0.55, "slow": 0.6, "auraRadius": 2.2, "whirlDamage": 0.5, "tutorialMinHP": 0.3 },
+  "enemies": { "minionShare": 0.3, "eliteShare": 3.0, "eliteScale": 1.3, "miniHP": 0.35, "miniDamage": 0.6, "miniSpeed": 1.25, "miniScale": 0.62,
+    "lungeSpeed": 11.5, "chargeSpeed": 10.0, "bossChargeSpeed": 12.0, "chargeStun": 1.5, "shamanHeal": 0.3, "bossEssence": 60, "bossPhasePause": 1.3 },
+  "world": { "heartHeal": 0.2, "crateCoins": 2, "crateCoinChance": 0.55, "crateArrowChance": 0.35, "crateHeartChance": 0.08,
+    "chestCoins": 16, "secretCoins": 26, "chestArrows": 6, "hearthHeal": 0.35, "hearthArrows": 8, "respawnArrows": 10, "campArrows": 24,
+    "eliteRareChance": 0.4, "bossSecondRareChance": 0.25, "bossRelicChance": 0.75, "bossCoins": 20, "arenaHeal": 0.12, "arenaRelicChance": 0.08,
+    "tutorialCoins": 40, "tutorialArrows": 12, "tutorialEnemyHP": 26 },
+  "stock": { "merchant": { "comun": 0.5, "rar": 0.4, "unic": 0.1 }, "arenaChest": { "comun": 0.55, "rar": 0.37, "unic": 0.08 }, "campChest": { "comun": 0.2, "rar": 0.62, "unic": 0.18 }, "campChestPower": 1,
+    "upgradeOverBest": 1, "upgradeOverLevel": 3, "threatRarity": 1.6, "threatToRare": 0.75 }
+}

@@ -11,7 +11,7 @@ struct HUDState: Equatable {
     var boss: Boss?, objective = "", prompt: String?, tutorial: String?, dps: Int?
 }
 struct Toast: Identifiable, Equatable { let id = UUID(); var text: String, color: Color, icon: UIImage?; static func == (a: Toast, b: Toast) -> Bool { a.id == b.id } }
-struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins: Int, items: [Item], relics: [String], kills: Int, time: Double, levels: Int, tutorial = false }
+struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins: Int, items: [Item], relics: [String], kills: Int, time: Double, levels: Int, tutorial = false, left = false }
 
 @MainActor final class Game: ObservableObject {
     enum Screen: Equatable { case title, playing, loading, result }
@@ -27,12 +27,15 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     @Published private(set) var result: MissionResult?
     @Published private(set) var loading: (title: String, subtitle: String, tip: String) = ("", "", "")
     @Published var rendererError: String?
+    /// Progresul de pe disc e făcut de o versiune mai nouă: jocul merge, dar nu suprascrie nimic.
+    let readOnly: Bool
 
     private(set) var sim: GameSim, composer: SceneComposer
     let sound = SoundPlayer(), haptics = Haptics(), link = PhoneLink(), pad = PadInput()
     weak var controls: ControlsView?
     private let store: SaveStore, disk = DispatchQueue(label: "vatra.salvare", qos: .utility)
     private var hudT = 0.0, saveT = 0.0, dirty = false, finishT = 0.0, startXP = 0, bannerT = 0.0, titleTime = 0.0, transition = 0
+    private var held = Input(), written: SaveGame?, gateTold = false, fromPause = false, repeatT = 0.0, menuDir = (0, 0)
     private(set) var frozen = false
     let demo: String?
 
@@ -42,15 +45,15 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         demo = arg("-demo")
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(demo == nil ? "Vatra" : "VatraDemo")
         store = SaveStore(directory: dir)
-        let s = demo == nil ? store.loadOrNew() : DemoSave.make()
-        save = s; settings = GameSettings.load()
+        let opened = demo == nil ? store.open() : (save: DemoSave.make(), readOnly: false), s = opened.save
+        readOnly = opened.readOnly; save = s; settings = GameSettings.load()
         sim = GameSim(mode: .camp, mission: MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 1), loadout: s.loadout, campChest: s.campChestReady)
         composer = SceneComposer(sim)
         if save.merchant.items.isEmpty { save.refreshMerchant(seed: UInt64.random(in: 1 ... .max)) }
         applySettings()
-        link.currentSave = { [weak self] in self?.save }
+        link.currentSave = { [weak self] in self?.written }
         link.onEvents = { [weak self] in self?.receive($0) }
-        if let demo { startDemo(demo, zone: arg("-zona") ?? "galerii") } else { link.activate(); IconCache.warmUp() }
+        if let demo { startDemo(demo, zone: arg("-zona") ?? "galerii") } else { dirty = true; flush(); link.activate(); IconCache.warmUp() }
         haptics.prepare()
         if arg("-auto") == "tutorial" { startTutorial() } // pornire directă, folosită de testul din CI
         for n in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
@@ -63,17 +66,25 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     // MARK: Cadru
     var paused: Bool { screen != .playing || (panel != nil && sim.mode != .camp) }
     func tick(_ real: Double) {
+        let playing = screen == .playing && panel == nil
+        controls?.show(playing)
+        if UIApplication.shared.isIdleTimerDisabled != (playing && !frozen) { UIApplication.shared.isIdleTimerDisabled = playing && !frozen }
         if frozen { controls?.refresh(sim, save.loadout); return }
         let dt = min(real, 1.0 / 20)
         sound.update(dt)
         composer.cameraOffset = screen == .title ? F3(Float(cos(titleTime * 0.12)) * 1.6 - 0.8, 0, Float(sin(titleTime * 0.12)) * 1.6 - 2.2) : .zero
         titleTime += dt
-        var input = Input()
-        if screen == .playing && panel == nil { input = pad.read(controls); if pad.takeMenu() { panel = sim.mode == .camp ? .inventory : .pause } } else { controls?.clear(); pad.idle(); if panel != nil && pad.takeBack() { panel = nil } }
-        if screen == .loading || (paused && screen != .title && screen != .result) { return }
+        if playing {
+            PadMenu.shared.hide()
+            // Apăsările scurte așteaptă următorul pas de simulare, ca să nu se piardă în oprirea de la lovituri.
+            held.merge(pad.read(controls))
+            if pad.takeMenu() { panel = sim.mode == .camp ? .inventory : .pause }
+        } else { held = Input(); controls?.clear(); menuInput(dt) }
+        if screen == .loading || (paused && screen != .title && screen != .result) { if dirty { saveT -= dt; if saveT <= 0 { flush() } }; return }
         if composer.consumeHitStop(dt) { composer.update(dt * 0.12, sim) } else {
             let n = dt > 1.0 / 45 ? 2 : 1
-            for k in 0..<n { var i = input; if k > 0 { i.roll = false; i.potion = false; i.relic = nil; i.interact = false }; sim.step(dt / Double(n), i) }
+            for k in 0..<n { var i = held; if k > 0 { i.roll = false; i.potion = false; i.relic = nil; i.interact = false }; sim.step(dt / Double(n), i) }
+            held = Input()
             let ev = sim.drainEvents()
             composer.consume(ev, sim)
             if screen != .title { sound.play(ev, hero: sim.hero.pos); haptics.play(ev); ev.forEach(handle) }
@@ -87,6 +98,19 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         if sim.outcome != .running && screen == .playing { finishT += dt; if finishT > (sim.outcome == .victory ? 1.8 : 1.2) { finishMission() } }
     }
 
+    /// Controller în meniuri: direcția mută cadrul, A apasă, B sau Meniu închide.
+    private func menuInput(_ dt: Double) {
+        let m = pad.menu(), d = abs(m.dx) > abs(m.dy) ? (m.dx > 0.5 ? 1 : m.dx < -0.5 ? -1 : 0, 0) : (0, m.dy > 0.5 ? -1 : m.dy < -0.5 ? 1 : 0)
+        repeatT -= dt
+        if d != menuDir || repeatT <= 0 {
+            if d != (0, 0) { PadMenu.shared.move(d.0, d.1); repeatT = d == menuDir ? 0.14 : 0.36 }
+            menuDir = d
+        }
+        if pad.takeBack() { if panel != nil { close() } } else if pad.takePress() { PadMenu.shared.press() }
+    }
+    /// Închide meniul; Setările și Inventarul deschise din Pauză se întorc în Pauză.
+    func close() { panel = fromPause ? .pause : nil }
+
     private func handle(_ e: SimEvent) {
         switch e {
         case .interact(let k):
@@ -95,16 +119,16 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         case .bossPhase(let p, _): show("Faza \(p + 1)", "Atacurile se schimbă")
         case .bossDefeated: updateMusic(boss: false)
         case .chestOpened(let p, _): if sim.mode == .camp { openCampChest(at: p) }
-        case .gateOpened: if sim.mode == .mission { toast("Poarta boss-ului s-a deschis", .orange) }
+        case .gateOpened: if sim.mode == .mission && !gateTold { gateTold = true; toast("Poarta bossului s-a deschis", .orange) }
         case .hearthLit(_, let n): if sim.mode == .mission { let t = sim.props.filter { $0.kind == .hearth }.count; toast(n < t ? "Vatră aprinsă: \(n) din \(t)" : "Toate vetrele ard!", .orange) }
-        case .respawn: toast("Vieți rămase: \(sim.lives)", .red)
+        case .respawn: updateMusic(boss: false); toast("Vieți rămase: \(sim.lives)", .red)
         case .noArrows: toast("Nu mai ai săgeți", .gray)
         default: break
         }
     }
     private func collect() {
         let r = sim.drainRewards()
-        guard !r.isEmpty, demo == nil else { return }
+        guard !r.isEmpty, demo == nil, sim.mode != .tutorial || !save.tutorialDone else { return } // tutorialul reluat nu dă iar prada
         let before = save.level
         for x in r {
             let known: Bool = { if case .relic(let id) = x { return save.relics.contains(id) }; return false }()
@@ -115,10 +139,10 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
             default: break
             }
         }
-        if save.level > before { levelUp() }
+        if save.level > before { levelUp(save.level - before) }
         touch()
     }
-    private func levelUp() { sound.play(.levelUp); show("Nivel \(save.level)", "Ai un punct de rune nou") }
+    private func levelUp(_ n: Int) { sound.play(.levelUp); show("Nivel \(save.level)", "Ai \(Ro.count(n * GameData.shared.progression.runePointsPerLevel, "punct de rune nou", "puncte de rune noi"))") }
     private func refreshHUD() {
         var h = HUDState()
         let s = sim, d = GameData.shared
@@ -128,7 +152,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         switch s.mode {
         case .mission:
             let all = s.props.filter { $0.kind == .hearth }, lit = all.filter(\.used).count
-            h.objective = s.props.contains { $0.kind == .exit } ? "Intră în portal" : h.boss != nil ? "Învinge boss-ul" : lit < all.count ? "Aprinde vetrele: \(lit) din \(all.count)" : "Caută boss-ul"
+            h.objective = s.props.contains { $0.kind == .exit } ? "Intră în portal" : h.boss != nil ? "Învinge bossul" : s.hearthGuarded ? "Învinge paznicii vetrei" : lit < all.count ? "Aprinde vetrele: \(lit) din \(all.count)" : "Caută bossul"
         case .tutorial: h.tutorial = s.tutorial.text
         case .camp: if s.dummyTime > 0.5 { h.dps = Int(s.dummyDamage / max(1, s.dummyTime)) }
         case .arena: break
@@ -157,6 +181,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     func enterCamp() { go(.camp, sim.mission, "Tabăra", "Focul nu s-a stins") }
     private static let tips = ["A treia lovitură din combo e cea mai puternică.", "Zidurile crăpate ascund încăperi secrete.", "Reciclarea unui obiect îți dă înapoi toate punctele de rune.", "Rostogolirea trece prin atacuri, dacă o pornești la timp.", "Cercul roșu plin înseamnă că lovitura cade acum.", "Esența vine de la dușmanii învinși și pornește relicvele puternice.", "Vatra aprinsă vindecă și devine loc de revenire.", "Pe ceas joci arene scurte. Tot ce câștigi ajunge și aici."]
     private func go(_ mode: SimMode, _ m: MissionConfig, _ title: String, _ sub: String) {
+        if screen == .playing { sim.collectRemaining(); collect() } // prada rămasă pe jos vine cu tine
         flush(); transition += 1
         let token = transition, l = save.loadout, chest = save.campChestReady, owned = Set(save.relics), q = settings
         loading = (title, sub, Self.tips.randomElement()!)
@@ -170,34 +195,34 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
             if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1e9)) }
             await MainActor.run {
                 guard token == self.transition else { return }
-                self.sim = b.s; self.composer = b.c; self.finishT = 0; self.startXP = self.save.level
+                self.sim = b.s; self.composer = b.c; self.finishT = 0; self.gateTold = false; self.held = Input(); self.startXP = self.save.level
                 self.apply(q); self.hud = HUDState(); self.refreshHUD(); self.updateMusic()
                 withAnimation(.easeIn(duration: 0.35)) { self.screen = .playing }
                 if mode == .mission { self.show(title, sub) }
             }
         }
     }
-    func abandon() { panel = nil; sim.abandon(); collect(); finishMission() }
-    private func finishMission() {
+    func abandon() { panel = nil; sim.abandon(); collect(); finishMission(left: true) }
+    private func finishMission(left: Bool = false) {
         collect()
         let win = sim.outcome == .victory, tut = sim.mode == .tutorial
         if tut { edit { $0.tutorialDone = true } }
         else if win { let seed = UInt64.random(in: 1 ... .max), m = sim.mission; edit { $0.missionCompleted(m, seed: seed); $0.kills += sim.kills } }
-        else { sound.play(.defeat) }
+        else if !left { sound.play(.defeat) }
         let e = sim.earned
-        result = MissionResult(victory: win, mission: sim.mission, xp: e.xp, coins: e.coins, items: e.items, relics: e.relics, kills: sim.kills, time: sim.time, levels: save.level - startXP, tutorial: tut)
+        result = MissionResult(victory: win, mission: sim.mission, xp: e.xp, coins: e.coins, items: e.items, relics: e.relics, kills: sim.kills, time: sim.time, levels: save.level - startXP, tutorial: tut, left: left)
         sound.play(.tabara); flush()
         withAnimation(.easeOut(duration: 0.35)) { screen = .result; panel = nil }
     }
     private func openCampChest(at p: Vec2) {
         guard save.campChestReady else { return }
-        var l = LootRoller(power: save.loadout.power + 1, rarity: [.comun: 0.2, .rar: 0.62, .unic: 0.18], seed: UInt64.random(in: 1 ... .max))
-        let i = l.item()
+        let i = save.campChest(seed: UInt64.random(in: 1 ... .max))
         edit { $0.apply(Reward.item(i)); $0.campChestOpened() }
         toast("Cufăr ascuns: \(i.name())", i.rarity.color, IconCache.item(i)); sound.play(i.rarity == .unic ? .itemUnique : .itemRare)
     }
     private func panelChanged(_ old: Panel?) {
         sound.play(panel == nil ? .back : .tap)
+        fromPause = panel != nil && panel != .pause && (old == .pause || fromPause)
         if panel == nil, old != nil, sim.mode == .camp { sim.ownedRelics = Set(save.relics); flush() }
     }
     private func updateMusic(boss: Bool? = nil) {
@@ -209,29 +234,35 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     /// Orice modificare a progresului trece pe aici: se salvează și ajunge la ceas.
     func edit(_ f: (inout SaveGame) -> Void) {
         f(&save); touch(); saveT = min(saveT, 0.4)
-        if sim.mode == .camp { sim.equip(save.loadout) }
+        if sim.mode == .camp || sim.mode == .mission { sim.equip(save.loadout) }
     }
     private func touch() { if !dirty { dirty = true; saveT = 4 } }
     func flush() {
-        guard dirty, demo == nil else { return }
+        guard dirty, demo == nil, !readOnly else { return }
         dirty = false; save.revision += 1
         let s = save, st = store
-        disk.async { try? st.write(s) }
-        link.push(s)
+        disk.async {
+            // Ceasul află noua stare abia după ce e sigură pe disc; altfel ar șterge evenimente pe care telefonul le poate pierde.
+            do { try st.write(s); DispatchQueue.main.async { self.written = s; self.link.push(s) } }
+            catch { NSLog("VATRA salvare: %@", "\(error)"); DispatchQueue.main.async { self.dirty = true; self.saveT = 5 } }
+        }
     }
     private func receive(_ e: [SyncEvent]) {
+        guard !readOnly else { return }
         let before = save
         let n = save.apply(batch: e)
         if n > 0 {
-            dirty = true; flush(); if sim.mode == .camp { sim.equip(save.loadout) }
+            dirty = true; flush(); if sim.mode == .camp || sim.mode == .mission { sim.equip(save.loadout) }
             let c = save.coins - before.coins, k = save.inventory.count - before.inventory.count
-            toast("De pe ceas: \(c >= 0 ? "+" : "")\(c) monede" + (k > 0 ? ", \(k) obiecte" : ""), .green)
-            if save.level > before.level { levelUp() }
-        } else { link.push(save) } // confirmare repetată pentru evenimente deja aplicate
+            toast("De pe ceas: \(c >= 0 ? "+" : "−")\(Ro.count(abs(c), "monedă", "monede"))" + (k > 0 ? ", \(Ro.count(k, "obiect", "obiecte"))" : ""), .green)
+            if save.level > before.level { levelUp(save.level - before.level) }
+        } else if let w = written { link.push(w) } // confirmare repetată pentru evenimente deja aplicate
     }
     private func sleep() {
         if screen == .playing && sim.mode != .camp && panel == nil && demo == nil { panel = .pause }
+        let app = UIApplication.shared, task = app.beginBackgroundTask()
         flush(); disk.sync {}; sound.stop()
+        DispatchQueue.main.async { app.endBackgroundTask(task) } // după trimiterea către ceas
     }
     private func applySettings() { apply(settings) }
     private func apply(_ s: GameSettings) {

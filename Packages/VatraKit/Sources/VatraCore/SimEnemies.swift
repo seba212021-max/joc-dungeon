@@ -4,14 +4,14 @@ extension GameSim {
     @discardableResult
     func spawn(_ id: String, at p: Vec2, room: Int, elite: EliteDef?, asleep: Bool, mini: Bool = false, summonedBy: Int? = nil) -> Int {
         guard let d = data.enemy(id) else { return -1 }
-        let th = Double(mission.threat - 1), dummy = d.behavior == .dummy
+        let th = Double(mission.threat - 1), dummy = d.behavior == .dummy, R = data.rules.enemies
         let hpK = dummy ? 1 : growth * diff.enemyHP * (1 + data.threat.hpPerThreat * th) * tuning.enemyHP
         let dmgK = growth * diff.enemyDamage * (1 + data.threat.damagePerThreat * th)
-        let hp = d.hp * hpK * (elite?.hp ?? 1) * (mini ? 0.35 : 1)
+        let hp = d.hp * hpK * (elite?.hp ?? 1) * (mini ? R.miniHP : 1)
         var e = Enemy(id: newID(), def: d, boss: nil, elite: elite, pos: p, hp: hp, maxHP: hp, room: room,
-                      damage: d.damage * dmgK * (elite?.damage ?? 1) * (mini ? 0.6 : 1), speed: d.speed * (elite?.speed ?? 1) * tuning.enemySpeed * (mini ? 1.25 : 1),
+                      damage: d.damage * dmgK * (elite?.damage ?? 1) * (mini ? R.miniDamage : 1), speed: d.speed * (elite?.speed ?? 1) * tuning.enemySpeed * (mini ? R.miniSpeed : 1),
                       windup: d.windup * (elite?.windup ?? 1) * tuning.windup)
-        e.scale = (elite != nil ? 1.3 : 1) * (mini ? 0.62 : 1); e.mini = mini
+        e.scale = (elite != nil ? R.eliteScale : 1) * (mini ? R.miniScale : 1); e.mini = mini
         e.state = asleep ? .asleep : .spawning; e.t = 0.55; e.facing = rng.range(0, 6.28)
         if dummy { e.state = .chase; e.facing = .pi / 4 }
         e.orbit = rng.chance(0.5) ? 1 : -1; e.summonedBy = summonedBy
@@ -23,7 +23,7 @@ extension GameSim {
         guard let b = data.boss(data.zone(mission.zone).boss) else { return }
         let th = Double(mission.threat - 1)
         let hp = b.hp * growth * diff.enemyHP * (1 + data.threat.hpPerThreat * th) * tuning.enemyHP
-        let base = EnemyDef(id: b.id, name: b.name, behavior: .boss, hp: b.hp, damage: b.damage, speed: b.speed, radius: b.radius, range: 3, windup: 1, recover: 0.8, cooldown: 1, xp: b.xp, coins: b.coins, essence: 60, knock: 0, area: nil, projectile: nil, count: nil, summon: nil, hazard: nil)
+        let base = EnemyDef(id: b.id, name: b.name, behavior: .boss, hp: b.hp, damage: b.damage, speed: b.speed, radius: b.radius, range: 3, windup: 1, recover: 0.8, cooldown: 1, xp: b.xp, coins: b.coins, essence: data.rules.enemies.bossEssence, knock: 0, area: nil, projectile: nil, count: nil, summon: nil, hazard: nil)
         var e = Enemy(id: newID(), def: base, boss: b, elite: nil, pos: p, hp: hp, maxHP: hp, room: room, damage: b.damage * growth * diff.enemyDamage * (1 + data.threat.damagePerThreat * th), speed: b.speed * tuning.enemySpeed, windup: tuning.windup)
         e.facing = .pi / 4
         bossID = e.id; enemies.append(e)
@@ -97,9 +97,9 @@ extension GameSim {
         if dir.length > 0.1 { face(i, dir.angle, dt * 9) }
     }
     func face(_ i: Int, _ a: Double, _ k: Double) { enemies[i].facing += angleDelta(enemies[i].facing, a) * min(1, k) }
-    private func windup(_ i: Int, _ shape: TelegraphShape, at p: Vec2, angle: Double, hazard: HazardKind? = nil, element: Element = .physical, harmless: Bool = false) {
+    private func windup(_ i: Int, _ shape: TelegraphShape, at p: Vec2, angle: Double, hazard: HazardKind? = nil, element: Element = .physical, harmless: Bool = false, peaceful: Bool = false) {
         enemies[i].state = .windup; enemies[i].t = enemies[i].windup; enemies[i].vel = .zero; enemies[i].facing = angle; enemies[i].actDir = Vec2.fromAngle(angle); enemies[i].target = p; enemies[i].actHit = false
-        telegraph(shape, at: p, angle: angle, windup: enemies[i].windup, damage: enemies[i].damage, owner: enemies[i].id, hazard: hazard, element: element, harmless: harmless)
+        telegraph(shape, at: p, angle: angle, windup: enemies[i].windup, damage: enemies[i].damage, owner: enemies[i].id, hazard: hazard, element: element, harmless: harmless, peaceful: peaceful)
     }
     private func recover(_ i: Int, _ t: Double? = nil) {
         enemies[i].state = .recover; enemies[i].t = (t ?? enemies[i].def.recover) * tuning.enemyCooldown; enemies[i].cooldown = enemies[i].def.cooldown * tuning.enemyCooldown * rng.range(0.85, 1.25)
@@ -127,11 +127,11 @@ extension GameSim {
         case .act:
             enemies[i].t -= dt
             let before = enemies[i].pos
-            let sp = d.behavior == .charger ? 10.0 : 11.5
+            let sp = d.behavior == .charger ? data.rules.enemies.chargeSpeed : data.rules.enemies.lungeSpeed
             moveEnemy(i, enemies[i].actDir, dt, speed: sp * (0.5 + 0.5 * tuning.enemySpeed))
             if !enemies[i].actHit && enemies[i].pos.distance(hero.pos) < enemies[i].radius + 0.55 { enemies[i].actHit = true; damageHero(enemies[i].damage * weakness(i), from: enemies[i].pos, source: enemies[i].id) }
             let blocked = enemies[i].pos.distance(before) < sp * dt * 0.15
-            if enemies[i].t <= 0 || blocked { if blocked && d.behavior == .charger { enemies[i].state = .stunned; enemies[i].t = 1.5; enemies[i].cooldown = d.cooldown; emit(.shockwave(pos: enemies[i].pos, radius: 1, element: .physical)) } else { recover(i) } }
+            if enemies[i].t <= 0 || blocked { if blocked && d.behavior == .charger { enemies[i].state = .stunned; enemies[i].t = data.rules.enemies.chargeStun; enemies[i].cooldown = d.cooldown; emit(.shockwave(pos: enemies[i].pos, radius: 1, element: .physical)) } else { recover(i) } }
         case .chase:
             guard hero.alive else { enemies[i].vel = .zero; return }
             chase(i, d, dt, dist, to, ang, los)
@@ -190,12 +190,12 @@ extension GameSim {
         case .shaman:
             let r = d.area ?? 4
             if enemies.indices.contains(where: { $0 != i && enemies[$0].alive && enemies[$0].hp < enemies[$0].maxHP * 0.7 && enemies[$0].boss == nil && enemies[$0].pos.distance(enemies[i].pos) < r }) {
-                windup(i, .circle(r), at: enemies[i].pos, angle: ang, element: .light, harmless: true); enemies[i].actHit = true
+                windup(i, .circle(r), at: enemies[i].pos, angle: ang, element: .light, harmless: true, peaceful: true); enemies[i].actHit = true
             } else { windup(i, .rect(length: 3, width: 0.3), at: enemies[i].pos, angle: ang, element: .poison, harmless: true) }
         case .summoner:
             let mine = enemies[i].id
             if enemies.filter({ $0.summonedBy == mine && $0.alive }).count >= 4 { enemies[i].cooldown = 1; return }
-            windup(i, .circle(1.2), at: enemies[i].pos, angle: ang, element: .shadow, harmless: true)
+            windup(i, .circle(1.2), at: enemies[i].pos, angle: ang, element: .shadow, harmless: true, peaceful: true)
         default: windup(i, .rect(length: min(d.range, 7), width: 0.28), at: enemies[i].pos, angle: ang, harmless: true)
         }
     }
@@ -213,7 +213,7 @@ extension GameSim {
         case .archer: fire(from: enemies[i].pos, angle: enemies[i].actDir.angle, speed: d.projectile ?? 9, damage: dmg, owner: enemies[i].id); emit(.shoot(pos: enemies[i].pos, angle: enemies[i].actDir.angle, hostile: true)); recover(i)
         case .shaman:
             if enemies[i].actHit {
-                for k in enemies.indices where enemies[k].alive && enemies[k].boss == nil && enemies[k].pos.distance(enemies[i].pos) < (d.area ?? 4) { let a = enemies[k].maxHP * 0.3; enemies[k].hp = min(enemies[k].maxHP, enemies[k].hp + a); emit(.heal(pos: enemies[k].pos, amount: a, hero: false)) }
+                for k in enemies.indices where enemies[k].alive && enemies[k].boss == nil && enemies[k].pos.distance(enemies[i].pos) < (d.area ?? 4) { let a = enemies[k].maxHP * data.rules.enemies.shamanHeal; enemies[k].hp = min(enemies[k].maxHP, enemies[k].hp + a); emit(.heal(pos: enemies[k].pos, amount: a, hero: false)) }
             } else { fire(from: enemies[i].pos, angle: enemies[i].actDir.angle, speed: d.projectile ?? 7, damage: dmg, owner: enemies[i].id, element: .poison, homing: 1.6, radius: 0.26); emit(.shoot(pos: enemies[i].pos, angle: enemies[i].actDir.angle, hostile: true)) }
             recover(i)
         case .summoner:
@@ -224,7 +224,7 @@ extension GameSim {
             }
             recover(i)
         case .lunger, .flyer: enemies[i].state = .act; enemies[i].t = d.behavior == .flyer ? 0.42 : 0.4
-        case .charger: enemies[i].state = .act; enemies[i].t = (d.range + 1.5) / 10
+        case .charger: enemies[i].state = .act; enemies[i].t = (d.range + 1.5) / data.rules.enemies.chargeSpeed
         default: recover(i)
         }
     }

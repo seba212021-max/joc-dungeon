@@ -34,20 +34,20 @@ final class SoundPlayer {
         return b
     }
     func start() {
-        guard !running else { return }
+        guard !(running && engine.isRunning) else { return }
         // „ambient” respectă butonul de silențios și nu oprește muzica altor aplicații
         try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
         try? AVAudioSession.sharedInstance().setActive(true)
         do { try engine.start(); voices.forEach { $0.play() }; songs.forEach { $0.play() }; running = true } catch { running = false }
+        if running, let w = wanted { wanted = nil; play(w) } // melodia cerută cât timp sunetul era oprit
     }
     func stop() { guard running else { return }; running = false; engine.pause() }
     private func restart() {
         running = false; start()
-        if running, let w = wanted { wanted = nil; play(w) }
     }
 
     func play(_ s: SFX, volume: Float = 1, pan: Float = 0) {
-        guard running, effects > 0.01, let b = buffers[s] else { return }
+        guard running, engine.isRunning, effects > 0.01, let b = buffers[s] else { return }
         let now = ProcessInfo.processInfo.systemUptime
         if now - (last[s] ?? 0) < 0.05 { return } // aceeași lovitură pe mai mulți dușmani sună o dată
         last[s] = now
@@ -77,14 +77,14 @@ final class SoundPlayer {
         }
     }
     private func begin(_ b: AVAudioPCMBuffer) {
-        guard running else { return }
+        guard running, engine.isRunning else { return }
         active = 1 - active
         songs[active].stop(); songs[active].volume = 0; levels[active] = 0
         songs[active].scheduleBuffer(b, at: nil, options: .loops); songs[active].play()
     }
     /// Trecere lină între melodii; se apelează la fiecare cadru.
     func update(_ dt: Double) {
-        guard running else { return }
+        guard running, engine.isRunning else { return }
         for k in 0..<2 {
             let goal: Float = k == active && wanted != nil ? 1 : 0
             guard levels[k] != goal || goal == 1 else { continue }

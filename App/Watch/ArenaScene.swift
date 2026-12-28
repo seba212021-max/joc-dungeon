@@ -20,8 +20,8 @@ final class ArenaArt: @unchecked Sendable {
         // cadrele cele mai folosite; restul se randează la prima apariție
         var keys: [Key] = []
         for d in 0..<8 {
-            for p in [SpritePose.idle] + (0..<SpritePose.walkFrames).map({ .walk($0) }) + (0..<3).flatMap({ c in (0..<SpritePose.attackFrames).map { .attack(combo: c, frame: $0) } }) { keys.append(Key(id: "", dir: d, pose: p)) }
-            for e in GameData.shared.zone(m.zone).enemies.keys { for p in [SpritePose.walk(0), .walk(1), .walk(2), .walk(3), .windup] { keys.append(Key(id: e, dir: d, pose: p)) } }
+            for p in [SpritePose.idle] + (0..<SpritePose.walkFrames).map({ .walk($0) }) + (0..<3).flatMap({ c in (0..<SpritePose.attackFrames).map { .attack(combo: c, frame: $0) } }) + (0..<4).map({ .roll($0) }) + [.shoot] { keys.append(Key(id: "", dir: d, pose: p)) }
+            for e in GameData.shared.zone(m.zone).enemies.keys { for p in [SpritePose.walk(0), .walk(1), .walk(2), .walk(3), .windup, .strike] { keys.append(Key(id: e, dir: d, pose: p)) } }
         }
         DispatchQueue.concurrentPerform(iterations: keys.count) { _ = texture(keys[$0]) }
     }
@@ -43,7 +43,7 @@ private func color(_ f: F3, _ a: CGFloat = 1) -> SKColor { SKColor(red: CGFloat(
 final class ArenaScene: SKScene {
     let sim: GameSim, art: ArenaArt
     weak var game: WatchGame?
-    var asleep = false { didSet { isPaused = asleep; last = 0 } }
+    var asleep = false { didSet { isPaused = asleep; last = 0; stick = .zero } }
     var frozen = false
     // comenzi venite din gesturi și din coroană
     var stick = Vec2.zero, target: Vec2?, fire: Int??
@@ -145,10 +145,10 @@ final class ArenaScene: SKScene {
         for (id, b) in bodies where !seen.contains(id) { b.shadow.removeFromParent(); b.bar.removeFromParent(); b.node.removeFromParent(); bodies[id] = nil }
         // zonele de avertizare
         var t = Set<Int>()
-        for x in sim.telegraphs where !x.harmless {
+        for x in sim.telegraphs where !x.peaceful {
             t.insert(x.id)
             if marks[x.id] == nil {
-                let o = SKShapeNode(path: Self.shape(x.shape, x.angle, 1)), i = SKShapeNode(path: Self.shape(x.shape, x.angle, 1)), c = x.hitsEnemies ? SKColor.cyan : .red
+                let o = SKShapeNode(path: Self.shape(x.shape, x.angle, 1)), i = SKShapeNode(path: Self.shape(x.shape, x.angle, 1)), c = x.hitsEnemies ? SKColor.cyan : x.harmless ? SKColor(red: 1, green: 0.62, blue: 0.15, alpha: 1) : .red
                 o.fillColor = c.withAlphaComponent(0.2); o.strokeColor = c.withAlphaComponent(0.95); o.lineWidth = 1.5; i.fillColor = c.withAlphaComponent(0.45); i.strokeColor = .clear
                 for n in [o, i] { n.zPosition = 3; world.addChild(n) }; marks[x.id] = (o, i)
             }

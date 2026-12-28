@@ -44,6 +44,9 @@ struct MenuView: View {
                         HStack { VStack(alignment: .leading, spacing: 0) { Text(GameData.shared.zone(game.zone).name).font(.chunky(14)).lineLimit(1).minimumScaleFactor(0.7); if game.openZones.count > 1 { Text("Atinge pentru altă zonă").font(.chunky(10, .medium)).foregroundStyle(.white.opacity(0.6)) } }; Spacer(minLength: 0) }
                             .padding(9).background(RoundedRectangle(cornerRadius: 9).fill(Color.slab))
                     }.buttonStyle(.plain)
+                    if game.openDifficulties.count > 1 {
+                        Button { game.nextDifficulty() } label: { row("flame.fill", GameData.shared.difficulty(game.difficulty).name) }.buttonStyle(.plain).accessibilityHint("Schimbă dificultatea")
+                    }
                     HStack {
                         step("minus") { game.threat = max(1, game.threat - 1) }
                         VStack(spacing: 0) { Text("\(game.threat)").font(.chunky(18, .black)); Text("Amenințare").font(.chunky(10, .medium)).foregroundStyle(.white.opacity(0.6)) }.frame(maxWidth: .infinity)
@@ -53,7 +56,7 @@ struct MenuView: View {
                     Button { game.buyChest() } label: { HStack { row("shippingbox.fill", "Cufăr"); CoinLabel(game.chestPrice, size: 13).padding(.trailing, 9) }.background(RoundedRectangle(cornerRadius: 9).fill(Color.slab)) }.buttonStyle(.plain).opacity(s.coins < game.chestPrice ? 0.5 : 1)
                     if let i = game.lastChest { HStack { ItemCell(item: i, size: 40); Text(i.name()).font(.chunky(12)).foregroundStyle(i.rarity.color); Spacer(minLength: 0) } }
                     NavigationLink(value: WatchGame.Route.options) { row("gearshape.fill", "Opțiuni") }.buttonStyle(.plain)
-                    Text(game.unsent == 0 ? "Sincronizat cu telefonul" : "\(game.unsent) câștiguri așteaptă telefonul").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
+                    Text(game.unsent == 0 ? "Sincronizat cu telefonul" : "Așteaptă telefonul: \(game.unsent)").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
                 }.foregroundStyle(.white).padding(.horizontal, 4)
             }
             .navigationTitle("Vatra")
@@ -101,7 +104,7 @@ struct OptionsView: View {
 
 struct ArenaView: View {
     @EnvironmentObject var game: WatchGame
-    @State private var leaving = false
+    @GestureState private var dragging = false
     @FocusState private var focus: Bool
     @Environment(\.isLuminanceReduced) private var dim
     var body: some View {
@@ -110,7 +113,7 @@ struct ArenaView: View {
             ZStack(alignment: .topLeading) {
                 if let s = game.scene { SpriteView(scene: s, preferredFramesPerSecond: 30).ignoresSafeArea().gesture(move(s, g.size)) }
                 HStack(spacing: 5) {
-                    Button { leaving = true } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .black)).frame(width: 30, height: 30).background(Circle().fill(.black.opacity(0.5))) }.buttonStyle(.plain).accessibilityLabel("Ieși din arenă")
+                    Button { game.leaving = true } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .black)).frame(width: 30, height: 30).background(Circle().fill(.black.opacity(0.5))) }.buttonStyle(.plain).accessibilityLabel("Ieși din arenă")
                     VStack(alignment: .leading, spacing: 3) {
                         Meter(value: h.hp, color: h.shield ? .sky : h.hp < 0.3 ? .blood : .leaf, height: 11)
                         HStack(spacing: 3) { ForEach(0..<h.waves, id: \.self) { k in Rectangle().fill(k < h.wave ? Color.ember : .white.opacity(0.3)).frame(height: 3) } }
@@ -124,9 +127,10 @@ struct ArenaView: View {
         .focusable().focused($focus)
         .digitalCrownRotation($game.crown, from: 0, through: Double(n), by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
         .onAppear { focus = true }
-        .onChange(of: dim) { _, d in game.scene?.asleep = d }
-        .confirmationDialog("Ieși din arenă?", isPresented: $leaving) { Button("Ieși, păstrez prada", role: .destructive) { game.abandon() }; Button("Rămân", role: .cancel) {} }
-        .onChange(of: leaving) { _, l in game.scene?.asleep = l; if !l { focus = true } }
+        .onChange(of: dim) { _, d in game.dimmed = d }
+        .onChange(of: dragging) { _, d in if !d { game.scene?.stick = .zero } } // și când sistemul întrerupe gestul
+        .confirmationDialog("Ieși din arenă?", isPresented: $game.leaving) { Button("Ieși, păstrez prada", role: .destructive) { game.abandon() }; Button("Rămân", role: .cancel) {} }
+        .onChange(of: game.leaving) { _, l in if !l { focus = true } }
     }
     @ViewBuilder private func action(_ h: ArenaHUD, _ n: Int) -> some View {
         let b = Button { game.scene?.fire = .some(game.actions[min(h.action, n - 1)]) } label: {
@@ -143,6 +147,7 @@ struct ArenaView: View {
     /// Atingere: mergi acolo. Tragere: joystick din locul atins.
     private func move(_ s: ArenaScene, _ size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($dragging) { _, on, _ in on = true }
             .onChanged { v in
                 let dx = v.translation.width, dy = v.translation.height, l = hypot(dx, dy)
                 if l > 9 { s.stick = ArenaScene.direction(dx, dy) * min(1, l / 34) }
@@ -160,9 +165,9 @@ struct ArenaResultView: View {
         ScrollView {
             if let r = game.result {
                 VStack(spacing: 7) {
-                    Text(r.won ? "Victorie" : "Ai căzut").font(.chunky(22, .black)).foregroundStyle(r.won ? Color.ember : .blood)
+                    Text(r.won ? "Victorie" : r.left ? "Ai ieșit" : "Ai căzut").font(.chunky(22, .black)).foregroundStyle(r.won || r.left ? Color.ember : .blood)
                     HStack(spacing: 12) { Text("+\(r.xp) XP").font(.chunky(15)); CoinLabel(r.coins, size: 15) }
-                    Text("\(r.kills) dușmani în \(Int(r.time) / 60):\(String(format: "%02d", Int(r.time) % 60))").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.7))
+                    Text("\(Ro.count(r.kills, "dușman", "dușmani")) în \(Int(r.time) / 60):\(String(format: "%02d", Int(r.time) % 60))").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.7))
                     if !r.items.isEmpty || !r.relics.isEmpty { HStack(spacing: 5) { ForEach(r.relics.prefix(2), id: \.self) { RelicCell(id: $0, size: 46) }; ForEach(r.items.prefix(3)) { ItemCell(item: $0, size: 46) } } }
                     if !r.won { Text("Ce ai câștigat rămâne la tine.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.6)) }
                     Button("Încă o arenă") { game.startArena() }.buttonStyle(BlockButton(wide: true))

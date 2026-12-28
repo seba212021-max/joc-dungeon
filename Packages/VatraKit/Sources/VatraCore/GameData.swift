@@ -22,15 +22,15 @@ public enum FX: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable 
     public func describe(_ v: Double) -> String {
         let p = "\(v >= 0 ? "+" : "")\(Int((v * 100).rounded()))%"
         switch self {
-        case .burn: return "Arde: \(p) damage în timp"
-        case .poison: return "Otrăvește: \(p) damage în timp"
+        case .burn: return "Arde: \(p) daune în timp"
+        case .poison: return "Otrăvește: \(p) daune în timp"
         case .chain: return "Fulger în lanț: \(p) șansă"
         case .frost: return "Încetinește: \(p) șansă"
-        case .lifesteal: return "Fură viață: \(p) din damage"
+        case .lifesteal: return "Fură viață: \(p) din daune"
         case .crit: return "\(p) șansă critică"
-        case .critDamage: return "\(p) damage critic"
-        case .execute: return "\(p) damage la dușmani răniți"
-        case .opener: return "\(p) damage la viață plină"
+        case .critDamage: return "\(p) daune critice"
+        case .execute: return "\(p) daune la dușmani răniți"
+        case .opener: return "\(p) daune la viață plină"
         case .shockwave: return "Undă la a treia lovitură: \(p)"
         case .echo: return "Lovitură dublă: \(p) șansă"
         case .weaken: return "Slăbește dușmanii: \(p)"
@@ -38,12 +38,12 @@ public enum FX: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable 
         case .attackSpeed: return "\(p) viteză de atac"
         case .arrowReturn: return "Păstrează săgeata: \(p) șansă"
         case .pierce: return "Străpunge +\(Int(v))"
-        case .multishot: return "+\(Int(v)) săgeți pe tragere"
+        case .multishot: return "+\(Ro.count(Int(v), "săgeată", "săgeți")) pe tragere"
         case .blastArrow: return "Săgeți explozive: \(p)"
-        case .arrowDamage: return "\(p) damage cu arcul"
-        case .arrows: return "+\(Int(v)) săgeți în tolbă"
+        case .arrowDamage: return "\(p) daune cu arcul"
+        case .arrows: return "+\(Ro.count(Int(v), "săgeată", "săgeți")) în tolbă"
         case .maxHP: return "\(p) viață maximă"
-        case .thorns: return "Întoarce \(p) din damage"
+        case .thorns: return "Întoarce \(p) din daune"
         case .aura: return "Aură de jar: \(p) pe secundă"
         case .rollCooldown: return "Rostogolire mai deasă: \(p)"
         case .rollFire: return "Rostogolire cu foc: \(p)"
@@ -54,7 +54,7 @@ public enum FX: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable 
         case .luck: return "\(p) noroc la pradă"
         case .moveSpeed: return "\(p) viteză de mișcare"
         case .dodge: return "\(p) șansă de eschivă"
-        case .fury: return "\(p) damage sub jumătate de viață"
+        case .fury: return "\(p) daune sub jumătate de viață"
         case .killHeal: return "Vindecă \(p) la fiecare dușman ucis"
         }
     }
@@ -156,7 +156,7 @@ public struct RoomTemplate: Sendable {
 /// Toate datele de echilibrare, încărcate o singură dată din resurse.
 public struct GameData: Sendable {
     public let items: [ItemDef], runes: [RuneDef], relics: [RelicDef], enemies: [EnemyDef], elites: [EliteDef], bosses: [BossDef]
-    public let zones: [ZoneDef], difficulties: [DifficultyDef], threat: ThreatDef, progression: ProgressionDef, watch: WatchDef
+    public let zones: [ZoneDef], difficulties: [DifficultyDef], threat: ThreatDef, progression: ProgressionDef, watch: WatchDef, rules: RulesDef
     public let rooms: [RoomTemplate], maps: [RoomTemplate]
     private let itemIndex: [String: ItemDef], runeIndex: [String: RuneDef], relicIndex: [String: RelicDef], enemyIndex: [String: EnemyDef], bossIndex: [String: BossDef]
 
@@ -168,7 +168,7 @@ public struct GameData: Sendable {
             do { return try JSONDecoder().decode(T.self, from: d) } catch { fatalError("\(n).json invalid: \(error)") }
         }
         items = load("items"); runes = load("runes"); relics = load("relics"); enemies = load("enemies"); elites = load("elites"); bosses = load("bosses")
-        zones = load("zones"); difficulties = load("difficulties"); threat = load("threat"); progression = load("progression"); watch = load("watch")
+        zones = load("zones"); difficulties = load("difficulties"); threat = load("threat"); progression = load("progression"); watch = load("watch"); rules = load("rules")
         rooms = Self.parse("rooms"); maps = Self.parse("maps")
         itemIndex = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         runeIndex = Dictionary(uniqueKeysWithValues: runes.map { ($0.id, $0) })

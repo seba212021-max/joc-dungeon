@@ -9,7 +9,7 @@ public final class GameSim {
     public internal(set) var enemies: [Enemy] = [], projectiles: [Projectile] = [], telegraphs: [Telegraph] = [], zones: [GroundZone] = []
     public internal(set) var pickups: [Pickup] = [], wisps: [Wisp] = [], props: [Prop] = [], beams: [SweepBeam] = []
     public internal(set) var time = 0.0, lives: Int, kills = 0, outcome = Outcome.running, hearthsLit = 0
-    public internal(set) var bossID: Int?, bossActive = false, nearby: Prop?
+    public internal(set) var bossID: Int?, bossActive = false, nearby: Prop?, hearthGuarded = false
     public internal(set) var tutorial = TutorialStep.move, wave = 0
     public internal(set) var rewards: [Reward] = [], earned = (xp: 0, coins: 0, items: [Item](), relics: [String]())
     public var events: [SimEvent] = []
@@ -53,10 +53,12 @@ public final class GameSim {
     func emit(_ e: SimEvent) { events.append(e) }
     public func drainEvents() -> [SimEvent] { defer { events.removeAll(keepingCapacity: true) }; return events }
     public func drainRewards() -> [Reward] { defer { rewards.removeAll() }; return rewards }
-    /// Schimbă echipamentul în tabără, fără să repornească scena.
+    /// Schimbă echipamentul fără să repornească scena.
     public func equip(_ l: Loadout) {
         let f = hero.hp / stats.maxHP
-        loadout = l; stats = HeroStats(l, data); hero.hp = stats.maxHP * f; hero.arrows = min(max(hero.arrows, 24), stats.maxArrows)
+        loadout = l; stats = HeroStats(l, data); hero.hp = stats.maxHP * f
+        // doar tabăra umple tolba; în misiune schimbarea echipamentului nu dă săgeți
+        hero.arrows = min(mode == .camp ? max(hero.arrows, data.rules.world.campArrows) : hero.arrows, stats.maxArrows)
     }
 
     // MARK: Pas de simulare
@@ -146,18 +148,18 @@ public final class GameSim {
 
         // Mișcare
         if !hero.rolling {
-            var sp = stats.speed * tuning.heroSpeed * (hero.hasteT > 0 ? 1 + hero.haste : 1) * (hero.slowT > 0 ? 0.6 : 1)
-            if hero.swinging { sp *= 0.38 } else if hero.drawT > 0 { sp *= 0.55 }
+            var sp = stats.speed * tuning.heroSpeed * (hero.hasteT > 0 ? 1 + hero.haste : 1) * (hero.slowT > 0 ? data.rules.combat.slow : 1)
+            if hero.swinging { sp *= data.rules.combat.swingMove } else if hero.drawT > 0 { sp *= data.rules.combat.drawMove }
             hero.vel = hero.vel.lerp(mv * sp, min(1, dt * 16))
             hero.pos = slide(hero.pos, hero.vel * dt, h.radius, flying: false)
             if mv.length > 0.1 && !hero.swinging && hero.drawT <= 0 { turnHero(mv.angle, dt * 14) }
         }
         pushOutOfCamp()
         // Aură și vârtej
-        if let a = stats.all[.aura], a > 0 { hero.auraTick -= dt; if hero.auraTick <= 0 { hero.auraTick = 0.5; for e in enemies.indices where enemies[e].targetable && enemies[e].pos.distance(hero.pos) < 2.2 + enemies[e].radius { hurt(e, stats.meleeDamage * a * 0.5, .dot, element: .fire) } } }
+        if let a = stats.all[.aura], a > 0 { hero.auraTick -= dt; if hero.auraTick <= 0 { hero.auraTick = 0.5; for e in enemies.indices where enemies[e].targetable && enemies[e].pos.distance(hero.pos) < data.rules.combat.auraRadius + enemies[e].radius { hurt(e, stats.meleeDamage * a * 0.5, .dot, element: .fire) } } }
         if hero.whirlT > 0 {
             hero.whirlT -= dt; hero.whirlTick -= dt
-            if hero.whirlTick <= 0 { hero.whirlTick = 0.35; let w = data.relic("vartej")!; for e in enemies.indices where enemies[e].targetable && enemies[e].pos.distance(hero.pos) < w.radius + enemies[e].radius { hurt(e, w.power * stats.relicScale * 0.5, .relic, element: .shadow, knock: (enemies[e].pos - hero.pos).normalized * 0.8) } }
+            if hero.whirlTick <= 0 { hero.whirlTick = 0.35; let w = data.relic("vartej")!; for e in enemies.indices where enemies[e].targetable && enemies[e].pos.distance(hero.pos) < w.radius + enemies[e].radius { hurt(e, w.power * stats.relicScale * data.rules.combat.whirlDamage, .relic, element: .shadow, knock: (enemies[e].pos - hero.pos).normalized * 0.8) } }
         }
     }
     func turnHero(_ a: Double, _ k: Double) { hero.facing += angleDelta(hero.facing, a) * min(1, k) }
@@ -165,7 +167,7 @@ public final class GameSim {
     /// Cel mai bun inamic într-o direcție: aproape și în față.
     func aimTarget(_ dir: Double?, range: Double, cone: Double) -> Int? {
         var best: Int?, score = Double.infinity
-        for e in enemies.indices where enemies[e].targetable && enemies[e].invulnerable <= 0 {
+        for e in enemies.indices where enemies[e].targetable && enemies[e].invulnerable <= 0 && !(enemies[e].boss != nil && enemies[e].state == .asleep) {
             let d = enemies[e].pos - hero.pos, l = d.length - enemies[e].radius
             if l > range || (enemies[e].state == .asleep && l > range * 0.9) { continue }
             let a = dir.map { abs(angleDelta($0, d.angle)) } ?? 0
@@ -199,7 +201,7 @@ public final class GameSim {
             guard d.length <= range + enemies[e].radius, d.length < 0.6 || abs(angleDelta(hero.facing, d.angle)) <= arc / 2 + 0.15, dungeon.clear(hero.pos, enemies[e].pos, shots: true) else { continue }
             let kb = d.normalized * ((m.knock ?? 3) * (fin ? 1.8 : 1))
             hurt(e, stats.meleeDamage * combo, .melee, knock: kb, heavy: fin)
-            if let c = stats.meleeFX[.echo], rng.chance(c) { hurt(e, stats.meleeDamage * combo * 0.7, .melee, element: .light, knock: .zero) }
+            if let c = stats.meleeFX[.echo], rng.chance(c) { hurt(e, stats.meleeDamage * combo * data.rules.combat.echoDamage, .melee, element: .light, knock: .zero) }
         }
         breakThings(around: hero.pos + Vec2.fromAngle(hero.facing) * (range * 0.55), radius: range * 0.75)
         if fin, let w = stats.meleeFX[.shockwave] { shockwave(hero.pos + Vec2.fromAngle(hero.facing) * 0.8, 2.6, stats.meleeDamage * w) }
@@ -232,7 +234,7 @@ public final class GameSim {
         guard hero.alive, hero.invulnerable <= 0, hero.dashT <= 0, outcome == .running, finishT <= 0 else { return }
         if let d = stats.all[.dodge], rng.chance(min(0.5, d)) { emit(.dodge(pos: hero.pos)); hero.invulnerable = 0.2; return }
         var dmg = Formula.mitigated(raw * tuning.enemyDamage, reduction: stats.reduction)
-        if mode == .tutorial { dmg = min(dmg, max(0, hero.hp - stats.maxHP * 0.3)) }
+        if mode == .tutorial { dmg = min(dmg, max(0, hero.hp - stats.maxHP * data.rules.combat.tutorialMinHP)) }
         if hero.shield > 0 { let a = min(hero.shield, dmg); hero.shield -= a; dmg -= a; if dmg <= 0.01 { emit(.blocked(pos: hero.pos)); hero.invulnerable = 0.15; return } }
         hero.hp -= dmg; hero.lastHurt = 0; hero.hurtFlash = 1; hero.invulnerable = data.progression.hero.hurtInvulnerable
         emit(.heroHit(pos: hero.pos, amount: dmg))
@@ -245,10 +247,10 @@ public final class GameSim {
     private func updateDead(_ dt: Double) {
         hero.deadT += dt; hero.vel = .zero
         guard hero.deadT > 1.8, outcome == .running else { return }
-        if mode == .arena || lives <= 1 { lives = 0; outcome = .defeat; emit(.missionFailed); return }
+        if mode == .arena || lives <= 1 { lives = 0; collectRemaining(); outcome = .defeat; emit(.missionFailed); return }
         lives -= 1
         hero.alive = true; hero.hp = stats.maxHP; hero.pos = checkpoint; hero.invulnerable = 2.5; hero.healLeft = 0
-        hero.arrows = max(hero.arrows, 10)
+        hero.arrows = max(hero.arrows, data.rules.world.respawnArrows)
         telegraphs.removeAll(); projectiles.removeAll { $0.hostile }; beams.removeAll(); zones.removeAll { $0.hostile }
         if bossActive, let b = enemies.firstIndex(where: { $0.id == bossID }) {
             // reintrare în arenă: poarta se deschide din nou

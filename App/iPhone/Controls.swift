@@ -62,7 +62,11 @@ final class ControlsView: UIView {
         if stickTouch == nil { origin = restPoint; knob = origin }
         drawStick(); layoutPrompt()
     }
-    private var promptRect: CGRect { CGRect(x: bounds.midX - 95, y: bounds.height - max(safeAreaInsets.bottom, 12) - 74, width: 190, height: 50) }
+    private var promptRect: CGRect {
+        // pe telefoane înguste se mută spre stânga, ca să nu acopere relicvele
+        let limit = buttons[.relic(0)].map { $0.center.x - $0.radius - 12 } ?? bounds.width, right = min(bounds.midX + 95, limit)
+        return CGRect(x: right - 190, y: bounds.height - max(safeAreaInsets.bottom, 12) - 74, width: 190, height: 50)
+    }
     private func layoutPrompt() {
         let on = prompt != nil
         promptBack.isHidden = !on; promptText.isHidden = !on
@@ -106,6 +110,12 @@ final class ControlsView: UIView {
         for x in t { if x == stickTouch { stickTouch = nil; stick = .zero; origin = restPoint; knob = origin; drawStick() } else if let k = touches.removeValue(forKey: x) { buttons[k]?.pressed = touches.values.contains(k) } }
     }
     func clear() { pressed.removeAll() }
+    /// La deschiderea unui meniu, degetele rămase pe ecran nu mai contează.
+    func show(_ on: Bool) {
+        guard isHidden == on else { return }
+        isHidden = !on
+        if !on { touches.removeAll(); pressed.removeAll(); buttons.values.forEach { $0.pressed = false }; stickTouch = nil; stick = .zero; origin = restPoint; knob = origin; drawStick() }
+    }
     func held(_ k: Key) -> Bool { touches.values.contains(k) }
     /// Apăsările de la ultimul cadru, chiar dacă degetul s-a ridicat între timp.
     func takePressed() -> Set<Key> { defer { pressed.removeAll() }; return pressed }
@@ -162,7 +172,9 @@ final class ControlsView: UIView {
     private func take(_ n: String) -> Bool { edges.remove(n) != nil }
     func takeMenu() -> Bool { take("menu") }
     func takeBack() -> Bool { let a = take("roll"), b = take("menu"); return a || b }
-    func idle() { _ = poll(); edges.formIntersection(["roll", "menu"]) }
+    /// Direcția pentru meniuri.
+    func menu() -> CGVector { let m = poll(); edges.formIntersection(["roll", "menu", "attack"]); return m }
+    func takePress() -> Bool { take("attack") }
 
     func read(_ c: ControlsView?) -> Input {
         let g = poll()

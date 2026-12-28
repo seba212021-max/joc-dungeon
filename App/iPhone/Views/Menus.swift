@@ -13,6 +13,7 @@ struct TitleView: View {
                 Text("Jarul din Adânc").font(.chunky(20, .bold)).foregroundStyle(.white.opacity(0.9))
                 Spacer()
                 Button { game.play() } label: { Text(game.save.tutorialDone ? "Continuă" : "Începe").font(.chunky(22, .black)).frame(minWidth: 180) }.buttonStyle(BlockButton())
+                if game.readOnly { Text("Progresul tău e făcut cu o versiune mai nouă a jocului. Instaleaz-o din nou: aici poți juca, dar nu se salvează nimic.").font(.chunky(13)).foregroundStyle(Color.gold).multilineTextAlignment(.center).frame(maxWidth: 460) }
                 HStack(spacing: 22) {
                     if game.save.tutorialDone { Text("Nivel \(game.save.level)"); CoinLabel(game.save.coins, size: 14) }
                     Button { game.panel = .settings } label: { Label("Setări", systemImage: "gearshape.fill") }.frame(minHeight: 44)
@@ -40,7 +41,7 @@ struct PauseView: View {
     var body: some View {
         VStack(spacing: 14) {
             Text("Pauză").font(.chunky(28, .black)).foregroundStyle(Color.ember)
-            Button("Continuă") { game.panel = nil }.buttonStyle(BlockButton(wide: true))
+            Button("Continuă") { game.close() }.buttonStyle(BlockButton(wide: true))
             Button("Inventar") { game.panel = .inventory }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
             Button("Setări") { game.panel = .settings }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
             if game.sim.mode == .tutorial { Button("Sari peste tutorial") { game.skipTutorial() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
@@ -55,7 +56,7 @@ struct ResultView: View {
             Color.ink.opacity(0.86).ignoresSafeArea()
             if let r = game.result {
                 VStack(spacing: 12) {
-                    Text(r.tutorial ? "Ești gata de drum" : r.victory ? "Vatra arde din nou" : "Jarul s-a stins").font(.chunky(32, .black)).foregroundStyle(r.victory ? Color.ember : .blood)
+                    Text(r.tutorial ? "Ești gata de drum" : r.victory ? "Vatra arde din nou" : r.left ? "Înapoi la suprafață" : "Jarul s-a stins").font(.chunky(32, .black)).foregroundStyle(r.victory || r.left ? Color.ember : .blood)
                     Text(r.tutorial ? "Tabăra te așteaptă: hartă, fierar, negustor." : r.victory ? GameData.shared.zone(r.mission.zone).name : "Tot ce ai adunat rămâne la tine.").font(.chunky(15, .semibold)).foregroundStyle(.white.opacity(0.75))
                     HStack(spacing: 26) {
                         stat("XP", "+\(r.xp)"); stat("Monede", "+\(r.coins)"); stat("Dușmani", "\(r.kills)"); stat("Timp", String(format: "%d:%02d", Int(r.time) / 60, Int(r.time) % 60))
@@ -85,14 +86,14 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         label("Calitate grafică"); Spacer()
-                        Picker("Calitate", selection: $game.settings.quality) { ForEach(0..<Quality.all.count, id: \.self) { Text(Quality.all[$0].name).tag($0) } }.pickerStyle(.segmented).frame(width: 290)
+                        Picker("Calitate", selection: $game.settings.quality) { ForEach(0..<Quality.all.count, id: \.self) { Text(Quality.all[$0].name).tag($0) } }.pickerStyle(.segmented).frame(width: 290).padTarget(adjust: { game.settings.quality = max(0, min(Quality.all.count - 1, game.settings.quality + Int($0))) })
                     }
-                    Toggle(isOn: $game.settings.reduceEffects) { label("Efecte reduse", "Mai puține particule, fără opriri scurte la lovituri") }
+                    Toggle(isOn: $game.settings.reduceEffects) { label("Efecte reduse", "Mai puține particule, fără opriri scurte la lovituri") }.padTarget { game.settings.reduceEffects.toggle() }
                     slider("Tremurul camerei", $game.settings.shake)
                     slider("Volum sunete", $game.settings.sound)
                     slider("Volum muzică", $game.settings.music)
-                    Toggle(isOn: $game.settings.haptics) { label("Vibrații") }
-                    Toggle(isOn: $game.settings.numbers) { label("Cifre de damage") }
+                    Toggle(isOn: $game.settings.haptics) { label("Vibrații") }.padTarget { game.settings.haptics.toggle() }
+                    Toggle(isOn: $game.settings.numbers) { label("Cifre de daune") }.padTarget { game.settings.numbers.toggle() }
                     if game.screen == .title || game.sim.mode == .camp { Button("Joacă din nou tutorialul") { game.startTutorial() }.buttonStyle(BlockButton(color: .edge, dark: false)) }
                     Text("Vatra, versiunea \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"). Grafica, sunetele și muzica sunt generate din cod.").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.5))
                 }.padding(6).tint(.ember)
@@ -100,7 +101,7 @@ struct SettingsView: View {
         }.frame(maxWidth: 620).padding(.vertical, 12).foregroundStyle(.white)
     }
     private func label(_ t: String, _ s: String? = nil) -> some View { VStack(alignment: .leading, spacing: 1) { Text(t).font(.chunky(16)); if let s { Text(s).font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.6)) } } }
-    private func slider(_ t: String, _ b: Binding<Double>) -> some View { HStack { label(t); Spacer(); Slider(value: b, in: 0...1).frame(width: 290).accessibilityLabel(t) } }
+    private func slider(_ t: String, _ b: Binding<Double>) -> some View { HStack { label(t); Spacer(); Slider(value: b, in: 0...1).frame(width: 290).padTarget(adjust: { b.wrappedValue = max(0, min(1, b.wrappedValue + $0 * 0.1)) }).accessibilityLabel(t) } }
 }
 
 struct MapView: View {

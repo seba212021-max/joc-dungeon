@@ -5,7 +5,7 @@ import VatraVoxel
 
 @main struct VatraApp: App {
     @StateObject private var game = Game()
-    var body: some Scene { WindowGroup { RootView().environmentObject(game).preferredColorScheme(.dark).persistentSystemOverlays(.hidden).statusBarHidden() } }
+    var body: some Scene { WindowGroup { RootView().environmentObject(game).preferredColorScheme(.dark).persistentSystemOverlays(.hidden).defersSystemGestures(on: .all).statusBarHidden() } }
 }
 
 /// Suprafața de joc: Metal dedesubt, controalele deasupra.
@@ -20,7 +20,7 @@ struct GameSurface: UIViewRepresentable {
         context.coordinator.attach(v); game.controls = c
         return root
     }
-    func updateUIView(_ v: UIView, context: Context) { game.controls?.isHidden = game.screen != .playing || game.panel != nil }
+    func updateUIView(_ v: UIView, context: Context) {}
 
     @MainActor final class Loop: NSObject, MTKViewDelegate {
         private let game: Game
@@ -72,7 +72,7 @@ struct RootView: View {
                 case .settings: SettingsView()
                 case .pause: PauseView()
                 }
-            }.transition(.opacity)
+            }.environment(\.padLayer, 1).transition(.opacity)
         }
     }
 }

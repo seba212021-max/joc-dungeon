@@ -19,8 +19,8 @@ public struct LootRoller: Sendable {
     /// Amenințarea mută greutate de la Comun spre Rar și Unic.
     public static func weights(_ m: MissionConfig, luck: Double, _ d: GameData = .shared) -> [Rarity: Double] {
         let b = d.difficulty(m.difficulty).rarity
-        let shift = min((b[.comun] ?? 0) * 0.9, (b[.comun] ?? 0) * (d.threat.rarityShiftPerThreat * Double(m.threat - 1) * 1.6 + luck))
-        return [.comun: (b[.comun] ?? 0) - shift, .rar: (b[.rar] ?? 0) + shift * 0.75, .unic: (b[.unic] ?? 0) + shift * 0.25]
+        let shift = min((b[.comun] ?? 0) * 0.9, (b[.comun] ?? 0) * (d.threat.rarityShiftPerThreat * Double(m.threat - 1) * d.rules.stock.threatRarity + luck))
+        return [.comun: (b[.comun] ?? 0) - shift, .rar: (b[.rar] ?? 0) + shift * d.rules.stock.threatToRare, .unic: (b[.unic] ?? 0) + shift * (1 - d.rules.stock.threatToRare)]
     }
     public mutating func item(minRarity: Rarity = .comun, slot: Slot? = nil, bonusPower: Int = 0, id: String? = nil) -> Item {
         let w = rarity.filter { $0.key >= minRarity }

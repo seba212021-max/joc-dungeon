@@ -14,8 +14,8 @@ struct ItemInfo: View {
             }
             HStack(spacing: 16) {
                 switch d.slot {
-                case .melee: stat("Damage", next.meleeDamage, now.meleeDamage); stat("Lovituri/s", next.meleeRate, now.meleeRate, "%.1f"); stat("Rază", d.range ?? 0, s.melee.definition().range ?? 0, "%.1f")
-                case .ranged: stat("Damage", next.rangedDamage, now.rangedDamage); stat("Trageri/s", next.rangedRate, now.rangedRate, "%.1f"); if (d.count ?? 1) > 1 { stat("Săgeți", Double(d.count ?? 1), Double(d.count ?? 1)) }
+                case .melee: stat("Daune", next.meleeDamage, now.meleeDamage); stat("Lovituri/s", next.meleeRate, now.meleeRate, "%.1f"); stat("Rază", d.range ?? 0, s.melee.definition().range ?? 0, "%.1f")
+                case .ranged: stat("Daune", next.rangedDamage, now.rangedDamage); stat("Trageri/s", next.rangedRate, now.rangedRate, "%.1f"); if (d.count ?? 1) > 1 { stat("Săgeți", Double(d.count ?? 1), Double(d.count ?? 1)) }
                 case .armor: stat("Viață", next.maxHP, now.maxHP); stat("Protecție", next.reduction * 100, now.reduction * 100, "%.0f%%")
                 }
             }
@@ -83,7 +83,7 @@ struct InventoryView: View {
                 .overlay(alignment: .topLeading) { VStack(alignment: .leading, spacing: 1) { Text("Nivel \(s.level)").font(.chunky(15)).foregroundStyle(Color.ember); Text("Putere \(Int(l.power.rounded()))").font(.chunky(12, .semibold)) } }
             HStack(spacing: 5) { ForEach([l.melee, l.ranged, l.armor]) { i in Button { tab = .all; pick = i.id } label: { ItemCell(item: i, size: 47) }.buttonStyle(.plain) } }
             HStack(spacing: 5) { ForEach(0..<3) { k in Button { tab = .relics; relic = s.relicSlots[k] ?? relic } label: { RelicCell(id: s.relicSlots[k], size: 47) }.buttonStyle(.plain) } }
-            HStack(spacing: 4) { Image(systemName: "diamond.fill").font(.caption2).foregroundStyle(Color.ember); Text("\(s.runePointsFree) puncte de rune").font(.chunky(12)) }
+            HStack(spacing: 4) { Image(systemName: "diamond.fill").font(.caption2).foregroundStyle(Color.ember); Text("Puncte de rune: \(s.runePointsFree)").font(.chunky(12)) }
         }.slab(9)
     }
     // MARK: Detalii
@@ -103,7 +103,7 @@ struct InventoryView: View {
                 Button(eq ? "Echipat" : "Echipează") { game.edit { $0.equip(i.id) }; game.sound.play(.item) }.buttonStyle(BlockButton(wide: true)).disabled(eq)
             }
             if game.sim.mode == .camp || smith {
-                Button(eq ? "Echipat, nu se poate recicla" : confirm == i.id ? "Sigur? Primești \(SaveGame.recycleValue(i)) monede" : "Reciclează pentru \(SaveGame.recycleValue(i)) monede") {
+                Button(eq ? "Echipat, nu se poate recicla" : confirm == i.id ? "Sigur? Primești \(Ro.count(SaveGame.recycleValue(i), "monedă", "monede"))" : "Reciclează pentru \(Ro.count(SaveGame.recycleValue(i), "monedă", "monede"))") {
                     if confirm == i.id { game.edit { $0.recycle(i.id) }; game.sound.play(.recycle); pick = nil; confirm = nil } else { confirm = i.id }
                 }.buttonStyle(BlockButton(color: confirm == i.id ? .blood : .edge, dark: false, wide: true)).disabled(eq)
             }
@@ -115,7 +115,7 @@ struct InventoryView: View {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 10) { Image(uiImage: IconCache.relic(id)).resizable().scaledToFit().frame(width: 64, height: 64); Text(r.name).font(.chunky(19, .black)).foregroundStyle(Color(red: 0.8, green: 0.62, blue: 1)) }
                 Text(r.desc).font(.chunky(14, .semibold)).fixedSize(horizontal: false, vertical: true)
-                Text("Revine în \(Int(r.cooldown)) secunde").font(.chunky(13)).foregroundStyle(.white.opacity(0.7))
+                Text("Revine în \(Ro.count(Int(r.cooldown), "secundă", "secunde"))").font(.chunky(13)).foregroundStyle(.white.opacity(0.7))
                 Text(r.essence > 0 ? "Consumă \(Int(r.essence)) esență" : "Nu consumă esență").font(.chunky(13)).foregroundStyle(r.essence > 0 ? Color.sky : .white.opacity(0.7))
                 Spacer()
                 if own {
@@ -134,7 +134,7 @@ struct RuneEditor: View {
     var body: some View {
         if item.slots.isEmpty { Text("Fără locuri de rune").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.5)) } else {
             VStack(alignment: .leading, spacing: 8) {
-                HStack { Text("Rune").font(.chunky(15)).foregroundStyle(Color.ember); Spacer(); Text("\(game.save.runePointsFree) puncte libere").font(.chunky(12)).foregroundStyle(.white.opacity(0.7)) }
+                HStack { Text("Rune").font(.chunky(15)).foregroundStyle(Color.ember); Spacer(); Text("Puncte libere: \(game.save.runePointsFree)").font(.chunky(12)).foregroundStyle(.white.opacity(0.7)) }
                 ForEach(0..<item.slots.count, id: \.self) { slot($0) }
                 if item.investedPoints() > 0 { Button("Ia punctele înapoi") { game.edit { $0.resetRunes(item: item.id) }; game.sound.play(.recycle) }.font(.chunky(13)).foregroundStyle(Color.sky).frame(minHeight: 36) }
             }

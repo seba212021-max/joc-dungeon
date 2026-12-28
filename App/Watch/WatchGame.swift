@@ -5,7 +5,7 @@ import VatraCore
 import VatraVoxel
 
 struct ArenaHUD: Equatable { var hp = 1.0, shield = false, wave = 0, waves = 5, action = 0, ready = true, cooldown = 0.0, essence = 0.0, message: String? }
-struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: [String], kills: Int, time: Double }
+struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: [String], kills: Int, time: Double, left = false }
 
 /// Starea aplicației de ceas: progresul văzut de jucător, arena curentă, sincronizarea.
 @MainActor final class WatchGame: ObservableObject {
@@ -16,14 +16,19 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
     @Published var hud = ArenaHUD()
     @Published private(set) var result: ArenaResult?
     @Published var zone: String { didSet { UserDefaults.standard.set(zone, forKey: "zona") } }
+    @Published var chosen: String { didSet { UserDefaults.standard.set(chosen, forKey: "dificultate") } }
     @Published var threat = 1
+    @Published var leaving = false { didSet { settle() } }
+    var dimmed = false { didSet { settle() } }
+    private func settle() { scene?.asleep = leaving || dimmed || !awake }
+    private var awake = true
     @Published var sound: Bool { didSet { UserDefaults.standard.set(sound, forKey: "sunet"); applySound() } }
     /// Poziția coroanei; acțiunea aleasă e restul împărțirii la numărul de acțiuni.
     @Published var crown = 0.0 { didSet { let a = actionIndex; if a != hud.action { hud.action = a } } }
 
     private(set) var scene: ArenaScene?
     let link = WatchLink()
-    private var state: WatchState, player: SoundPlayer?, xp = 0, coins = 0, bankT = 0.0, loadToken = 0
+    private var state: WatchState, player: SoundPlayer?, xp = 0, coins = 0, bankT = 0.0, loadToken = 0, resent = Date.distantPast
     private let store: SaveStore, disk = DispatchQueue(label: "vatra.ceas.salvare", qos: .utility)
     let demo: String?
 
@@ -35,6 +40,7 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
         if demo != nil { s.base = DemoSave.make() }
         state = s; view = s.view; unsent = s.pending.count
         zone = UserDefaults.standard.string(forKey: "zona") ?? "galerii"
+        chosen = UserDefaults.standard.string(forKey: "dificultate") ?? ""
         sound = UserDefaults.standard.object(forKey: "sunet") as? Bool ?? true
         if !openZones.contains(zone) { zone = openZones.last ?? "galerii" }
         threat = bestThreat
@@ -44,25 +50,27 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
     }
 
     // MARK: Progres
-    private func persist() {
+    /// Evenimentele pleacă spre telefon abia după ce sunt sigure pe disc: un număr de ordine nu se refolosește niciodată.
+    private func persist(_ then: (@Sendable () -> Void)? = nil) {
         guard demo == nil else { return }
         let s = state, st = store
-        disk.async { try? st.write(s) }
+        disk.async { do { try st.write(s); then.map { f in DispatchQueue.main.async(execute: f) } } catch { NSLog("VATRA salvare ceas: %@", "\(error)"); DispatchQueue.main.asyncAfter(deadline: .now() + 5) { MainActor.assumeIsolated { self.persist(then) } } } }
     }
     private func changed() { view = state.view; unsent = state.pending.count }
     private func record(_ a: [SyncAction]) {
         guard demo == nil, !a.isEmpty else { return }
         let e = a.map { state.record($0) }
-        persist(); changed(); link.queue(e)
+        let l = link; persist { l.queue(e) }; changed()
     }
     private func receive(_ s: SaveGame) {
         guard state.receive(s) else { return }
         persist(); changed()
         if !openZones.contains(zone) { zone = openZones.last ?? "galerii" }
         if screen == .menu { threat = min(threat, 6) }
-        if !state.pending.isEmpty { link.resend() }
+        // cel mult o retrimitere la 10 secunde, ca un eveniment neconfirmat să nu țină legătura ocupată
+        if !state.pending.isEmpty, Date().timeIntervalSince(resent) > 10 { resent = Date(); link.resend() }
     }
-    func equip(_ i: Item) { record([.equip(itemID: i.id, at: Date().timeIntervalSince1970)]); play(.click) }
+    func equip(_ i: Item) { record([.equip(itemID: i.id, at: view.equipTime(i.definition().slot))]); play(.click) }
     var chestPrice: Int { GameData.shared.watch.chestPrice }
     @Published private(set) var lastChest: Item?
     func buyChest() {
@@ -74,7 +82,10 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
 
     // MARK: Arena
     var openZones: [String] { GameData.shared.zones.map(\.id).filter { view.isUnlocked(zone: $0, difficulty: "scanteie") } }
-    var difficulty: String { GameData.shared.difficulties.last { view.isUnlocked(zone: zone, difficulty: $0.id) }?.id ?? "scanteie" }
+    /// Dificultatea aleasă, dacă e deblocată în zona curentă; altfel cea mai grea deblocată.
+    var openDifficulties: [String] { GameData.shared.difficulties.map(\.id).filter { view.isUnlocked(zone: zone, difficulty: $0) } }
+    var difficulty: String { openDifficulties.contains(chosen) ? chosen : openDifficulties.last ?? "scanteie" }
+    func nextDifficulty() { let o = openDifficulties; guard !o.isEmpty else { return }; chosen = o[((o.firstIndex(of: difficulty) ?? 0) + 1) % o.count]; threat = bestThreat; play(.click) }
     private func mission(_ t: Int, seed: UInt64 = 1) -> MissionConfig { MissionConfig(zone: zone, difficulty: difficulty, threat: t, seed: seed) }
     var bestThreat: Int { (1...6).last { mission($0).power() <= view.loadout.power + 1 } ?? 1 }
     func nextZone() { let o = openZones; zone = o[((o.firstIndex(of: zone) ?? 0) + 1) % o.count]; threat = bestThreat; play(.click) }
@@ -90,7 +101,7 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
     func startArena() {
         loadToken += 1; let token = loadToken
         let m = mission(threat, seed: UInt64.random(in: 1 ... .max)), l = view.loadout, owned = Set(view.relics)
-        screen = .loading; result = nil; crown = 0; xp = 0; coins = 0; bankT = 0
+        screen = .loading; result = nil; leaving = false; crown = 0; xp = 0; coins = 0; bankT = 0
         Task.detached(priority: .userInitiated) {
             let art = ArenaArt(m, l)
             await MainActor.run {
@@ -132,16 +143,17 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
         return a
     }
     private func finish(_ s: GameSim) {
-        guard screen == .arena else { return }
+        let left = s.outcome == .defeat && s.hero.alive
+        guard screen == .arena, result == nil else { return } // scena mai desenează câteva cadre după final
         let won = s.outcome == .victory, e = s.earned
         record([.arena(won: won, kills: s.kills)])
-        result = ArenaResult(won: won, xp: e.xp, coins: e.coins, items: e.items, relics: e.relics, kills: s.kills, time: s.time)
+        result = ArenaResult(won: won, xp: e.xp, coins: e.coins, items: e.items, relics: e.relics, kills: s.kills, time: s.time, left: left)
         DispatchQueue.main.asyncAfter(deadline: .now() + (won ? 0.2 : 0.9)) { guard self.screen == .arena else { return }; self.scene?.isPaused = true; self.scene = nil; self.screen = .result }
     }
     /// Abandonul păstrează tot ce s-a câștigat până acum.
     func abandon() { guard let s = scene?.sim, s.outcome == .running else { return }; s.abandon(); after(s, s.drainEvents(), 0) }
-    func sleep() { if screen == .arena { record(bank()) }; scene?.asleep = true; player?.stop(); disk.sync {} }
-    func wake() { scene?.asleep = false; if sound { player?.start() }; link.resend() }
+    func sleep() { if screen == .arena { record(bank()) }; awake = false; settle(); player?.stop(); disk.sync {} }
+    func wake() { awake = true; settle(); if sound { player?.start() }; link.resend() }
 
     func play(_ h: WKHapticType) { WKInterfaceDevice.current().play(h) }
     private func applySound() {

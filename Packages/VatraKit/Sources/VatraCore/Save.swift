@@ -16,7 +16,7 @@ public struct MerchantStock: Codable, Equatable, Sendable {
 
 /// Starea completă a progresului. Telefonul deține copia oficială; ceasul primește instantanee.
 public struct SaveGame: Codable, Equatable, Sendable {
-    public static let currentVersion = 3
+    public static let currentVersion = 4
     public var version = SaveGame.currentVersion
     public var saveID = UUID().uuidString, revision = 0
     public var xp = 0, coins = 0
@@ -27,6 +27,7 @@ public struct SaveGame: Codable, Equatable, Sendable {
     public var relicSlots: [String?] = ["corn", nil, nil]
     public var completed: [String: Int] = [:] // cheia misiunii -> de câte ori
     public var missionsDone = 0, campChestAt = 0, arenaWins = 0, kills = 0
+    public var bestPower = 1 // cel mai puternic obiect găsit vreodată
     public var tutorialDone = false
     public var merchant = MerchantStock()
     public var marks: [String: SyncMark] = [:]
@@ -62,19 +63,22 @@ public struct SaveGame: Codable, Equatable, Sendable {
         switch r {
         case .xp(let v): xp += max(0, v)
         case .coins(let v): coins += v
-        case .item(let i): if item(i.id) != nil || recycled.contains(i.id) { return false }; inventory.append(i)
-        case .relic(let id): if relics.contains(id) { coins += GameData.shared.progression.economy.duplicateRelicCoins } else { relics.append(id); if let k = relicSlots.firstIndex(where: { $0 == nil }) { relicSlots[k] = id } }
+        case .item(let i): if item(i.id) != nil || recycled.contains(i.id) { return false }; inventory.append(i); bestPower = max(bestPower, i.power)
+        case .relic(let id): if relics.contains(id) { coins += GameData.shared.progression.economy.duplicateRelicCoins } else { relics.append(id); if merchant.relic == id { merchant.relic = nil }; if let k = relicSlots.firstIndex(where: { $0 == nil }) { relicSlots[k] = id } }
         }
         return true
     }
     @discardableResult
-    public mutating func equip(_ id: String, at time: Double = Date().timeIntervalSince1970) -> Bool {
+    public mutating func equip(_ id: String, at when: Double? = nil) -> Bool {
         guard let i = item(id) else { return false }
         let s = i.definition().slot
+        let time = when ?? equipTime(s)
         guard time >= (equippedAt[s] ?? 0) else { return false } // ultima alegere câștigă
         equipped[s] = id; equippedAt[s] = time; markSeen(id)
         return true
     }
+    /// Momentul unei alegeri făcute acum. Trece mereu înaintea celei vechi, chiar dacă ceasul sistemului a fost dat înapoi.
+    public func equipTime(_ s: Slot) -> Double { max(Date().timeIntervalSince1970, (equippedAt[s] ?? 0) + 0.001) }
     public mutating func markSeen(_ id: String) { if let k = inventory.firstIndex(where: { $0.id == id }) { inventory[k].isNew = false } }
     public mutating func setRelic(_ id: String?, slot: Int) {
         guard slot >= 0, slot < 3 else { return }
@@ -131,13 +135,27 @@ public struct SaveStore: Sendable {
         for u in [main, backup] { if let d = try? Data(contentsOf: u) { found = true; if let p = try? Self.payload(d) { return p } } }
         throw found ? SaveError.corrupt : SaveError.missing
     }
-    public func load() throws -> SaveGame { try Migration.decode(try readPayload()) }
+    public func load() throws -> SaveGame {
+        var failure = SaveError.missing
+        for (k, u) in [main, backup].enumerated() {
+            guard FileManager.default.fileExists(atPath: u.path) else { continue }
+            do {
+                var s = try Migration.decode(try Self.payload(try Data(contentsOf: u)))
+                // Copia de rezervă e mai veche decât ce știe ceasul: o revizie mult mai mare îl face să o accepte.
+                if k == 1 && failure != .missing { s.revision += 10_000 }
+                return s
+            } catch SaveError.tooNew { throw SaveError.tooNew } catch { failure = .corrupt }
+        }
+        throw failure
+    }
     /// Încarcă progresul. Un fișier ilizibil e păstrat deoparte, niciodată șters.
-    public func loadOrNew() -> SaveGame {
-        do { return try load() } catch SaveError.missing { return SaveGame() } catch {
+    /// `readOnly`: progresul e făcut de o versiune mai nouă a jocului și nu trebuie suprascris.
+    public func loadOrNew() -> SaveGame { open().save }
+    public func open() -> (save: SaveGame, readOnly: Bool) {
+        do { return (try load(), false) } catch SaveError.missing { return (SaveGame(), false) } catch SaveError.tooNew { return (SaveGame(), true) } catch {
             let q = main.deletingLastPathComponent().appendingPathComponent("deteriorat-\(Int(Date().timeIntervalSince1970)).json")
             try? FileManager.default.copyItem(at: main, to: q)
-            return SaveGame()
+            return (SaveGame(), false)
         }
     }
 }
@@ -180,6 +198,12 @@ public enum Migration {
                 m["extra"] = (m["extra"] as! [Int]) + [n]; marks[String(p[0])] = m
             }
             o["marks"] = marks; o["appliedEvents"] = nil
+            return o
+        },
+        // v3: limita de întărire se calcula din inventarul curent; acum se ține minte cel mai bun obiect găsit.
+        3: { o in
+            var o = o
+            o["bestPower"] = (o["inventory"] as? [[String: Any]])?.compactMap { $0["p"] as? Int }.max() ?? 1
             return o
         },
     ]

@@ -4,33 +4,35 @@ extension GameSim {
     // MARK: Damage către inamici
     func hurt(_ e: Int, _ base: Double, _ src: HitSource, element: Element = .physical, knock: Vec2 = .zero, heavy: Bool = false) {
         guard enemies[e].alive, enemies[e].invulnerable <= 0, enemies[e].state != .burrowed else { return }
+        if enemies[e].boss != nil && enemies[e].state == .asleep { return } // bossul nu poate fi rănit înainte să înceapă lupta
+        let R = data.rules.combat
         let fx = src == .melee ? stats.meleeFX : src == .ranged ? stats.rangedFX : [:]
         let h = data.progression.hero
         // Scutul oprește loviturile din față, în afara atacurilor proprii
         if enemies[e].def.behavior == .shielded, src == .melee || src == .ranged, enemies[e].state == .chase, !heavy {
             let from = (hero.pos - enemies[e].pos).angle
-            if abs(angleDelta(enemies[e].facing, from)) < 1.0 { emit(.blocked(pos: enemies[e].pos)); enemies[e].hp -= base * 0.12; enemies[e].flash = 0.4; if enemies[e].hp <= 0 { kill(e, knock) }; return }
+            if abs(angleDelta(enemies[e].facing, from)) < 1.0 { emit(.blocked(pos: enemies[e].pos)); enemies[e].hp -= base * R.shieldLeak; enemies[e].flash = 0.4; if enemies[e].hp <= 0 { kill(e, knock) }; return }
         }
         var bonus = 0.0, crit = 1.0
         let frac = enemies[e].hp / enemies[e].maxHP
-        if frac < 1.0 / 3 { bonus += fx[.execute] ?? 0 }
-        if frac > 0.98 { bonus += fx[.opener] ?? 0 }
-        if hero.hp < stats.maxHP * 0.5 { bonus += stats.all[.fury] ?? 0 }
+        if frac < R.executeBelow { bonus += fx[.execute] ?? 0 }
+        if frac > R.openerAbove { bonus += fx[.opener] ?? 0 }
+        if hero.hp < stats.maxHP * R.furyBelow { bonus += stats.all[.fury] ?? 0 }
         if src == .melee || src == .ranged, rng.chance(h.critChance + (fx[.crit] ?? 0)) { crit = h.critDamage + (fx[.critDamage] ?? 0) }
         let dmg = Formula.damage(base: base, scale: 1, bonus: bonus, crit: crit)
         enemies[e].hp -= dmg; enemies[e].flash = 1; enemies[e].lastHit = 0
-        let kr = (enemies[e].boss != nil ? 0.05 : enemies[e].def.knock) * (enemies[e].elite != nil ? 0.6 : 1)
+        let kr = (enemies[e].boss != nil ? R.bossKnock : enemies[e].def.knock) * (enemies[e].elite != nil ? R.eliteKnock : 1)
         enemies[e].knock += knock * (kr * 2.2)
         wake(e)
-        if enemies[e].def.behavior == .dummy { dummyDamage += dmg; if dummyTime <= 0 { dummyTime = 0.001 } }
+        if enemies[e].def.behavior == .dummy { dummyDamage += dmg; enemies[e].hp = enemies[e].maxHP; if dummyTime <= 0 { dummyTime = 0.001 } }
         emit(.hit(id: enemies[e].id, pos: enemies[e].pos, amount: dmg, crit: crit > 1, element: element, heavy: heavy))
         if src == .melee || src == .ranged {
-            if let v = fx[.burn] { enemies[e].burnT = 3; enemies[e].burnDPS = max(enemies[e].burnDPS, base * v / 3) }
-            if let v = fx[.poison] { enemies[e].poisonT = 4; enemies[e].poisonDPS = max(enemies[e].poisonDPS, base * v / 4) }
-            if let v = fx[.frost], rng.chance(v) { enemies[e].frostT = 2.5 }
-            if let v = fx[.weaken] { enemies[e].weakT = 4; enemies[e].weak = min(0.5, v) }
-            if let v = fx[.lifesteal], hero.alive { hero.hp = min(stats.maxHP, hero.hp + min(dmg * v, stats.maxHP * 0.04)) }
-            if let v = fx[.chain], rng.chance(v) { chain(from: e, damage: base * 0.55, count: 3) }
+            if let v = fx[.burn] { enemies[e].burnT = R.burnTime; enemies[e].burnDPS = max(enemies[e].burnDPS, base * v / R.burnTime) }
+            if let v = fx[.poison] { enemies[e].poisonT = R.poisonTime; enemies[e].poisonDPS = max(enemies[e].poisonDPS, base * v / R.poisonTime) }
+            if let v = fx[.frost], rng.chance(v) { enemies[e].frostT = R.frostTime }
+            if let v = fx[.weaken] { enemies[e].weakT = R.weakenTime; enemies[e].weak = min(R.weakenMax, v) }
+            if let v = fx[.lifesteal], hero.alive { hero.hp = min(stats.maxHP, hero.hp + min(dmg * v, stats.maxHP * R.leechCap)) }
+            if let v = fx[.chain], rng.chance(v) { chain(from: e, damage: base * R.chainDamage, count: R.chainCount) }
         }
         // o lovitură grea întrerupe dușmanii mici
         if heavy, enemies[e].boss == nil, enemies[e].def.knock >= 0.75, enemies[e].state == .windup { cancel(e); enemies[e].state = .recover; enemies[e].t = 0.5 }
@@ -39,7 +41,7 @@ extension GameSim {
     private func chain(from e: Int, damage: Double, count: Int) {
         var pts = [enemies[e].pos], hit = Set([enemies[e].id])
         for _ in 0..<count {
-            guard let n = enemies.indices.filter({ enemies[$0].targetable && !hit.contains(enemies[$0].id) && enemies[$0].pos.distance(pts.last!) < 4 }).min(by: { enemies[$0].pos.distance(pts.last!) < enemies[$1].pos.distance(pts.last!) }) else { break }
+            guard let n = enemies.indices.filter({ enemies[$0].targetable && !hit.contains(enemies[$0].id) && enemies[$0].pos.distance(pts.last!) < data.rules.combat.chainRange }).min(by: { enemies[$0].pos.distance(pts.last!) < enemies[$1].pos.distance(pts.last!) }) else { break }
             hit.insert(enemies[n].id); pts.append(enemies[n].pos)
             hurt(n, damage, .relic, element: .lightning)
         }
@@ -52,21 +54,24 @@ extension GameSim {
     }
 
     func kill(_ e: Int, _ knock: Vec2) {
-        let x = enemies[e]
-        enemies[e].hp = 0; kills += 1
+        guard !enemies[e].dead else { return } // o explozie în lanț îl poate ucide în timp ce lovitura e încă în calcul
+        let x = enemies[e], R = data.rules.enemies
+        enemies[e].hp = 0; enemies[e].dead = true; kills += 1
         cancel(e)
         emit(.enemyDied(pos: x.pos, def: x.boss?.id ?? x.def.id, scale: x.scale, elite: x.elite != nil, boss: x.boss != nil, angle: knock.angle))
         if let v = stats.all[.killHeal], hero.alive { hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * v) }
-        let share = x.mini || x.summonedBy != nil ? 0.3 : 1.0, em = x.elite != nil ? 3.0 : 1.0
+        let share = x.mini || x.summonedBy != nil ? R.minionShare : 1.0, em = x.elite != nil ? R.eliteShare : 1.0
         let l = data.progression.loot, th = Double(mission.threat - 1)
         reward(.xp(Int((x.def.xp * share * em * diff.xp * (1 + data.threat.xpPerThreat * th) * tuning.xp).rounded(.up))))
         gainEssence(x.def.essence * share * em)
         let coins = x.def.coins * share * em * diff.coins * (1 + data.threat.coinsPerThreat * th) * tuning.coins
         if mode != .tutorial, coins >= 1 { dropCoins(x.pos, coins) }
-        if let v = stats.meleeFX[.explode] { emit(.explosion(pos: x.pos, radius: 2.0, element: .fire)); for k in enemies.indices where k != e && enemies[k].targetable && enemies[k].pos.distance(x.pos) < 2.0 + enemies[k].radius { hurt(k, stats.meleeDamage * v, .relic, element: .fire, knock: (enemies[k].pos - x.pos).normalized * 2) } }
+        if let v = stats.meleeFX[.explode] { let r = data.rules.combat.explodeRadius; emit(.explosion(pos: x.pos, radius: r, element: .fire)); for k in enemies.indices where k != e && enemies[k].targetable && enemies[k].pos.distance(x.pos) < r + enemies[k].radius { hurt(k, stats.meleeDamage * v, .relic, element: .fire, knock: (enemies[k].pos - x.pos).normalized * 2) } }
         if let b = x.elite?.blast { telegraph(.circle(b), at: x.pos, windup: 0.9 * tuning.windup, damage: x.damage, owner: nil, element: .fire) }
         if x.def.behavior == .splitter && !x.mini {
-            for k in 0..<(x.def.count ?? 2) {
+            // pe ceas, împărțirea respectă și ea numărul maxim de dușmani
+            let free = mode == .arena ? max(0, data.watch.maxEnemies - enemies.filter(\.alive).count) : .max
+            for k in 0..<min(free, x.def.count ?? 2) {
                 let p = slide(x.pos, Vec2.fromAngle(Double(k) * .pi + rng.range(0, 1)) * 0.5, 0.3, flying: false)
                 spawn(x.def.id, at: p, room: x.room, elite: nil, asleep: false, mini: true)
             }
@@ -74,7 +79,7 @@ extension GameSim {
         if mode == .mission || mode == .camp, x.boss == nil, share == 1 {
             if rng.chance(l.arrowChance) { drop(.arrows(3 + rng.int(4)), x.pos) }
             if rng.chance(l.heartChance * (hero.hp < stats.maxHP * 0.5 ? 2 : 1)) { drop(.heart, x.pos) }
-            if rng.chance(x.elite != nil ? l.eliteItemChance : l.enemyItemChance) { drop(.item(loot.item(minRarity: x.elite != nil && rng.chance(0.4) ? .rar : .comun)), x.pos) }
+            if rng.chance(x.elite != nil ? l.eliteItemChance : l.enemyItemChance) { drop(.item(loot.item(minRarity: x.elite != nil && rng.chance(data.rules.world.eliteRareChance) ? .rar : .comun)), x.pos) }
         }
         if let b = x.boss { bossDied(b, x.pos) }
     }
@@ -132,7 +137,7 @@ extension GameSim {
         switch p.kind {
         case .coin(let v): reward(.coins(v))
         case .arrows(let n): hero.arrows = min(stats.maxArrows, hero.arrows + n)
-        case .heart: hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * 0.2); emit(.heal(pos: hero.pos, amount: stats.maxHP * 0.2, hero: true))
+        case .heart: hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * data.rules.world.heartHeal); emit(.heal(pos: hero.pos, amount: stats.maxHP * data.rules.world.heartHeal, hero: true))
         case .essence(let v): gainEssence(v)
         case .item(let it): reward(.item(it))
         case .relic(let id): reward(.relic(id))
@@ -187,9 +192,9 @@ extension GameSim {
 
     // MARK: Zone de avertizare
     @discardableResult
-    func telegraph(_ s: TelegraphShape, at p: Vec2, angle: Double = 0, windup: Double, damage: Double, owner: Int?, hazard: HazardKind? = nil, element: Element = .physical, big: Bool = false, harmless: Bool = false) -> Int {
+    func telegraph(_ s: TelegraphShape, at p: Vec2, angle: Double = 0, windup: Double, damage: Double, owner: Int?, hazard: HazardKind? = nil, element: Element = .physical, big: Bool = false, harmless: Bool = false, peaceful: Bool = false) -> Int {
         let id = newID()
-        telegraphs.append(Telegraph(id: id, owner: owner, shape: s, pos: p, angle: angle, duration: windup, damage: damage, hazard: hazard, element: element, big: big, harmless: harmless))
+        telegraphs.append(Telegraph(id: id, owner: owner, shape: s, pos: p, angle: angle, duration: windup, damage: damage, hazard: hazard, element: element, big: big, harmless: harmless, peaceful: peaceful))
         emit(.telegraph(id: id, big: big))
         return id
     }
@@ -200,7 +205,7 @@ extension GameSim {
         while i < telegraphs.count {
             telegraphs[i].t += dt
             let t = telegraphs[i]
-            if !t.warned && !t.harmless && t.duration - t.t < tuning.hapticLead && t.contains(hero.pos, radius: 0.3) { telegraphs[i].warned = true; emit(.warn) }
+            if !t.warned && !t.peaceful && !t.hitsEnemies && t.duration - t.t < tuning.hapticLead && t.contains(hero.pos, radius: 0.3) { telegraphs[i].warned = true; emit(.warn) }
             guard t.t >= t.duration else { i += 1; continue }
             telegraphs.remove(at: i)
             let src = t.owner.flatMap { o in enemies.first { $0.id == o } }
@@ -219,7 +224,7 @@ extension GameSim {
             }
             if let h = t.hazard, case .circle(let r) = t.shape {
                 if t.hitsEnemies { addZone(t.pos, radius: r * 0.9, life: data.relic("samanta")?.duration ?? 4, dps: t.damage * 0.35, hostile: false, kind: h) }
-                else { addZone(t.pos, radius: r, life: 3.5, dps: t.damage * 0.45, hostile: true, kind: h) }
+                else { addZone(t.pos, radius: r, life: data.rules.combat.hazardLife, dps: t.damage * data.rules.combat.hazardDamage, hostile: true, kind: h) }
             }
         }
     }
@@ -268,8 +273,9 @@ extension GameSim {
         }
     }
     private func arrowBlast(_ p: Projectile, _ k: Double) {
-        emit(.explosion(pos: p.pos, radius: 1.5, element: .fire))
-        for e in enemies.indices where enemies[e].targetable && !p.hits.contains(enemies[e].id) && enemies[e].pos.distance(p.pos) < 1.5 + enemies[e].radius { hurt(e, p.damage * k, .relic, element: .fire) }
+        let r = data.rules.combat.blastArrowRadius
+        emit(.explosion(pos: p.pos, radius: r, element: .fire))
+        for e in enemies.indices where enemies[e].targetable && !p.hits.contains(enemies[e].id) && enemies[e].pos.distance(p.pos) < r + enemies[e].radius { hurt(e, p.damage * k, .relic, element: .fire) }
     }
     func addZone(_ p: Vec2, radius: Double, life: Double, dps: Double, hostile: Bool, kind: HazardKind) {
         if zones.count > 48 { zones.removeFirst() }
@@ -316,18 +322,19 @@ extension GameSim {
     }
     func breakCrate(_ c: Int) {
         props[c].used = true; emit(.crateBroken(pos: props[c].pos))
-        if rng.chance(0.55) { drop(.coin(loot.coins(2 * diff.coins)), props[c].pos) }
-        if rng.chance(0.35) { drop(.arrows(2 + rng.int(3)), props[c].pos) }
-        if rng.chance(0.08) { drop(.heart, props[c].pos) }
+        let w = data.rules.world
+        if rng.chance(w.crateCoinChance) { drop(.coin(loot.coins(w.crateCoins * diff.coins)), props[c].pos) }
+        if rng.chance(w.crateArrowChance) { drop(.arrows(2 + rng.int(3)), props[c].pos) }
+        if rng.chance(w.crateHeartChance) { drop(.heart, props[c].pos) }
     }
     func openChest(_ c: Int) {
         props[c].used = true
         let secret = props[c].kind == .secretChest, camp = props[c].kind == .campChest, p = props[c].pos
-        dropCoins(p, (secret ? 26 : 16) * diff.coins * (1 + data.threat.coinsPerThreat * Double(mission.threat - 1)))
+        dropCoins(p, (secret ? data.rules.world.secretCoins : data.rules.world.chestCoins) * diff.coins * (1 + data.threat.coinsPerThreat * Double(mission.threat - 1)))
         var best: Rarity?
         if !camp || rng.chance(0.5) { let it = loot.item(minRarity: secret ? .rar : .comun); best = it.rarity; drop(.item(it), p) }
         if rng.chance(data.progression.loot.relicChance * (secret ? 2 : 1)) { dropRelic(p) }
-        drop(.arrows(6), p)
+        drop(.arrows(data.rules.world.chestArrows), p)
         emit(.chestOpened(pos: p, rarity: best))
     }
     func dropRelic(_ p: Vec2) {
@@ -345,7 +352,7 @@ extension GameSim {
         if let g = gateTiles.first { emit(open ? .gateOpened(pos: g.center) : .gateClosed(pos: g.center)) }
     }
     func updateProps(_ dt: Double, _ input: Input) {
-        nearby = nil
+        nearby = nil; hearthGuarded = false
         var bd = 1.9
         for i in props.indices {
             let d = props[i].pos.distance(hero.pos)
@@ -357,11 +364,12 @@ extension GameSim {
                 if props[i].used { props[i].t += dt; continue }
                 let room = props[i].room
                 let guarded = mode == .mission && enemies.contains { $0.room == room && $0.alive && $0.boss == nil }
+                if d < 2.3 && guarded { hearthGuarded = true }
                 if d < 2.3 && !guarded && hero.alive && (mode != .tutorial || tutorial == .hearth) {
                     props[i].t += dt
                     if props[i].t >= 0.9 {
                         props[i].used = true; props[i].t = 0; hearthsLit += 1; checkpoint = hero.pos
-                        hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * 0.35); hero.arrows = min(stats.maxArrows, hero.arrows + 8)
+                        hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * data.rules.world.hearthHeal); hero.arrows = min(stats.maxArrows, hero.arrows + data.rules.world.hearthArrows)
                         emit(.hearthLit(pos: props[i].pos, count: hearthsLit))
                         if mode == .mission, hearthsLit == props.filter({ $0.kind == .hearth }).count { setGate(open: true) }
                     }

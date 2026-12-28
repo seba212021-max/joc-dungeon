@@ -17,10 +17,10 @@ extension GameSim {
         let f = enemies[i].hp / enemies[i].maxHP
         let ph = b.phases.lastIndex { f <= $0.below } ?? 0
         if ph > enemies[i].phase {
-            enemies[i].phase = ph; enemies[i].invulnerable = 1.3; enemies[i].state = .stunned; enemies[i].t = 1.3; enemies[i].attack = -1; enemies[i].cooldown = 0.4
+            enemies[i].phase = ph; enemies[i].invulnerable = data.rules.enemies.bossPhasePause; enemies[i].state = .stunned; enemies[i].t = data.rules.enemies.bossPhasePause; enemies[i].attack = -1; enemies[i].cooldown = 0.4
             telegraphs.removeAll { $0.owner == enemies[i].id }; beams.removeAll(); projectiles.removeAll { $0.hostile }
             if hero.pos.distance(enemies[i].pos) < 3.5 { hero.pos = slide(hero.pos, (hero.pos - enemies[i].pos).normalized * 1.8, 0.34, flying: false) }
-            emit(.bossPhase(ph, pos: enemies[i].pos)); drop(.arrows(6), enemies[i].pos); drop(.heart, enemies[i].pos)
+            emit(.bossPhase(ph, pos: enemies[i].pos)); drop(.arrows(data.rules.world.chestArrows), enemies[i].pos); drop(.heart, enemies[i].pos)
             return
         }
         let p = b.phases[enemies[i].phase], to = hero.pos - enemies[i].pos, dist = to.length
@@ -45,7 +45,7 @@ extension GameSim {
             if beams.contains(where: { $0.owner == enemies[i].id }) { enemies[i].vel = .zero; if let bm = beams.first(where: { $0.owner == enemies[i].id }) { enemies[i].facing = bm.angle } }
             else if enemies[i].attack >= 0, p.attacks[enemies[i].attack].kind == .charge {
                 let before = enemies[i].pos
-                moveEnemy(i, enemies[i].actDir, dt, speed: 12 * (0.5 + 0.5 * tuning.enemySpeed))
+                moveEnemy(i, enemies[i].actDir, dt, speed: data.rules.enemies.bossChargeSpeed * (0.5 + 0.5 * tuning.enemySpeed))
                 if !enemies[i].actHit && enemies[i].pos.distance(hero.pos) < enemies[i].radius + 0.5 { enemies[i].actHit = true; damageHero(enemies[i].damage * (p.attacks[enemies[i].attack].damage ?? 1) * weakness(i), from: enemies[i].pos, source: enemies[i].id) }
                 if enemies[i].pos.distance(before) < 0.02 { enemies[i].t = 0; emit(.shockwave(pos: enemies[i].pos, radius: 2, element: .physical)) }
             }
@@ -67,7 +67,7 @@ extension GameSim {
         let id = enemies[i].id, pos = enemies[i].pos, ang = to.angle, wt = a.windup * enemies[i].windup, dmg = enemies[i].damage * (a.damage ?? 1) * weakness(i), size = a.size ?? 3
         enemies[i].attack = k; enemies[i].state = .windup; enemies[i].t = wt; enemies[i].facing = ang; enemies[i].actDir = to.normalized; enemies[i].actHit = false; enemies[i].target = hero.pos; enemies[i].vel = .zero
         let elem: Element = switch enemies[i].def.id { case "matca": .frost; case "mesterul": .fire; case "stingatorul": .shadow; case "garbovul": .poison; default: .physical }
-        func tele(_ s: TelegraphShape, _ q: Vec2, _ an: Double = 0, _ extra: Double = 0, harmless: Bool = false, hz: HazardKind? = nil) { telegraph(s, at: q, angle: an, windup: wt + extra, damage: dmg, owner: id, hazard: hz ?? (harmless ? nil : a.hazard), element: elem, big: true, harmless: harmless) }
+        func tele(_ s: TelegraphShape, _ q: Vec2, _ an: Double = 0, _ extra: Double = 0, harmless: Bool = false, peaceful: Bool = false, hz: HazardKind? = nil) { telegraph(s, at: q, angle: an, windup: wt + extra, damage: dmg, owner: id, hazard: hz ?? (harmless ? nil : a.hazard), element: elem, big: true, harmless: harmless, peaceful: peaceful) }
         switch a.kind {
         case .slam: tele(.circle(size), pos)
         case .cone: tele(.cone(radius: size, angle: (a.angle ?? 70) * .pi / 180), pos, ang)
@@ -85,7 +85,7 @@ extension GameSim {
         case .volley: tele(.cone(radius: 5.5, angle: (a.angle ?? 60) * .pi / 180), pos, ang, harmless: true)
         case .ring: tele(.circle(2.0), pos, harmless: true)
         case .beam: tele(.rect(length: size, width: a.width ?? 1), pos, ang - (a.angle ?? 120) * .pi / 360, harmless: true)
-        case .summon: tele(.circle(1.6), pos, harmless: true)
+        case .summon: tele(.circle(1.6), pos, harmless: true, peaceful: true)
         }
     }
     private func finishBossAttack(_ i: Int, _ p: BossPhase) {
@@ -102,7 +102,7 @@ extension GameSim {
             let n = a.count ?? 14, o = rng.range(0, 1)
             for k in 0..<n { fire(from: pos, angle: (Double(k) + o) / Double(n) * 2 * .pi, speed: a.projectile ?? 5.5, damage: dmg, owner: id, element: elem, radius: 0.27) }
             emit(.shockwave(pos: pos, radius: 2, element: elem))
-        case .charge: enemies[i].state = .act; enemies[i].t = (a.size ?? 8) / (12 * (0.5 + 0.5 * tuning.enemySpeed))
+        case .charge: enemies[i].state = .act; enemies[i].t = (a.size ?? 8) / (data.rules.enemies.bossChargeSpeed * (0.5 + 0.5 * tuning.enemySpeed))
         case .beam:
             let sweep = (a.angle ?? 120) * .pi / 180, dur = 2.4 * tuning.windup
             beams.append(SweepBeam(owner: id, angle: ang - sweep / 2, rate: sweep / dur, length: a.size ?? 9, width: a.width ?? 1, t: dur, damage: dmg, pos: pos))
@@ -115,12 +115,12 @@ extension GameSim {
 
     func bossDied(_ b: BossDef, _ p: Vec2) {
         bossActive = false; clearHostiles = true // golirea se face la sfârșitul pasului, nu în mijlocul buclelor
-        for k in enemies.indices where enemies[k].alive && enemies[k].boss == nil && (enemies[k].summonedBy != nil || enemies[k].room == dungeon.rooms.firstIndex { $0.kind == "boss" }) { enemies[k].hp = 0; emit(.enemyDied(pos: enemies[k].pos, def: enemies[k].def.id, scale: enemies[k].scale, elite: false, boss: false, angle: 0)) }
+        for k in enemies.indices where enemies[k].alive && enemies[k].boss == nil && (enemies[k].summonedBy != nil || enemies[k].room == dungeon.rooms.firstIndex { $0.kind == "boss" }) { enemies[k].hp = 0; enemies[k].dead = true; emit(.enemyDied(pos: enemies[k].pos, def: enemies[k].def.id, scale: enemies[k].scale, elite: false, boss: false, angle: 0)) }
         setGate(open: true)
-        // prada boss-ului: un obiect rar garantat, plus unul din tabelul obișnuit
-        drop(.item(loot.item(minRarity: .rar, bonusPower: 1)), p); drop(.item(loot.item(minRarity: rng.chance(0.25) ? .rar : .comun)), p)
-        if rng.chance(0.75) { dropRelic(p) }
-        dropCoins(p, 20 * diff.coins)
+        // prada bossului: un obiect rar garantat, plus unul din tabelul obișnuit
+        drop(.item(loot.item(minRarity: .rar, bonusPower: 1)), p); drop(.item(loot.item(minRarity: rng.chance(data.rules.world.bossSecondRareChance) ? .rar : .comun)), p)
+        if rng.chance(data.rules.world.bossRelicChance) { dropRelic(p) }
+        dropCoins(p, data.rules.world.bossCoins * diff.coins)
         emit(.bossDefeated(id: b.id))
         props.append(Prop(id: newID(), kind: .exit, pos: dungeon.objects.first { $0.kind == .boss }?.pos ?? p, room: 0))
     }

@@ -45,7 +45,7 @@ public extension SaveGame {
         return n
     }
     /// Obiect necunoscut încă: evenimentul lui poate fi pe drum, deci echiparea rămâne neconfirmată și va fi retrimisă.
-    private func recentlyMissing(_ id: String) -> Bool { !id.hasPrefix("start-") && !recycled.contains(id) }
+    private func recentlyMissing(_ id: String) -> Bool { !id.isEmpty && !id.hasPrefix("start-") && !recycled.contains(id) }
 }
 
 /// Starea ceasului: ultimul instantaneu de la telefon + evenimente neconfirmate, ambele pe disc.
@@ -86,6 +86,11 @@ public struct WatchState: Codable, Equatable, Sendable {
         if s.saveID == base.saveID && s.revision < base.revision { return false }
         base = s
         pending.removeAll { s.hasApplied($0) }
+        // Echiparea unui obiect care nu mai există nicăieri (telefon reinstalat, obiect reciclat) nu s-ar confirma niciodată.
+        // Rămâne același eveniment, dar golit, ca telefonul să îl poată bifa.
+        var known = Set(s.inventory.map(\.id))
+        for e in pending { switch e.action { case .reward(.item(let i)), .purchase(_, let i): known.insert(i.id); default: break } }
+        for k in pending.indices { if case .equip(let id, _) = pending[k].action, !known.contains(id) { pending[k].action = .equip(itemID: "", at: 0) } }
         // dacă ceasul a fost restaurat dintr-o copie veche, numerotarea continuă după ce știe telefonul
         if let m = s.marks[device] { nextSeq = max(nextSeq, m.upTo + 1, (m.extra.max() ?? 0) + 1) }
         return true

@@ -13,7 +13,7 @@ extension GameSim {
         else if d > data.watch.autoShootMin && hero.arrows > 0 && i.move.length < 0.95 { i.shoot = true }
         return i
     }
-    public var arenaProgress: Double { Double(wave) / Double(max(1, data.watch.waves.count)) }
+    public var arenaProgress: Double { min(1, Double(wave) / Double(max(1, data.watch.waves.count))) }
     public var arenaTimeLeft: Double { max(0, data.watch.maxDuration - time) }
 
     func updateArena(_ dt: Double) {
@@ -27,13 +27,14 @@ extension GameSim {
             waveRest -= dt
             if waveRest <= 0 && living < w.maxEnemies { spawnArenaEnemy(); waveLeft -= 1; waveRest = 0.7 }
         } else if living == 0 {
-            if wave >= w.waves.count || time > w.maxDuration - 12 {
-                if finishT == 0 { finishT = 1.6; if rng.chance(w.rewardItemChance) { drop(.item(loot.item()), hero.pos + Vec2(0.8, 0)) }; if rng.chance(0.08) { dropRelic(hero.pos + Vec2(0, 0.8)) } }
+            // arena nu se termină înainte de durata minimă: mai vin valuri
+            if (wave >= w.waves.count && time >= w.minDuration) || time > w.maxDuration - 12 {
+                if finishT == 0 { finishT = 1.6; if rng.chance(w.rewardItemChance) { drop(.item(loot.item()), hero.pos + Vec2(0.8, 0)) }; if rng.chance(data.rules.world.arenaRelicChance) { dropRelic(hero.pos + Vec2(0, 0.8)) } }
                 finishT -= dt
                 if finishT <= 0 { finishMission() }
             } else {
                 waveRest -= dt
-                if waveRest <= 0 { waveLeft = w.waves[wave]; wave += 1; waveRest = 0.2; emit(.wave(wave)); hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * 0.12) } 
+                if waveRest <= 0 { waveLeft = w.waves[min(wave, w.waves.count - 1)]; wave += 1; waveRest = 0.2; emit(.wave(wave)); hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * data.rules.world.arenaHeal) } 
             }
             if waveLeft == 0 && waveRest < -0.5 { waveRest = w.restBetweenWaves }
         }
@@ -46,7 +47,7 @@ extension GameSim {
             let p = Vec2(rng.range(2, Double(dungeon.width) - 2), rng.range(2, Double(dungeon.height) - 2))
             if dungeon.walkable(p), dungeon[p.tile] != .light { let s = min(p.distance(hero.pos), 6) + rng.unit(); if s > score { score = s; best = p.tile.center } }
         }
-        let last = wave == data.watch.waves.count && waveLeft == 1
+        let last = wave >= data.watch.waves.count && waveLeft == 1
         spawn(rng.pick(weighted: data.zone(mission.zone).enemies), at: best, room: 0, elite: last ? rng.pick(data.elites) : nil, asleep: false)
     }
 
@@ -59,8 +60,9 @@ extension GameSim {
         case .roll:
             waveRest -= dt
             if waveRest <= 0 && hero.pos.x > 16 { waveRest = 1.6; telegraph(.rect(length: 6, width: 1.6), at: Vec2(21.5, 1.5), angle: .pi / 2, windup: 1.0, damage: 12, owner: nil, element: .fire) }
-            if tutorialT > 0 && hero.pos.x > 18 { tutorial = .bow; tutorialT = 0; hero.arrows = max(hero.arrows, 12) }
+            if tutorialT > 0 && hero.pos.x > 18 { tutorial = .bow; tutorialT = 0; hero.arrows = max(hero.arrows, data.rules.world.tutorialArrows) }
         case .bow:
+            if hero.arrows == 0 { hero.arrows = data.rules.world.tutorialArrows } // fără săgeți nu s-ar putea trece mai departe
             if !enemies.contains(where: { $0.pos.x > 30 && $0.alive }) {
                 tutorial = .potion; tutorialT = 0
                 for y in 0..<dungeon.height { for x in 0..<dungeon.width where dungeon[x, y] == .liquid && (y == 4 || y == 5) { dungeon[x, y] = .plank } }
@@ -69,13 +71,13 @@ extension GameSim {
             }
         case .potion: if tutorialT > 0 { tutorial = .relic; tutorialT = 0
             loadout.relics = ["samanta", loadout.relics.count > 1 ? loadout.relics[1] : nil, nil]; hero.relicCD[0] = 0
-            for k in 0..<3 { let e = spawn("muced", at: Vec2(38.5, 2.5 + Double(k) * 1.4), room: 1, elite: nil, asleep: true); enemies[e].hp = 26; enemies[e].maxHP = 26 } }
+            for k in 0..<3 { let e = spawn("muced", at: Vec2(38.5, 2.5 + Double(k) * 1.4), room: 1, elite: nil, asleep: true); enemies[e].hp = data.rules.world.tutorialEnemyHP; enemies[e].maxHP = data.rules.world.tutorialEnemyHP } }
         case .relic:
             if hero.pos.x > 32 { for i in enemies.indices where enemies[i].state == .asleep { enemies[i].state = .chase; enemies[i].cooldown = 1.5 } }
             if tutorialT > 0 && !enemies.contains(where: \.alive) { tutorial = .hearth; tutorialT = 0 }
             else if tutorialT == 0 && !enemies.contains(where: \.alive) { // i-a învins fără relicvă: mai vine un val
-                for k in 0..<2 { let e = spawn("muced", at: Vec2(40.5, 3 + Double(k) * 1.6), room: 1, elite: nil, asleep: false); enemies[e].hp = 26; enemies[e].maxHP = 26 } }
-        case .hearth: if hearthsLit > 0 { tutorial = .done; finishT = 2.2; reward(.coins(40)) }
+                for k in 0..<2 { let e = spawn("muced", at: Vec2(40.5, 3 + Double(k) * 1.6), room: 1, elite: nil, asleep: false); enemies[e].hp = data.rules.world.tutorialEnemyHP; enemies[e].maxHP = data.rules.world.tutorialEnemyHP } }
+        case .hearth: if hearthsLit > 0 { tutorial = .done; finishT = 2.2; reward(.coins(data.rules.world.tutorialCoins)) }
         case .done: finishT -= dt; if finishT <= 0 && outcome == .running { finishMission() }
         }
         if tutorial != was { emit(.tutorial(tutorial)) }

@@ -15,8 +15,8 @@ public extension SaveGame {
         return v
     }
     static func upgradeCost(_ i: Item) -> Int { Int(eco.upgradeBase * pow(eco.upgradeGrowth, Double(i.power - 1)) * (eco.upgradeRarity[i.rarity] ?? 1)) }
-    /// Întărirea nu poate depăși cel mai puternic obiect găsit vreodată (plus unu).
-    var upgradeCap: Int { (inventory.map(\.power).max() ?? 1) + (level >= 3 ? 1 : 0) }
+    /// Întărirea nu poate depăși cel mai puternic obiect găsit vreodată (plus unu). Obiectele întărite nu ridică limita.
+    var upgradeCap: Int { let r = GameData.shared.rules.stock; return max(1, bestPower) + (level >= r.upgradeOverLevel ? r.upgradeOverBest : 0) }
     func canUpgrade(_ i: Item) -> Bool { i.power < upgradeCap && coins >= Self.upgradeCost(i) }
     @discardableResult
     mutating func upgrade(_ id: String) -> Bool {
@@ -31,7 +31,7 @@ public extension SaveGame {
     static var rerollPrice: Int { eco.merchantReroll }
     mutating func refreshMerchant(seed: UInt64) {
         let d = GameData.shared
-        var l = LootRoller(power: max(1, loadout.power), rarity: [.comun: 0.5, .rar: 0.4, .unic: 0.1], seed: seed)
+        var l = LootRoller(power: max(1, loadout.power), rarity: d.rules.stock.merchant, seed: seed)
         merchant = MerchantStock()
         merchant.items = (0..<Self.eco.merchantSlots).map { k in l.item(slot: k < 3 ? Slot.allCases[k] : nil) }
         let missing = d.relics.map(\.id).filter { !relics.contains($0) }
@@ -40,12 +40,12 @@ public extension SaveGame {
     @discardableResult
     mutating func buy(_ id: String) -> Bool {
         guard let i = merchant.items.first(where: { $0.id == id }), !merchant.sold.contains(id), coins >= Self.price(i) else { return false }
-        coins -= Self.price(i); merchant.sold.insert(id); inventory.append(i)
+        coins -= Self.price(i); merchant.sold.insert(id); inventory.append(i); bestPower = max(bestPower, i.power)
         return true
     }
     @discardableResult
     mutating func buyRelic() -> Bool {
-        guard let r = merchant.relic, coins >= Self.relicPrice else { return false }
+        guard let r = merchant.relic, !relics.contains(r), coins >= Self.relicPrice else { return false }
         coins -= Self.relicPrice; merchant.relic = nil; apply(Reward.relic(r))
         return true
     }
@@ -70,9 +70,16 @@ public extension SaveGame {
     }
     mutating func campChestOpened() { campChestAt = missionsDone + Self.eco.campChestEvery }
 
+    /// Cufărul ascuns din tabără.
+    func campChest(seed: UInt64) -> Item {
+        let r = GameData.shared.rules.stock
+        var l = LootRoller(power: loadout.power + r.campChestPower, rarity: r.campChest, seed: seed)
+        return l.item()
+    }
+
     // Magazinul ceasului
     static func arenaChest(power: Double, seed: UInt64) -> Item {
-        var l = LootRoller(power: max(1, power), rarity: [.comun: 0.55, .rar: 0.37, .unic: 0.08], seed: seed)
+        var l = LootRoller(power: max(1, power), rarity: GameData.shared.rules.stock.arenaChest, seed: seed)
         return l.item()
     }
 }

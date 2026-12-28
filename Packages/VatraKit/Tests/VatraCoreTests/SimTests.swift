@@ -156,11 +156,11 @@ final class SimTests: XCTestCase {
             var b = Bot(seed: UInt64(k), skill: 0.4), most = 0
             while s.outcome == .running && s.time < 300 {
                 var i = b.input(s, 1.0 / 30); i.attack = false; i.shoot = false // pe ceas atacul e automat
-                s.step(1.0 / 30, i); most = max(most, s.enemies.filter { $0.alive && !$0.mini }.count); s.events.removeAll()
+                s.step(1.0 / 30, i); most = max(most, s.enemies.filter { $0.alive }.count); s.events.removeAll()
             }
             if most > self.d.watch.maxEnemies { return "\(k): \(most) inamici" }
             if s.outcome == .running || s.time > self.d.watch.maxDuration + 3 { return "\(k): durată \(s.time)" }
-            if s.outcome == .victory && s.time < 30 { return "\(k): prea scurt \(s.time)" }
+            if s.outcome == .victory && s.time < self.d.watch.minDuration { return "\(k): prea scurt \(s.time)" }
             return s.kills == 0 ? "\(k): atacul automat nu merge" : nil
         }
         XCTAssertEqual(bad, [])
@@ -168,6 +168,44 @@ final class SimTests: XCTestCase {
         let a = phone.enemies[phone.spawn("muced", at: phone.hero.pos, room: 0, elite: nil, asleep: false)], b = watch.enemies[watch.spawn("muced", at: watch.hero.pos, room: 0, elite: nil, asleep: false)]
         XCTAssertLessThan(b.speed, a.speed); XCTAssertGreaterThan(b.windup, a.windup)
         phone.damageHero(40, from: .zero); watch.damageHero(40, from: .zero); XCTAssertGreaterThan(watch.hero.hp, phone.hero.hp)
+    }
+    /// O explozie în lanț nu dă de două ori prada aceluiași dușman.
+    func testEnemyDiesOnlyOnce() {
+        let s = camp(); let e = foe(s); s.enemies[e].hp = 1
+        s.kill(e, .zero); s.kill(e, .zero); s.hurt(e, 50, .melee)
+        XCTAssertEqual(s.kills, 1); XCTAssertEqual(s.drainEvents().filter { if case .enemyDied = $0 { return true }; return false }.count, 1)
+    }
+    /// Bossul adormit nu poate fi lovit din ușă.
+    func testSleepingBossCannotBeHurt() {
+        let s = GameSim(mode: .mission, mission: m, loadout: .starter), b = s.enemies.firstIndex { $0.boss != nil }!
+        s.hurt(b, 500, .ranged); XCTAssertEqual(s.enemies[b].hp, s.enemies[b].maxHP)
+        s.enemies[b].state = .chase; s.hurt(b, 500, .ranged); XCTAssertLessThan(s.enemies[b].hp, s.enemies[b].maxHP)
+    }
+    /// Schimbarea armei în misiune se aplică imediat, dar nu umple tolba.
+    func testEquipDuringMissionKeepsArrows() {
+        let s = GameSim(mode: .mission, mission: m, loadout: .starter); s.hero.arrows = 2
+        var l = Loadout.starter; l.melee = Item(id: "x", def: "barda", rarity: .unic, power: 20); let old = s.stats.meleeDamage
+        s.equip(l); XCTAssertEqual(s.hero.arrows, 2); XCTAssertGreaterThan(s.stats.meleeDamage, old)
+        let c = camp(); c.hero.arrows = 2; c.equip(l); XCTAssertEqual(c.hero.arrows, d.rules.world.campArrows)
+    }
+    /// Prada de pe jos nu se pierde la înfrângere.
+    func testGroundLootSurvivesDefeat() {
+        let s = GameSim(mode: .arena, mission: m, loadout: .starter, tuning: .watch())
+        s.pickups.append(Pickup(id: 9999, kind: .coin(7), pos: s.hero.pos + Vec2(3, 0), vel: .zero))
+        s.hero.invulnerable = 0; s.damageHero(99999, from: .zero); _ = run(s, 3)
+        XCTAssertEqual(s.outcome, .defeat); XCTAssertGreaterThanOrEqual(s.earned.coins, 7)
+    }
+    /// Vibrația vine și înaintea săgeților și a șarjelor, nu doar a zonelor de pe jos.
+    func testWarningForProjectilesAndCharges() {
+        for id in ["archer", "charger", "lunger"].compactMap({ b in d.enemies.first { "\($0.behavior)" == b }?.id }) {
+            let s = GameSim(mode: .camp, mission: m, loadout: .starter, tuning: .watch()); s.enemies.removeAll(); s.spawn(id, at: s.hero.pos + Vec2(2.5, 0), room: 0, elite: nil, asleep: false)
+            var warn = -1.0, hit = -1.0
+            for _ in 0..<600 where hit < 0 { s.hero.hp = s.stats.maxHP; s.step(1.0 / 30, Input()); for e in s.drainEvents() { if case .warn = e, warn < 0 { warn = s.time }; if case .heroHit = e { hit = s.time } } }
+            XCTAssertGreaterThan(warn, 0, id); XCTAssertGreaterThan(hit, warn, id)
+        }
+    }
+    func testRomanianCounts() {
+        XCTAssertEqual([0, 1, 2, 19, 20, 101, 119, 120].map { Ro.count($0, "monedă", "monede") }, ["0 monede", "1 monedă", "2 monede", "19 monede", "20 de monede", "101 monede", "119 monede", "120 de monede"])
     }
     /// F4: avertizarea haptică vine înainte de lovitură.
     func testWarningComesBeforeHit() {
