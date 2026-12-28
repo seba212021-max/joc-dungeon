@@ -20,12 +20,13 @@ struct HUDView: View {
                 Spacer()
             }
             VStack(spacing: 6) {
+                Spacer().frame(height: 44) // sub rândul de sus, ca să nu acopere viețile și monedele
                 if let b = h.boss { BossBar(b: b) } else if !h.objective.isEmpty { Text(h.objective).font(.chunky(14)).padding(.horizontal, 12).padding(.vertical, 6).background(Capsule().fill(.black.opacity(0.5))) }
                 if let t = h.tutorial { TutorialCard(text: t) }
                 if let d = h.dps { Text("\(d) daune pe secundă").font(.chunky(16)).foregroundStyle(Color.gold).padding(8).background(RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.5))) }
                 if let b = game.banner {
                     VStack(spacing: 2) { Text(b.title).font(.chunky(32, .black)).foregroundStyle(Color.ember); Text(b.subtitle).font(.chunky(15, .semibold)) }
-                        .shadow(color: .black, radius: 4).padding(.top, 18).transition(.scale(scale: 0.8).combined(with: .opacity))
+                        .shadow(color: .black, radius: 4).padding(.top, 8).transition(.scale(scale: 0.8).combined(with: .opacity))
                 }
                 Spacer()
             }.allowsHitTesting(false)
@@ -56,7 +57,7 @@ private struct VitalsView: View {
             Text("\(h.level)").font(.chunky(18, .black)).foregroundStyle(Color.ink).frame(width: 40, height: 40).background(RoundedRectangle(cornerRadius: 7).fill(Color.ember)).accessibilityLabel("Nivel \(h.level)")
             VStack(alignment: .leading, spacing: 4) {
                 Meter(value: h.hp / h.maxHP, color: h.hp / h.maxHP < 0.3 ? .blood : Color(red: 0.9, green: 0.32, blue: 0.3), height: 19)
-                    .overlay { HStack(spacing: 6) { Text("\(Int(h.hp.rounded(.up))) / \(Int(h.maxHP))"); if h.shield > 0 { Label("\(Int(h.shield))", systemImage: "shield.fill") } }.font(.chunky(12)).shadow(color: .black, radius: 1) }
+                    .overlay { HStack(spacing: 6) { Text("\(Int(h.hp.rounded(.up))) / \(Int(h.maxHP.rounded(.up)))"); if h.shield > 0 { Label("\(Int(h.shield))", systemImage: "shield.fill") } }.font(.chunky(12)).shadow(color: .black, radius: 1) }
                 if camp { Meter(value: h.levelProgress, color: .gold, height: 9) } else { Meter(value: h.essence, color: .sky, height: 9) }
             }.frame(width: 176)
         }

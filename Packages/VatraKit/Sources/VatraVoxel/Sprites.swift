@@ -66,8 +66,8 @@ public enum Sprites {
 
     /// Fundalul arenei, randat o singură dată. `center` = punctul din lume aflat în mijlocul imaginii.
     public static func arena(_ d: Dungeon, pixelsPerUnit k: Float, margin: Float = 1.5) -> (image: Bitmap, center: Vec2) {
-        let c = Vec2(Double(d.width) / 2, Double(d.height) / 2), w = (Float(d.width + d.height) * 0.7071 + margin * 2) * k, h = (Float(d.width + d.height) * 0.7071 * Iso.up.x * -1.41421356 * -1 + margin * 2 + 2) * k
-        let W = Int(w) / 4 * 4, H = Int(abs(h)) / 4 * 4, ctr = F3(Float(c.x), 0, Float(c.y)), chunks = WorldMesher(d).build(), th = Theme.of(d.zone)
+        let c = Vec2(Double(d.width) / 2, Double(d.height) / 2), w = (Float(d.width + d.height) * 0.7071 + margin * 2) * k, h = (Float(d.width + d.height) * abs(Iso.up.x) + margin * 2 + 2) * k
+        let W = Int(w) / 4 * 4, H = Int(h) / 4 * 4, ctr = F3(Float(c.x), 0, Float(c.y)), chunks = WorldMesher(d).build(), th = Theme.of(d.zone)
         let vp = Mat4.ortho(Float(W) / k, Float(H) / k, near: 1, far: 80) * Mat4.look(from: ctr + Iso.dir * 40, to: ctr)
         let sun = normalize(F3(0.30, 1, 0.62)), sm = Mat4.ortho(34, 34, near: 1, far: 60) * Mat4.look(from: ctr + sun * 30, to: ctr)
         let e = ctr + Iso.dir * 40

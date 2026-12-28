@@ -40,7 +40,7 @@ struct CoinLabel: View {
 }
 /// Celulă de obiect: iconiță, raritate, putere, locuri de rune.
 struct ItemCell: View {
-    var item: Item, size: CGFloat = 58, selected = false, equipped = false
+    var item: Item, size: CGFloat = 58, selected = false, equipped = false, fresh = true
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             RoundedRectangle(cornerRadius: 8).fill(LinearGradient(colors: [item.rarity.color.opacity(0.42), Color.ink], startPoint: .top, endPoint: .bottom))
@@ -51,10 +51,10 @@ struct ItemCell: View {
         .overlay(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 2) {
                 if equipped { Image(systemName: "checkmark").font(.system(size: size * 0.16, weight: .black)).foregroundStyle(Color.ink).padding(3).background(RoundedRectangle(cornerRadius: 3).fill(Color.leaf)) }
-                if item.isNew { Text("NOU").font(.chunky(size * 0.15)).foregroundStyle(Color.ink).padding(.horizontal, 3).background(RoundedRectangle(cornerRadius: 3).fill(Color.gold)) }
+                if item.isNew && fresh { Text("NOU").font(.chunky(size * 0.15)).foregroundStyle(Color.ink).padding(.horizontal, 3).background(RoundedRectangle(cornerRadius: 3).fill(Color.gold)) }
             }.padding(3)
         }
-        .overlay(alignment: .bottomLeading) { HStack(spacing: 2) { ForEach(0..<item.slots.count, id: \.self) { k in Rectangle().fill(item.slots[k].tier > 0 ? Color.ember : .white.opacity(0.45)).frame(width: 5, height: 5).rotationEffect(.degrees(45)) } }.padding(6) }
+        .overlay(alignment: .bottomLeading) { if size >= 50 { HStack(spacing: 2) { ForEach(0..<item.slots.count, id: \.self) { k in Rectangle().fill(item.slots[k].tier > 0 ? Color.ember : .white.opacity(0.45)).frame(width: 5, height: 5).rotationEffect(.degrees(45)) } }.padding(6) } }
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? .white : item.rarity.color.opacity(0.75), lineWidth: selected ? 3 : 1.5))
     }
 }

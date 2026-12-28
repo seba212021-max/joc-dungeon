@@ -24,7 +24,7 @@ struct GameSurface: UIViewRepresentable {
 
     @MainActor final class Loop: NSObject, MTKViewDelegate {
         private let game: Game
-        private var renderer: Renderer?, last = 0.0
+        private var renderer: Renderer?, last = 0.0, frames = 0
         init(_ g: Game) { game = g }
         func attach(_ v: MTKView) {
             guard let d = v.device else { fail("Acest dispozitiv nu are Metal."); return }
@@ -37,6 +37,7 @@ struct GameSurface: UIViewRepresentable {
             let now = CACurrentMediaTime(), dt = last == 0 ? 1.0 / 60 : now - last
             last = now
             game.tick(max(0.001, dt))
+            if game.frozen { frames += 1; if frames == 20 { view.preferredFramesPerSecond = 1 } } // scenele pentru capturi stau pe loc
             guard let renderer, view.drawableSize.height > 0 else { return }
             let f = game.composer.frame(game.sim, aspect: Float(view.drawableSize.width / view.drawableSize.height))
             renderer.draw(f, composer: game.composer, in: view)

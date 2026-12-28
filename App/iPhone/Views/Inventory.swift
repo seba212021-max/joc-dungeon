@@ -100,14 +100,21 @@ struct InventoryView: View {
             if smith {
                 Button { game.edit { $0.upgrade(i.id) }; game.sound.play(.upgrade) } label: { HStack { Text(i.power >= s.upgradeCap ? "Putere maximă acum" : "Întărește la \(i.power + 1)"); if i.power < s.upgradeCap { Text("\(SaveGame.upgradeCost(i))") } } }.buttonStyle(BlockButton(wide: true)).disabled(!s.canUpgrade(i))
             } else {
-                Button(eq ? "Echipat" : "Echipează") { game.edit { $0.equip(i.id) }; game.sound.play(.item) }.buttonStyle(BlockButton(wide: true)).disabled(eq)
+                // un singur rând de butoane, ca să rămână loc pentru rune
+                HStack(spacing: 8) {
+                    if eq { Label("Echipat", systemImage: "checkmark").font(.chunky(14)).foregroundStyle(Color.leaf).frame(maxWidth: .infinity, minHeight: 30) } else {
+                        if confirm != i.id { Button("Echipează") { game.edit { $0.equip(i.id) }; game.sound.play(.item) }.buttonStyle(BlockButton(wide: true)) }
+                        if game.sim.mode == .camp { recycle(i) }
+                    }
+                }
             }
-            if game.sim.mode == .camp || smith {
-                Button(eq ? "Echipat, nu se poate recicla" : confirm == i.id ? "Sigur? Primești \(Ro.count(SaveGame.recycleValue(i), "monedă", "monede"))" : "Reciclează pentru \(Ro.count(SaveGame.recycleValue(i), "monedă", "monede"))") {
-                    if confirm == i.id { game.edit { $0.recycle(i.id) }; game.sound.play(.recycle); pick = nil; confirm = nil } else { confirm = i.id }
-                }.buttonStyle(BlockButton(color: confirm == i.id ? .blood : .edge, dark: false, wide: true)).disabled(eq)
-            }
+            if smith { if eq { Text("Echipat, nu se poate recicla").font(.chunky(13)).foregroundStyle(.white.opacity(0.6)).frame(maxWidth: .infinity, minHeight: 30) } else { recycle(i) } }
         }.padding(.bottom, 4)
+    }
+    private func recycle(_ i: Item) -> some View {
+        let v = SaveGame.recycleValue(i), sure = confirm == i.id
+        return Button { if sure { game.edit { $0.recycle(i.id) }; game.sound.play(.recycle); pick = nil; confirm = nil } else { confirm = i.id } } label: { HStack(spacing: 6) { Text(sure ? "Sigur reciclezi?" : "Reciclează"); CoinLabel(v, size: 13) } }
+            .buttonStyle(BlockButton(color: sure ? .blood : .edge, dark: false, wide: true)).accessibilityLabel("Reciclează pentru \(Ro.count(v, "monedă", "monede"))")
     }
     @ViewBuilder private var relicDetail: some View {
         let id = relicSel, s = game.save, own = s.relics.contains(id)
@@ -123,6 +130,19 @@ struct InventoryView: View {
                     HStack(spacing: 8) { ForEach(0..<3) { k in let on = s.relicSlots[k] == id; Button { game.edit { $0.setRelic(on ? nil : id, slot: k) }; game.sound.play(.rune) } label: { Text("\(k + 1)") }.buttonStyle(BlockButton(color: on ? .leaf : .edge, dark: on, wide: true)) } }.padding(.bottom, 4)
                 } else { Text("Încă negăsită. Caută la boși, în secrete și la negustor.").font(.chunky(13, .semibold)).foregroundStyle(Color.gold) }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+}
+
+/// Ce rune se pot alege pe un obiect încă necumpărat.
+struct RunePreview: View {
+    var item: Item
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(item.slots.isEmpty ? "Fără locuri de rune" : "Rune posibile").font(.chunky(14)).foregroundStyle(item.slots.isEmpty ? .white.opacity(0.5) : Color.ember)
+            ForEach(0..<item.slots.count, id: \.self) { k in
+                HStack(spacing: 10) { ForEach(item.slots[k].options, id: \.self) { o in if let r = GameData.shared.rune(o) { HStack(spacing: 4) { Image(uiImage: IconCache.rune(o)).resizable().interpolation(.none).frame(width: 22, height: 22); Text(r.name).font(.chunky(12)).lineLimit(1).minimumScaleFactor(0.7) } } } }
+            }
         }
     }
 }

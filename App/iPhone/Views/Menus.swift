@@ -158,7 +158,7 @@ struct MapView: View {
                     }
                 }
                 HStack(spacing: 6) {
-                    Text("Amenințare").font(.chunky(15))
+                    Text("Amenințare").font(.chunky(14)).fixedSize()
                     ForEach(1...6, id: \.self) { k in
                         Button { threat = k } label: { Text("\(k)").font(.chunky(16)).frame(maxWidth: .infinity, minHeight: 40).background(RoundedRectangle(cornerRadius: 6).fill(k <= threat ? Color.blood.opacity(0.45 + Double(k) * 0.09) : Color.ink)).overlay(RoundedRectangle(cornerRadius: 6).stroke(k == threat ? .white : Color.edge, lineWidth: 2)) }.buttonStyle(.plain).accessibilityLabel("Amenințare \(k)")
                     }
@@ -188,19 +188,19 @@ struct MerchantView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                         ForEach(s.merchant.items) { i in
                             let sold = s.merchant.sold.contains(i.id)
-                            Button { pick = i.id } label: { VStack(spacing: 4) { ItemCell(item: i, size: 66, selected: sel?.id == i.id); if sold { Text("Vândut").font(.chunky(13)).foregroundStyle(.white.opacity(0.6)) } else { CoinLabel(SaveGame.price(i), size: 13) } } }.buttonStyle(.plain).opacity(sold ? 0.45 : 1)
+                            Button { pick = i.id } label: { VStack(spacing: 4) { ItemCell(item: i, size: 66, selected: sel?.id == i.id, fresh: false); if sold { Text("Vândut").font(.chunky(13)).foregroundStyle(.white.opacity(0.6)) } else { CoinLabel(SaveGame.price(i), size: 13) } } }.buttonStyle(.plain).opacity(sold ? 0.45 : 1)
                         }
                     }
                     HStack(spacing: 10) {
                         if let r = s.merchant.relic, let def = GameData.shared.relic(r) {
-                            Button { game.edit { $0.buyRelic() }; game.sound.play(.relicFound) } label: { HStack(spacing: 8) { Image(uiImage: IconCache.relic(r)).resizable().scaledToFit().frame(width: 32, height: 32); Text(def.name).minimumScaleFactor(0.7); CoinLabel(SaveGame.relicPrice, size: 13) } }.buttonStyle(BlockButton(color: .edge, dark: false)).disabled(s.coins < SaveGame.relicPrice)
+                            Button { game.edit { $0.buyRelic() }; game.sound.play(.relicFound) } label: { HStack(spacing: 8) { Image(uiImage: IconCache.relic(r)).resizable().scaledToFit().frame(width: 32, height: 32); VStack(alignment: .leading, spacing: 1) { Text(def.name).font(.chunky(13)).lineLimit(1).minimumScaleFactor(0.75); CoinLabel(SaveGame.relicPrice, size: 12) } } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)).disabled(s.coins < SaveGame.relicPrice)
                         }
-                        Button { let ok = game.save.coins >= SaveGame.rerollPrice; game.edit { $0.rerollMerchant(seed: UInt64.random(in: 1 ... .max)) }; game.sound.play(ok ? .buy : .denied); pick = nil } label: { HStack { Text("Marfă nouă"); CoinLabel(SaveGame.rerollPrice, size: 13) } }.buttonStyle(BlockButton(color: .edge, dark: false)).disabled(s.coins < SaveGame.rerollPrice)
+                        Button { let ok = game.save.coins >= SaveGame.rerollPrice; game.edit { $0.rerollMerchant(seed: UInt64.random(in: 1 ... .max)) }; game.sound.play(ok ? .buy : .denied); pick = nil } label: { VStack(spacing: 1) { Text("Marfă nouă").font(.chunky(13)); CoinLabel(SaveGame.rerollPrice, size: 12) } }.buttonStyle(BlockButton(color: .edge, dark: false)).fixedSize().disabled(s.coins < SaveGame.rerollPrice)
                     }
                 }.frame(maxWidth: 400).slab()
                 if let i = sel {
                     VStack(alignment: .leading, spacing: 8) {
-                        ScrollView { ItemInfo(item: i) }
+                        ScrollView { VStack(alignment: .leading, spacing: 9) { ItemInfo(item: i); RunePreview(item: i) } }
                         let sold = s.merchant.sold.contains(i.id), price = SaveGame.price(i)
                         Button { game.edit { $0.buy(i.id) }; game.sound.play(.buy) } label: { HStack { Text(sold ? "Vândut" : s.coins < price ? "Nu ai destule monede" : "Cumpără"); if !sold { Text("\(price)") } } }.buttonStyle(BlockButton(wide: true)).disabled(sold || s.coins < price).padding(.bottom, 4)
                     }.frame(maxWidth: .infinity, alignment: .leading).slab()
