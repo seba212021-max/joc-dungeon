@@ -102,7 +102,7 @@ struct InventoryView: View {
                     .frame(width: Style.wide ? 240 : 212).slab(10)
             }
         }.padding(.vertical, 10).foregroundStyle(.white)
-            .onAppear { game.present(smith ? sel : nil) }.onChange(of: smith ? sel?.id : nil) { game.present(smith ? sel : nil) }.onChange(of: game.save.loadout) { game.present(smith ? sel : nil) }
+            .onAppear { if game.demo == "rune" { runes = true }; game.present(smith ? sel : nil) }.onChange(of: smith ? sel?.id : nil) { game.present(smith ? sel : nil) }.onChange(of: game.save.loadout) { game.present(smith ? sel : nil) }
     }
     private var sel: Item? { let l = items; return l.first { $0.id == pick } ?? l.first }
     /// Taburi cu simbol, ca să încapă toate la 44 pt; numele se citește cu VoiceOver.

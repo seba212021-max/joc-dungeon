@@ -178,7 +178,7 @@ final class ArenaScene: SKScene {
         for p in sim.projectiles { let n = node(p.id) { Self.cube(p.hostile ? SKColor(red: 1, green: 0.35, blue: 0.25, alpha: 1) : color(elementColor(p.element)), p.hostile ? 7 : 5) }; n.position = at(p.pos, 0.6); n.zPosition = depth(p.pos) }
         for z in sim.zones { let n = node(z.id) { let s = SKShapeNode(path: Self.ellipse(z.radius)); let c = color(elementColor(z.kind == .fire ? .fire : z.kind == .frost ? .frost : z.kind == .poison ? .poison : .light)); s.fillColor = c.withAlphaComponent(0.35); s.strokeColor = c.withAlphaComponent(0.7); s.zPosition = 2.5; return s }; n.position = at(z.pos); n.alpha = CGFloat(min(1, z.life * 2)) }
         for p in sim.pickups { let n = node(p.id) { self.pickup(p.kind) }; n.position = at(p.pos, 0.25 + abs(sin(p.age * 3)) * 0.12); n.zPosition = depth(p.pos) }
-        for w in sim.wisps { let n = node(w.id) { Self.cube(SKColor(red: 0.7, green: 0.95, blue: 1, alpha: 1), 6) }; n.position = at(w.pos, 0.9); n.zPosition = depth(w.pos) }
+        for w in sim.wisps { let n = node(w.id) { Self.cube(w.totem ? SKColor(red: 1, green: 0.72, blue: 0.3, alpha: 1) : SKColor(red: 0.7, green: 0.95, blue: 1, alpha: 1), w.totem ? 12 : 6) }; n.position = at(w.pos, w.totem ? 0.4 : 0.9); n.zPosition = depth(w.pos) }
         for (id, n) in dyn where !d.contains(id) { n.removeFromParent(); dyn[id] = nil }
         for (k, b) in sim.beams.enumerated() {
             if k >= beams.count { let s = SKShapeNode(); s.fillColor = SKColor(red: 1, green: 0.45, blue: 0.2, alpha: 0.7); s.strokeColor = .clear; s.zPosition = 4; world.addChild(s); beams.append(s) }

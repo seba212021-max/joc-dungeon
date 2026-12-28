@@ -20,11 +20,11 @@ import VatraCore
             case .roll: light.impactOccurred(intensity: 0.5)
             case .explosion: medium.impactOccurred(intensity: 0.8)
             case .bossPhase, .bossIntro, .wallBroken, .lastStand: heavy.impactOccurred()
-            case .chestOpened, .hearthLit, .missionComplete: note.notificationOccurred(.success)
+            case .chestOpened, .hearthLit, .missionComplete, .combo: note.notificationOccurred(.success)
             case .heroDied, .missionFailed: note.notificationOccurred(.error)
             case .telegraph(_, let big): if big { rigid.impactOccurred(intensity: 0.5) }
             case .notReady, .noArrows: light.impactOccurred(intensity: 0.3)
-            case .relic: medium.impactOccurred()
+            case .relic, .warp: medium.impactOccurred()
             default: break
             }
         }

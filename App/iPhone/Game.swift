@@ -324,7 +324,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         frozen = name != "liber"
         refreshHUD()
         switch name {
-        case "inventar": panel = .inventory
+        case "inventar", "mitic", "rune": panel = .inventory
         case "fierar": panel = .smith
         case "negustor": panel = .merchant
         case "harta": panel = .map

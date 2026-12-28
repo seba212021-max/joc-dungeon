@@ -54,3 +54,8 @@
 | **Ecranul și renașterea folosesc aceeași funcție**, verificată de test | Ce scrie pe ecran este exact ce se întâmplă |
 | **Dificultățile deblocate înainte de actualizare rămân deschise** (`legacyDifficulty`) | Zonele noi nu iau înapoi ce era câștigat |
 | **Build-ul se publică numai din `main`** | Ramura `extindere` se poate verifica pe Mac fără să ajungă la install.ps1 |
+| **Mitic numai de la Flacără în sus**, în jur de 1 obiect din câteva sute; cere o variantă scrisă de mână | Raritatea schimbă stilul de joc, nu doar cifrele |
+| **Treapta 4 cere obiect Unic, treapta 5 cere Mitic** | Obiectele rare rămân dorite și după ce runele obișnuite sunt pline |
+| **Combinațiile se declanșează și înainte de a fi descoperite**; numele și explicația apar la prima folosire în luptă | Se descoperă jucând, nu citind o listă |
+| **Prețul runelor stă în aceleași date ca efectul** și apare cu roșu pe rună | Jucătorul vede dezavantajul înainte să plătească |
+| **Prețul de sânge nu poate omorî eroul** | O apăsare de buton nu trebuie să încheie misiunea |

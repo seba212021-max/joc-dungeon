@@ -10,6 +10,9 @@ public enum Demo {
         l.melee = Item(id: "d", def: ["galerii": "sabia", "cisterne": "lantul", "ocna": "coasa", "forja": "facla", "bolta": "spada"][zone] ?? "sabia", rarity: .unic, power: 9)
         l.armor = Item(id: "e", def: ["galerii": "straie", "cisterne": "zale", "ocna": "sare", "forja": "placi", "bolta": "mantie"][zone] ?? "straie", rarity: .rar, power: 9)
         l.rebirths = life
+        // „echip-solzi-ancora”: lupta cu un anumit echipament, Mitic
+        let gear = name.split(separator: "-").map(String.init)
+        if gear[0] == "echip" { for id in gear.dropFirst() { guard let x = GameData.shared.item(id) else { continue }; let i = Item(id: id, def: id, rarity: .mitic, power: 9); switch x.slot { case .melee: l.melee = i; case .ranged: l.ranged = i; case .armor: l.armor = i } } }
         l.relics = ["samanta", "corn", "toiag"]
         let s = GameSim(mode: name == "tabara" ? .camp : name == "arena" ? .arena : .mission, mission: m, loadout: l, tuning: name == "arena" ? .watch() : SimTuning(), campChest: true)
         let c = SceneComposer(s); c.quality = quality

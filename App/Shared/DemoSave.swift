@@ -16,6 +16,15 @@ enum DemoSave {
             for z in GameData.shared.zones { for k in ["scanteie", "flacara"] { s.completed["\(z.id)-\(k)-4"] = 1 }; s.everCleared.insert(z.id) }
             for id in ["taisul", "taisul", "taisul", "ritm", "ritm", "ochi_rece", "coarda", "crestatura", "coaja", "coaja", "coaja", "piatra", "gura_calda", "alambic", "buzunar", "ochi_aur", "ochi_aur"] { s.investAsh(id) }
         }
+        if scene == "mitic" || scene == "rune" { // două piese din același set, una Mitică, și o combinație descoperită
+            let g = GameData.shared.sets.first { $0.items.contains("sabia") } ?? GameData.shared.sets[0]
+            for (k, id) in g.items.prefix(2).enumerated() { let x = GameData.shared.item(id)!, mythic = x.mythicFX != nil
+                let r = GameData.shared.runes.filter { $0.slots.contains(x.slot) }, pick = ["arsura", "ger", "jertfa"].filter { n in r.contains { $0.id == n } } + r.prefix(3).map(\.id)
+                s.apply(Reward.item(Item(id: "demo\(k)", def: id, rarity: mythic ? .mitic : .unic, power: 14, slots: pick.prefix(3).map { RuneSlot(options: [$0]) })))
+                for (n, o) in pick.prefix(3).enumerated() { s.investRune(item: "demo\(k)", slot: n, rune: o) }; s.equip("demo\(k)")
+            }
+            s.combos = Set(GameData.shared.combos.prefix(6).map(\.id))
+        }
         s.refreshMerchant(seed: 5)
         return s
     }
