@@ -86,7 +86,7 @@ final class ArenaScene: SKScene {
 
     // MARK: Cadru
     override func update(_ now: TimeInterval) {
-        if frozen { frames += 1; if frames < 4 { eye.position = at(sim.hero.pos); draw(0); hud(1) }; return }
+        if frozen { frames += 1; if frames < 4 { eye.position = at(sim.hero.pos); draw(0); MainActor.assumeIsolated { hud(1) } }; return }
         guard !asleep else { return }
         let dt = last == 0 ? 1.0 / 30 : min(0.07, now - last); last = now
         var i = Input()
@@ -96,10 +96,10 @@ final class ArenaScene: SKScene {
         for k in 0..<2 { sim.step(dt / 2, i); if k == 0 { i.roll = false; i.relic = nil } }
         let ev = sim.drainEvents()
         ev.forEach(effect)
-        draw(dt); hud(dt)
-        game?.after(sim, ev, dt)
+        draw(dt)
+        MainActor.assumeIsolated { hud(dt); game?.after(sim, ev, dt) } // SpriteKit apelează update pe firul principal
     }
-    private func hud(_ dt: Double) {
+    @MainActor private func hud(_ dt: Double) {
         hudT -= dt; guard hudT <= 0, let g = game else { return }
         hudT = 0.1
         let h = sim.hero, a = g.actions[min(g.actionIndex, g.actions.count - 1)]

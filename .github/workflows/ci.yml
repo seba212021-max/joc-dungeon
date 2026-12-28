@@ -28,7 +28,7 @@ jobs:
         run: |
           xcodebuild -version
           set -o pipefail
-          xcodebuild -project App/Vatra.xcodeproj -scheme Vatra -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build-sim.log | grep -E 'error:|warning: unre|BUILD|\*\*' || { tail -60 build-sim.log; exit 1; }
+          xcodebuild -project App/Vatra.xcodeproj -scheme Vatra -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim ARCHS=arm64 -IDEBuildingContinueBuildingAfterErrors=YES CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build-sim.log | grep -E 'error:|warning: unre|BUILD|\*\*' || { tail -60 build-sim.log; exit 1; }
       - name: Capturi
         run: scripts/ci-screenshots.sh build/sim capturi
       - name: Publică capturile pe ramura „capturi”
@@ -49,5 +49,68 @@ jobs:
           mkdir -p build/ipa/Payload && cp -R build/dev/Build/Products/Release-iphoneos/Vatra.app build/ipa/Payload/
           (cd build/ipa && zip -qry ../../JocDungeon.ipa Payload)
           unzip -l JocDungeon.ipa | grep -q 'Payload/Vatra.app/Watch/VatraWatch.app/VatraWatch' && echo 'Folderul Watch este în IPA.'
+          shasum -a 256 JocDungeon.ipa | tee JocDungeon.ipa.sha256
       - uses: actions/upload-artifact@v4
-        with: { name: ipa, path: JocDungeon.ipa }
+        with: { name: ipa, path: 'JocDungeon.ipa*' }
+  publicare:
+    needs: [logica, aplicatii]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ipa }
+      - name: Publică build-ul reușit
+        run: |
+          sha256sum -c JocDungeon.ipa.sha256
+          gh release create "build-$GITHUB_RUN_NUMBER" JocDungeon.ipa JocDungeon.ipa.sha256 --target "$GITHUB_SHA" --latest --title "Vatra, build $GITHUB_RUN_NUMBER" \
+            --notes "IPA nesemnat, cu aplicația de iPhone și cea de Apple Watch. Pașii de instalare: https://github.com/$GITHUB_REPOSITORY/blob/main/INSTALARE.md" \
+            || gh release upload "build-$GITHUB_RUN_NUMBER" JocDungeon.ipa JocDungeon.ipa.sha256 --clobber
+          # păstrăm doar ultimele 5 build-uri făcute de acest workflow
+          gh release list --limit 50 --json tagName --jq '.[].tagName | select(startswith("build-"))' | tail -n +6 | while read -r t; do gh release delete "$t" --yes --cleanup-tag; done
+  windows:
+    needs: publicare
+    runs-on: windows-latest
+    env: { JOC_FARA_DESCHIDERE: '1' }
+    steps:
+      - name: Comanda din INSTALARE.md, în Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          irm https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install.ps1 | iex
+          $f = Join-Path ([Environment]::GetFolderPath('Desktop')) 'JocDungeon'
+          Get-ChildItem $f
+          if ((Get-Item "$f\JocDungeon.ipa").Length -lt 1MB) { throw 'IPA prea mic' }
+          if (-not (Test-Path "$f\Pasii urmatori.url")) { throw 'Lipsesc pasii urmatori' }
+          Remove-Item -Recurse $f
+      - name: Aceeași comandă în PowerShell 7, de două ori la rând
+        shell: pwsh
+        run: |
+          1..2 | ForEach-Object { irm https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install.ps1 | iex }
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'JocDungeon\JocDungeon.ipa'))) { throw 'Lipseste IPA-ul' }
+      - name: Descărcare eșuată și fișier stricat, fără să atingă jocul existent
+        shell: powershell
+        run: |
+          $s = irm https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install.ps1
+          $env:JOC_FOLDER = Join-Path $env:RUNNER_TEMP 'Folder cu spatii'
+          $env:JOC_SURSA = 'https://github.com/${{ github.repository }}/releases/download/nu-exista'
+          $e = $null; try { iex $s } catch { $e = $_.Exception.Message }
+          if ($e -notlike 'Nu am putut descarca*') { throw "Mesaj neasteptat: $e" }
+          # server local cu un fișier care nu se potrivește cu suma
+          $d = Join-Path $env:RUNNER_TEMP 'stricat'; New-Item -ItemType Directory $d | Out-Null
+          Set-Content "$d\JocDungeon.ipa" 'gresit'; Set-Content "$d\JocDungeon.ipa.sha256" ('0' * 64)
+          $p = Start-Process python -ArgumentList '-m','http.server','8765','--directory',$d -PassThru -WindowStyle Hidden; Start-Sleep 4
+          $env:JOC_SURSA = 'http://127.0.0.1:8765'
+          $e = $null; try { iex $s } catch { $e = $_.Exception.Message }
+          Stop-Process $p
+          if ($e -notlike 'Fisierul descarcat este incomplet*') { throw "Mesaj neasteptat: $e" }
+          if (Test-Path $env:JOC_FOLDER) { throw 'A scris un fisier neverificat' }
+  mac:
+    needs: publicare
+    runs-on: macos-26
+    env: { JOC_FARA_DESCHIDERE: '1' }
+    steps:
+      - name: install.command pe Mac
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install.command" | bash
+          ls ~/Desktop/JocDungeon; test -s ~/Desktop/JocDungeon/JocDungeon.ipa; test -d ~/Desktop/JocDungeon/Proiect/App/Vatra.xcodeproj
