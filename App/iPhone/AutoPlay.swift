@@ -7,6 +7,8 @@ import VatraCore
 @MainActor final class AutoPlay {
     /// De câte ori mai repede decât un om curge lupta.
     static let speed = 10
+    /// Cât stă doar pentru legătură, desenează rar, ca simulatorul să lase loc ceasului.
+    private(set) var quiet = false
     private unowned let game: Game
     private var bot = Bot(seed: 11, skill: 0.85), frames = 0, since = CACurrentMediaTime(), slowest = 0.0, lastFrame = 0.0
     private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("proba.txt")
@@ -130,7 +132,7 @@ import VatraCore
     /// Stă în tabără și notează ce vine de la ceas.
     private func stay(_ limit: Double) async {
         if game.screen != .playing { await camp() }
-        var last = ""
-        _ = await until(limit) { let d = self.game.save.digest; if d != last { last = d; self.log("legătură: \(d)") }; return false }
+        var last = "", link = ""; quiet = true
+        _ = await until(limit) { let d = self.game.save.digest; if d != last { last = d; self.log("legătură: \(d)") }; let l = self.game.link.status; if l != link { link = l; self.log("sesiune: \(l)") }; return false }
     }
 }

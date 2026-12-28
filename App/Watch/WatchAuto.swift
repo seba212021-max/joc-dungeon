@@ -14,6 +14,7 @@ import VatraCore
         let a = WatchAuto(g)
         Task { @MainActor in
             await a.wait(2); a.state("pornire")
+            if name != "tur" { Task { @MainActor in var last = ""; while true { let l = g.link.status; if l != last { last = l; a.log("sesiune: \(l)") }; await a.wait(3) } } }
             switch name { case "tur": await a.tour(); case "legatura": await a.linked(); default: await a.offline() }
             a.state("stare"); a.log("GATA \(name)")
         }

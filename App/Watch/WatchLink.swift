@@ -4,7 +4,9 @@ import VatraCore
 
 /// Legătura cu telefonul. Ceasul trimite doar evenimente; starea oficială vine de la telefon.
 final class WatchLink: NSObject, WCSessionDelegate {
-    private var clock: Timer?
+    private var clock: Timer?, trouble = ""
+    /// Starea legăturii, pentru jurnalul probelor.
+    var status: String { let w = WCSession.default; return "activare \(w.activationState.rawValue), telefon instalat \(w.isCompanionAppInstalled), aproape \(w.isReachable), în coadă \(w.outstandingUserInfoTransfers.count) \(trouble)" }
     var onSave: ((SaveGame) -> Void)?, pending: (() -> [SyncEvent])?
     func activate() { guard WCSession.isSupported() else { return }; WCSession.default.delegate = self; WCSession.default.activate(); clock = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.remind() } }
 
@@ -20,7 +22,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
     func mirror() {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated, let e = pending?() else { return }
         if e.isEmpty && WCSession.default.applicationContext.isEmpty { return }
-        try? WCSession.default.updateApplicationContext(e.isEmpty ? [:] : Wire.pack(Array(e.prefix(80))).map { [Wire.events: $0] } ?? [:])
+        do { try WCSession.default.updateApplicationContext(e.isEmpty ? [:] : Wire.pack(Array(e.prefix(80))).map { [Wire.events: $0] } ?? [:]) } catch { trouble = "\(error)"; NSLog("VATRA legătură: %@", "\(error)") }
     }
     /// Cât ecranul e aprins și ceva așteaptă, telefonul e întrebat din nou.
     private func remind() {

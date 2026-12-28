@@ -15,7 +15,7 @@ P=$(make "iPhone 17 Pro"); W=$(make "Apple Watch Series 10 (46mm)"); W2=$(make "
 [ -n "$P" ] && [ -n "$W" ] && [ -n "$W2" ] || { echo "Lipsește un simulator"; exit 1; }
 boot() { LIM=90 sim boot "$1" || true; LIM=420 sim bootstatus "$1" -b >/dev/null || say "bootstatus a expirat"; say "pornit $2"; }
 box() { sim get_app_container "$1" "$2" data; }
-file() { echo "$(box "$1" "$2")/Library/Application Support/proba.txt"; }
+file() { local b k; for k in 1 2 3 4; do b=$(box "$1" "$2"); [ -n "$b" ] && break; sleep 3; done; echo "$b/Library/Application Support/proba.txt"; }
 run() { # run <dispozitiv> <id> <probă>: pornește aplicația de la zero
   rm -f "$(file "$1" "$2")"; local k; for k in 1 2 3; do LIM=300 sim launch --terminate-running-process "$1" "$2" -auto "$3" >/dev/null && return 0; say "lansarea $3 a eșuat ($k)"; done; bad "lansarea $3"; return 1; }
 alive() { sim spawn "$1" launchctl list 2>/dev/null | grep -q "$2"; }
@@ -55,7 +55,18 @@ fi; if pas 5; then
 sim terminate "$P" $ID; xcrun simctl shutdown "$P"; xcrun simctl pair "$W" "$P" || bad "împerecherea simulatoarelor"
 boot "$P" iPhone; boot "$W" ceas; LIM=200 sim install "$P" "$PAPP"; LIM=200 sim install "$W" "$WAPP"; sleep 15
 same() { local a b k; for k in 1 2 3 4 5 6; do a=$(last "$P" $ID); b=$(last "$W" $WID); [ -n "$a" ] && [ "$a" = "$b" ] && { say "$1: telefonul și ceasul arată la fel: $a"; return; }; sleep 5; done; bad "$1: telefon „${a}”, ceas „${b}”"; }
-run "$P" $ID legatura; run "$W" $WID legatura && finish "$W" $WID legatura 600; echo "--- telefon"; cat "$(file "$P" $ID)"; same "sincronizare"
+linked() { for k in $(seq 36); do xcrun simctl list pairs | grep -B1 "$W" | head -1 | grep -q ', connected' && return 0; sleep 5; done; return 1; }
+# legătura dintre simulatoare nu pornește mereu; dacă nu s-au văzut deloc, ceasul simulat se repornește și se încearcă din nou
+for n in 1 2 3; do
+  linked && say "simulatoarele sunt conectate" || say "simulatoarele nu se văd încă"; xcrun simctl list pairs
+  cp "$OUT/probleme.txt" "$OUT/inainte.tmp" 2>/dev/null || : > "$OUT/inainte.tmp"; R0=$R; OK=0
+  run "$P" $ID legatura; run "$W" $WID legatura && finish "$W" $WID legatura 700; echo "--- telefon"; cat "$(file "$P" $ID)"; same "sincronizare"
+  grep -q '^primit de la telefon' "$OUT/legatura.txt" 2>/dev/null && OK=1
+  { [ $OK = 1 ] || [ $n = 3 ]; } && break
+  say "legătura simulatoarelor nu a pornit, încercarea $n"; mv "$OUT/inainte.tmp" "$OUT/probleme.txt"; R=$R0; rm -f "$OUT/legatura.txt"
+  xcrun simctl shutdown "$W"; sleep 5; boot "$W" ceas
+done
+rm -f "$OUT/inainte.tmp"
 # telefonul e oprit, ceasul joacă; apoi telefonul pornește și renaște înainte să afle ce a făcut ceasul
 sim terminate "$P" $ID; sleep 3; run "$W" $WID offline; F=$(file "$W" $WID); for k in $(seq 60); do grep -q '^netrimise' "$F" 2>/dev/null && break; sleep 5; done
 run "$P" $ID renaste; finish "$W" $WID offline 960; echo "--- telefon"; cat "$(file "$P" $ID)"; cp "$(file "$P" $ID)" "$OUT/renaste.txt"; grep "^EROARE" "$OUT/renaste.txt" >> "$OUT/probleme.txt" && R=1; same "renaștere cu ceasul offline"

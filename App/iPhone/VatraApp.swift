@@ -37,6 +37,7 @@ struct GameSurface: UIViewRepresentable {
             let now = CACurrentMediaTime(), dt = last == 0 ? 1.0 / 60 : now - last
             last = now
             game.tick(max(0.001, dt)); game.auto?.frame()
+            if game.auto?.quiet == true { view.preferredFramesPerSecond = 5 }
             if game.frozen { frames += 1; if frames == 20 { view.preferredFramesPerSecond = 1 } } // scenele pentru capturi stau pe loc
             guard let renderer, view.drawableSize.height > 0 else { return }
             let f = game.composer.frame(game.sim, aspect: Float(view.drawableSize.width / view.drawableSize.height))

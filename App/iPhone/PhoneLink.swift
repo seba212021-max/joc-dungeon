@@ -5,12 +5,15 @@ import VatraCore
 /// Legătura cu ceasul. Telefonul trimite starea oficială; ceasul trimite evenimente cu ID unic.
 final class PhoneLink: NSObject, WCSessionDelegate {
     var onEvents: (([SyncEvent]) -> Void)?, currentSave: (() -> SaveGame?)?
+    /// Starea legăturii, pentru jurnalul probelor.
+    private var trouble = ""
+    var status: String { let w = WCSession.default; return "activare \(w.activationState.rawValue), împerecheat \(w.isPaired), ceas instalat \(w.isWatchAppInstalled), aproape \(w.isReachable) \(trouble)" }
     func activate() { guard WCSession.isSupported() else { return }; WCSession.default.delegate = self; WCSession.default.activate() }
     func push(_ s: SaveGame) {
         guard WCSession.isSupported() else { return }
         let w = WCSession.default
         guard w.activationState == .activated, w.isPaired, w.isWatchAppInstalled, let d = Wire.pack(s) else { return }
-        try? w.updateApplicationContext([Wire.save: d]) // doar ultima stare contează
+        do { try w.updateApplicationContext([Wire.save: d]) } catch { trouble = "\(error)"; NSLog("VATRA legătură: %@", "\(error)") } // doar ultima stare contează
         if w.isReachable { w.sendMessage([Wire.save: d], replyHandler: nil, errorHandler: nil) }
     }
     private func pushCurrent() { DispatchQueue.main.async { if let s = self.currentSave?() { self.push(s) } } }
