@@ -4,6 +4,7 @@ import Foundation
 public enum Layer: UInt8, CaseIterable, Sendable {
     case plain, stone, brick, moss, planks, salt, basalt, crystal, tiles, dirt, cracked, liquid, lava, metal, grass, rune
     case flagstone, ivy, wetBrick, algae, saltBrick, slag, iron, nightSlab, nightBrick, cobble, carpet, cloth, leather, bronze, skin, bark, scale, fur, ember
+    case frost, snow, iceBrick, iceSheet, wax, comb, combWall, honeyPool, marble, shelves, tealStone, brass, clockWall, ash, bone, charWall
     public static let variants = 3
     /// Indexul feliei din textură; varianta se alege după un număr oarecare.
     public func slice(_ v: Int = 0) -> UInt8 { rawValue * UInt8(Self.variants) + UInt8(((v % Self.variants) + Self.variants) % Self.variants) }
@@ -159,6 +160,81 @@ public enum Textures {
             if hash(x + s, y / 4, 2) > 0.93 { t.c *= 1.4 }; if v == 2, hash(x / 2 + s, y / 2, 9) > 0.98 { set(0xF0E4B8) }
         case .rune:
             t.c = hex(0x8A84A8) * (0.8 + 0.2 * n8); let a = abs(X - 16), b = abs(Y - 16); if abs(a + b - 12) < 1.2 || (a < 1 && b < 8) || (b < 1 && a < 8) { t.c = F3(1, 1, 1); t.glow = 0.8 }
+        // MARK: zonele de sub Boltă
+        case .frost: // lespezi înghețate, cu chiciură pe muchii
+            let k = cells(X, Y, v == 1 ? 2 : 3, s, jitter: 0.6), id = hash(k.id, s, 3)
+            t.c = mix(hex(0x6E8AA2), hex(0x93B0C2), id) * (0.86 + 0.18 * n8 + 0.08 * grain); t.h = 0.6 + 0.2 * id; t.gloss = 0.45
+            if k.edge < 0.08 { t.c = hex(0x35506A); t.h = 0.05 } else if k.edge < 0.26 { t.c = mix(t.c, hex(0xD4E8F2), 0.55 * n8 + 0.2) }
+            if crack(0.4, 0.035) { t.c = hex(0xC2E4F4); t.h -= 0.2 }
+        case .snow:
+            t.c = mix(hex(0x88A4BE), hex(0xC2D6E2), 0.5 * n4 + 0.35 * n8 + 0.15 * grain); t.h = 0.3 + 0.55 * (0.6 * n4 + 0.4 * n8); t.gloss = 0.12
+            if grain > 0.985 { t.c = F3(1, 1, 1); t.gloss = 1; t.glow = 0.12 }
+        case .iceBrick: // blocuri tăiate din râu, cu bule prinse înăuntru
+            masonry(2, v == 2 ? 1 : 2, 0x6FA0C4, 0x4E7FA8, 0x1E3C5C, gloss: 0.95, bevel: 0.32)
+            let q = abs((X + Y * 0.6 + 6 * n4).truncatingRemainder(dividingBy: 16) - 8); if q < 0.9, n8 > 0.42 { t.c = mix(t.c, hex(0xD8F2FC), 0.6) }
+            if y % 16 > 12, n8 > 0.36 { t.c = mix(t.c, hex(0xE4F0F6), 0.75); t.gloss = 0.1; t.h = 0.9 }
+            if hash(x / 2 + s, y / 2, 4) > 0.975 { t.c = hex(0xBFE6F6) }
+        case .iceSheet: // oglindă de gheață: zgârieturi lungi, albastru adânc
+            t.c = mix(hex(0x3A86B4), hex(0x74BCDC), 0.6 * n4 + 0.25 * n8); t.h = 0.5; t.gloss = 1; t.glow = 0.05
+            let a = abs((X * 0.8 + Y + 5 * n4).truncatingRemainder(dividingBy: 21) - 10), b = abs((X - Y * 0.7 + 40 + 4 * n4).truncatingRemainder(dividingBy: 27) - 13)
+            if a < 0.55 || b < 0.5 { t.c = hex(0xB4E2F2); t.h = 0.42 }; let k = cells(X, Y, 2, s + 9); if k.edge < 0.035 { t.c = hex(0xCDEFFA); t.h = 0.35 }
+        case .wax: // ceară călcată, netedă, cu dungi de scurgere
+            let k = cells(X, Y, 3, s, jitter: 0.35), id = hash(k.id, s)
+            let gold = v == 2; t.c = mix(hex(gold ? 0xB07E34 : 0x4E2A2E), hex(gold ? 0xD8A450 : 0x744038), 0.5 * id + 0.35 * n4 + 0.15 * n8) * (0.94 + 0.08 * grain); t.h = 0.55 + 0.2 * n4; t.gloss = 0.5
+            if k.edge < 0.07 { t.c *= 0.62; t.h = 0.15 } else if k.edge < 0.16 { t.c *= 1.14 }
+            if n8 > 0.72 { t.c = mix(t.c, hex(gold ? 0xF0CC84 : 0xA8683C), 0.5) }
+        case .comb, .combWall, .honeyPool: // celule în șase colțuri
+            let wall = l == .combWall, cw: Float = l == .honeyPool ? 16 : 32 / 3, ch: Float = 8, row = Int(Y / ch), off: Float = row % 2 == 0 ? 0 : cw / 2, cx = ((X + off) / cw).rounded(.down), dx = abs(X + off - (cx + 0.5) * cw), dy = abs(Y - (Float(row) + 0.5) * ch)
+            let e = max(dx * 2 / cw * 1.02, (dy * 1.5 + dx * 0.55) / (ch * 0.86)), id = hash(Int(cx) % (l == .honeyPool ? 2 : 3) + v * 7, row, s)
+            if l == .honeyPool { // baltă de miere: suprafață lucioasă, celulele se ghicesc dedesubt
+                t.c = mix(hex(0xC8720C), hex(0xF4AC2A), 0.55 * n4 + 0.3 * n8) * (e > 0.86 ? 0.82 : 1); t.h = 0.4 + 0.2 * n4; t.gloss = 1; t.glow = 0.12
+                if n8 > 0.74 { t.c = hex(0xFFDC7A) }
+            } else if e > 0.8 { t.c = hex(wall ? 0xC08836 : 0xB48038) * (0.9 + 0.2 * grain); t.h = 0.92; t.gloss = 0.35 }
+            else if id > (wall ? 0.62 : 0.74) { t.c = mix(hex(0xE08A10), hex(0xFFC840), n8); t.h = 0.6; t.gloss = 1; t.glow = wall ? 0.42 : 0.2 }
+            else { t.c = hex(id > 0.3 ? 0x5E3C18 : 0x7A5222) * (0.8 + 0.3 * n8); t.h = 0.12; t.gloss = 0.1 }
+        case .marble: // tablă de marmură verde-albastră, cu fir de aur
+            let half = 16, lx = x % half, ly = y % half, odd = (x / half + y / half + v) % 2 == 0, vein = abs(noise(X, Y, 4, s) - 0.5 + 0.35 * (noise(X, Y, 8, s + 1) - 0.5))
+            t.c = (odd ? hex(0x4E7E80) : hex(0x86A6A0)) * (0.88 + 0.16 * n8 + 0.05 * grain); t.h = 0.62; t.gloss = 0.7
+            if vein < 0.035 { t.c = mix(t.c, hex(0xD4E6DC), 0.55) }
+            if lx == 0 || ly == 0 { t.c = hex(v == 1 ? 0xC89A4A : 0x243E44); t.h = 0.2 } else if lx == 1 || ly == 15 { t.c *= 1.1 }
+            if v == 2, crack(0.5) { t.c *= 0.5; t.h = 0.12 }
+        case .shelves: // rafturi pline: cotoare de cărți în toate culorile
+            let ly = y % 16, row = y / 16; t.gloss = 0.12
+            if ly < 2 { t.c = hex(0x7A5230) * (ly == 1 ? 1.2 : 0.75) * (0.85 + 0.2 * hash(x / 5, y, s)); t.h = 0.95 }
+            else {
+                var u = 0, k = 0, w = 0; while true { w = 2 + Int(hash(k, row, s) * 3); if u + w > x || u + w >= n { break }; u += w; k += 1 }
+                let tall = 9 + Int(hash(k, row, s + 1) * 5), gap = hash(k, row, s + 2) > 0.9, cs: [UInt32] = [0x8E3A34, 0x2F6A72, 0xB8893A, 0x4A3A7A, 0x4A7248, 0xCDB98C, 0x6E4228]
+                if gap || ly - 2 >= tall { t.c = hex(0x1E1512); t.h = 0.05 }
+                else { t.c = hex(cs[Int(hash(k, row, s + 3) * 7) % 7]) * (x == u ? 0.6 : x == u + w - 1 ? 0.85 : 1.05) * (0.9 + 0.12 * grain); t.h = 0.7; if ly == 5 || ly == tall - 1 { t.c = mix(t.c, hex(0xE8C060), 0.65); t.gloss = 0.7 } }
+            }
+        case .tealStone:
+            masonry(4, 2, 0x4E7078, 0x3C5C66, 0x15282E, gloss: 0.6)
+            if noise(X, Y * 0.3, 8, s + 2) > 0.7 { t.c = mix(t.c, hex(0x1C2A5A), 0.6); t.gloss = 0.95 } // scurgeri de cerneală
+        case .brass: // plăci de alamă gravate, cu patină
+            let e = min(min(x, n - 1 - x), min(y, n - 1 - y)), a = X - 16, b = Y - 16, r = (a * a + b * b).squareRoot(), an = atan2(b, a) / 6.2832 * 12
+            t.c = mix(hex(0x8A6A3C), hex(0xB08A50), 0.5 * n4 + 0.3 * n8) * (0.92 + 0.1 * hash(x, y / 4, s)); t.h = 0.6; t.gloss = 0.8
+            if e == 0 { t.c = hex(0x33261A); t.h = 0.05 } else if e == 1 { t.c *= 1.28 }
+            if v == 1 { if abs(r - 12) < 0.7 || abs(r - 7.5) < 0.6 { t.c *= 0.5; t.h = 0.25 } else if r > 8.2, r < 11.4, abs(an - an.rounded()) < 0.09 { t.c = hex(0x2E2430); t.h = 0.2 } else if r < 2 { t.c = hex(0xF0CC80) } }
+            if v == 2 { let rx = min(abs(x - 4), abs(x - 27)), ry = min(abs(y - 4), abs(y - 27)); if rx <= 1 && ry <= 1 { t.c = hex(0xE8C27A); t.h = 0.95 }; if y == 16 || x == 16 { t.c *= 0.6; t.h = 0.3 } }
+            if n4 > 0.68 { t.c = mix(t.c, hex(0x4E8A7C), 0.45); t.gloss = 0.3 }
+        case .clockWall: // lambriu de lemn roșcat, cu șine de alamă
+            let px = x % 16, rail = y < 3 || y > 28 || y == 15 || y == 16
+            t.c = mix(hex(0x5A3028), hex(0x7E4A38), noise(X * 2, Y * 0.35, 8, s)) * (0.88 + 0.16 * n8); t.h = 0.55; t.gloss = 0.3
+            if px == 0 || px == 15 { t.c *= 0.45; t.h = 0.1 } else if px == 1 { t.c *= 1.25 }
+            if rail { t.c = hex(0xB88A48) * (y == 28 + 3 || y == 2 || y == 16 ? 1.25 : 0.85); t.h = 0.9; t.gloss = 0.9; if px == 8, y != 15, y != 16 { t.c = hex(0xF0CE88) } }
+            if v == 1, !rail { let a = X - 16, b = Y - (y > 16 ? 23 : 9), r = (a * a + b * b).squareRoot(); if r < 5.4 { t.h = 0.85; t.gloss = 0.8; t.c = r > 4.3 ? hex(0xD8AC60) : r < 0.9 ? hex(0x2A2030) : hex(0xE8DCC0); if abs(a) < 0.6, b > 0, b < 3.6 { t.c = hex(0x2A2030) }; if abs(b) < 0.6, a > 0, a < 2.8 { t.c = hex(0xB83A2E) } } }
+        case .ash: // cenușă întărită, crăpată; sub ea abia mai mocnește ceva
+            let k = cells(X + 2 * n8, Y, 3, s, jitter: 0.9), id = hash(k.id, s)
+            t.c = mix(hex(0x6E6670), hex(0x948C92), 0.5 * id + 0.3 * n8 + 0.2 * grain); t.h = 0.5 + 0.25 * id; t.gloss = 0.08
+            if k.edge < 0.07 { t.c = hex(0x2A2028); t.h = 0.02; if v == 1, n4 > 0.5 { t.c = hex(0xD8304A); t.glow = 0.55 } } else if k.edge < 0.18 { t.c *= 1.1 }
+        case .bone: // coaste așezate una lângă alta
+            let b = (Y + 1.6 * sin(X * 0.2 + Float(v))) / 8, f = b - b.rounded(.down), id = hash(Int(b), v, s)
+            t.c = mix(hex(0xA89A98), hex(0xCFC4BC), 0.6 * id + 0.3 * n8) * (0.72 + 0.4 * sin(f * 3.14)); t.h = 0.2 + 0.7 * sin(f * 3.14); t.gloss = 0.3
+            if f < 0.08 { t.c = hex(0x2A2028); t.h = 0 }; if grain > 0.94 { t.c *= 0.85 }
+        case .charWall: // cărbune stins, străbătut de vene
+            masonry(2, 2, 0x4A4048, 0x382F38, 0x140E14, gloss: 0.35, bevel: 0.3)
+            let k = cells(X + 3 * n8, Y + 3 * n4, 2, s + 6, jitter: 1); if k.edge < 0.05, n4 > (v == 0 ? 0.6 : 0.4) { t.c = hex(0xC8283E); t.glow = v == 0 ? 0.3 : 0.6; t.h = 0.05 }
+            if n8 > 0.74 { t.c = mix(t.c, hex(0x8A828A), 0.4) }
         }
         return t
     }

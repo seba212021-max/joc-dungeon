@@ -29,7 +29,7 @@ public struct SimTuning: Sendable {
 
 public enum SimMode: Sendable, Equatable { case mission, camp, tutorial, arena }
 public enum HitSource: Sendable { case melee, ranged, relic, dot }
-public enum Element: Sendable { case physical, fire, poison, frost, lightning, light, shadow }
+public enum Element: String, Codable, Sendable { case physical, fire, poison, frost, lightning, light, shadow }
 
 /// Ce s-a întâmplat într-un pas; stratul de prezentare le transformă în VFX, sunet și haptics.
 public enum SimEvent: Sendable {
@@ -58,6 +58,8 @@ public enum SimEvent: Sendable {
     case lastStand(pos: Vec2), combo(id: String, pos: Vec2), warp(pos: Vec2, time: Double)
     case heroDied, respawn(pos: Vec2), missionComplete, missionFailed
     case interact(ObjectKind), wave(Int), tutorial(TutorialStep)
+    case tide(rising: Bool), pulse(pos: Vec2), trap(pos: Vec2), hatch(pos: Vec2), shielded(pos: Vec2)
+    case allyHit(pos: Vec2, amount: Double), allyDied(pos: Vec2), goal(Int, Int), nextBoss(Double)
 }
 
 public struct Hero: Sendable {
@@ -71,6 +73,8 @@ public struct Hero: Sendable {
     /// Stări ale efectelor care schimbă stilul: avânt, nemișcare, frenezie, timp încetinit.
     public var momentum = 0.0, still = 0.0, frenzy = 0, frenzyT = 0.0, warpT = 0.0, warpCD = 0.0
     public var reflectT = 0.0, reflectPower = 0.0, ghostT = 0.0, rage = 0.0, rageT = 0.0, thorns = 0.0, thornsT = 0.0, drumT = 0.0, drumLeft = 0, drumStep = 0.0, drumPower = 0.0, drumRadius = 0.0
+    /// Tras de un cârlig sau de vânt.
+    public var yankT = 0.0, yankDir = Vec2.zero
     public var dashT = 0.0, dashPower = 0.0, dashDir = Vec2.zero, dashHit: Set<Int> = []
     public var lastHurt = 99.0, hurtFlash = 0.0, alive = true, light = 1.0, deadT = 0.0, auraTick = 0.0, slowT = 0.0
     public var rolling: Bool { rollT >= 0 }
@@ -92,6 +96,8 @@ public struct Enemy: Sendable, Identifiable {
     public var burnT = 0.0, burnDPS = 0.0, poisonT = 0.0, poisonDPS = 0.0, frostT = 0.0, freezeT = 0.0, weakT = 0.0, weak = 0.0, dotTick = 0.0
     public var flash = 0.0, knock = Vec2.zero, orbit = 1.0, stormT = 0.0, trailT = 0.0, lastHit = 99.0, dead = false
     public var phase = 0, attack = -1, invulnerable = 0.0, summonedBy: Int?
+    /// Însemnat la vânătoare; vânează însoțitorul; partea din daune oprită de un apărător apropiat; pas intern pentru atacuri lungi.
+    public var target2 = false, hunts = false, cut = 0.0, tick = 0.0, spin = 0.0
     public var alive: Bool { hp > 0 }
     public var targetable: Bool { hp > 0 && state != .burrowed && state != .spawning }
     public var radius: Double { (boss?.radius ?? def.radius) * scale }
@@ -105,6 +111,8 @@ public struct Telegraph: Sendable, Identifiable {
     public var hazard: HazardKind?, element: Element = .physical, warned = false, big = false, harmless = false, hitsEnemies = false
     /// `harmless` = nu lovește singură (urmează un proiectil sau o șarjă); `peaceful` = nu urmează niciun atac.
     public var peaceful = false
+    /// `wild` = vine de la zonă, deci lovește pe oricine.
+    public var wild = false
     public func contains(_ p: Vec2, radius r: Double) -> Bool {
         let d = p - pos
         switch shape {
@@ -122,7 +130,7 @@ public struct SweepBeam: Sendable { public var owner: Int, angle: Double, rate: 
 
 public struct Projectile: Sendable, Identifiable {
     public let id: Int
-    public var pos: Vec2, vel: Vec2, radius: Double, damage: Double, hostile: Bool, life: Double, pierce: Int, element: Element, homing = 0.0, hits: Set<Int> = [], owner: Int?, wisp = false, wave = false, returning = false
+    public var pos: Vec2, vel: Vec2, radius: Double, damage: Double, hostile: Bool, life: Double, pierce: Int, element: Element, homing = 0.0, hits: Set<Int> = [], owner: Int?, wisp = false, wave = false, returning = false, hook = false
 }
 public struct GroundZone: Sendable, Identifiable { public let id: Int; public var pos: Vec2, radius: Double, life: Double, maxLife: Double, dps: Double, hostile: Bool, kind: HazardKind, tick = 0.0 }
 
@@ -151,5 +159,17 @@ public enum TutorialStep: Int, CaseIterable, Sendable, Codable {
         }
     }
 }
+
+/// Un loc al zonei care se declanșează singur: bășică de spori, gură de foc, glifă.
+public struct Vent: Sendable, Identifiable { public let id: Int; public var pos: Vec2, partner: Vec2?, phase: Double, cd = 0.0 }
+/// Limba de ceas: se rotește în jurul unui punct.
+public struct ClockHand: Sendable, Identifiable { public let id: Int; public var pos: Vec2, angle: Double, rate: Double, length: Double, cd = 0.0 }
+/// Cerc care se lărgește; trece prin cine se rostogolește.
+public struct Pulse: Sendable, Identifiable { public let id: Int; public var pos: Vec2, r = 0.0, speed: Double, reach: Double, damage: Double, owner: Int?, room: Int?, hit = false }
+public struct Trap: Sendable, Identifiable { public let id: Int; public var pos: Vec2, t = 0.0, damage: Double, radius: Double, owner: Int }
+/// Însoțitorul din misiunea de escortă.
+public struct Ally: Sendable { public var pos: Vec2, vel = Vec2.zero, facing = 0.0, hp: Double, maxHP: Double, flash = 0.0, waiting = true, threatened = false; public var alive: Bool { hp > 0 } }
+/// Ce scrie sub harta misiunii.
+public struct Objective: Equatable, Sendable { public var text: String, count: Int, total: Int, time: Double? }
 
 public enum Outcome: Sendable { case running, victory, defeat }

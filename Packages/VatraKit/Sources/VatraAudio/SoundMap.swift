@@ -40,6 +40,15 @@ public enum SoundMap {
         case .missionFailed: (.defeat, 1, nil)
         case .wave: (.wave, 1, nil)
         case .tutorial: (.rune, 0.6, nil)
+        case .tide(let up): (up ? SFX.relicIce : SFX.relicWind, 0.5, nil)
+        case .pulse(let p): (.shock, 1, p)
+        case .trap(let p): (.block, 0.5, p)
+        case .hatch(let p): (.crate, 0.9, p)
+        case .shielded(let p): (.block, 0.5, p)
+        case .allyHit(let p, _): (.hurt, 0.5, p)
+        case .allyDied: (.heroDie, 0.8, nil)
+        case .goal: (.rune, 1, nil)
+        case .nextBoss: (.wave, 1, nil)
         case .warn, .bossDefeated, .interact: nil
         }
     }

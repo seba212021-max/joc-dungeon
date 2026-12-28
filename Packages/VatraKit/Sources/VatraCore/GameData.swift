@@ -140,6 +140,9 @@ public struct RelicDef: Codable, Identifiable, Sendable {
 
 public enum Behavior: String, Codable, CaseIterable, Sendable {
     case chaser, bomber, archer, brute, flyer, splitter, lunger, shielded, caster, burrower, charger, shaman, summoner, teleporter, turret, dummy, boss
+    /// Sare pe locul însemnat; aruncă mai multe zone deodată; trage eroul spre el; își apără vecinii; pecete nemișcată care apără; se deschide după un timp; lasă capcane; se învârte.
+    case leaper, mortar, hooker, guardian, warder, cocoon, trapper, spinner
+    public var still: Bool { self == .turret || self == .warder || self == .cocoon || self == .dummy }
 }
 public enum HazardKind: String, Codable, Sendable { case fire, frost, poison, heal }
 public struct EnemyDef: Codable, Identifiable, Sendable {
@@ -147,21 +150,39 @@ public struct EnemyDef: Codable, Identifiable, Sendable {
     public let hp: Double, damage: Double, speed: Double, radius: Double, range: Double, windup: Double, recover: Double, cooldown: Double
     public let xp: Double, coins: Double, essence: Double, knock: Double
     public let area: Double?, projectile: Double?, count: Int?, summon: String?, hazard: HazardKind?
+    /// Raza în care își apără vecinii și partea din daune pe care o oprește.
+    public var aura: Double? = nil, cut: Double? = nil
 }
 public struct EliteDef: Codable, Identifiable, Sendable {
     public let id: String, name: String, hp: Double, damage: Double, speed: Double, windup: Double
     public let trail: HazardKind?, leech: Double?, storm: Double?, blast: Double?
 }
-public enum BossAttackKind: String, Codable, Sendable { case slam, cone, rain, summon, charge, volley, ring, pools, leap, line, cross, beam, blink }
+public enum BossAttackKind: String, Codable, Sendable { case slam, cone, rain, summon, charge, volley, ring, pools, leap, line, cross, beam, blink, spiral, hands, pulse, pull, walls }
 public struct BossAttack: Codable, Sendable {
     public let kind: BossAttackKind, windup: Double
     public let size: Double?, width: Double?, angle: Double?, count: Int?, projectile: Double?, damage: Double?, summon: String?, hazard: HazardKind?
 }
 public struct BossPhase: Codable, Sendable { public let below: Double, cooldown: Double, speed: Double, attacks: [BossAttack] }
 public struct BossDef: Codable, Identifiable, Sendable {
-    public let id: String, name: String, title: String, hp: Double, damage: Double, speed: Double, radius: Double, xp: Double, coins: Double, phases: [BossPhase]
+    public let id: String, name: String, title: String, hp: Double, damage: Double, speed: Double, radius: Double, xp: Double, coins: Double, phases: [BossPhase], element: Element
 }
-public struct ZoneDef: Codable, Identifiable, Sendable { public let id: String, name: String, desc: String, enemies: [String: Double], boss: String }
+public struct ZoneDef: Codable, Identifiable, Sendable { public let id: String, name: String, desc: String, enemies: [String: Double], boss: String, mechanic: ZoneMechanic }
+/// Ce are fiecare zonă numai al ei. Valorile sunt în zones.json.
+public struct ZoneMechanic: Codable, Sendable {
+    public enum Kind: String, Codable, Sendable { case spori, maree, stalactite, guri, glife, gheata, miere, sigilii, limbi, puls }
+    public let kind: Kind, name: String, desc: String, every: Double, windup: Double, damage: Double, size: Double, count: Int
+}
+/// Un risc ales înainte de misiune: o regulă sau dușmani mai tari, în schimbul prăzii.
+public struct RiskDef: Codable, Identifiable, Sendable {
+    public let id: String, name: String, desc: String, rule: GameRule?, hp: Double?, damage: Double?, luck: Double, coins: Double, xp: Double
+}
+public enum MissionKind: String, Codable, CaseIterable, Sendable { case drum, supravietuire, escorta, vanatoare, labirint, bosi, adancul }
+public struct MissionDef: Codable, Identifiable, Sendable {
+    public let id: MissionKind, name: String, desc: String, xp: Double, coins: Double, luck: Double
+    /// Câte zone trebuie terminate înainte și câte vetre are.
+    public let after: Int, hearths: Int, rewards: Int
+    public let time: Double?, every: Double?, group: Int?, count: Int?, hp: Double?, power: Double?
+}
 public struct DifficultyDef: Codable, Identifiable, Sendable {
     public let id: String, name: String, basePower: Double, enemyHP: Double, enemyDamage: Double, coins: Double, xp: Double, density: Double, eliteChance: Double, rarity: [Rarity: Double]
     public let rules: [GameRule]?, desc: String?
@@ -212,7 +233,7 @@ public struct RoomTemplate: Sendable {
 public struct GameData: Sendable {
     public let items: [ItemDef], runes: [RuneDef], relics: [RelicDef], enemies: [EnemyDef], elites: [EliteDef], bosses: [BossDef]
     public let zones: [ZoneDef], difficulties: [DifficultyDef], threat: ThreatDef, progression: ProgressionDef, watch: WatchDef, rules: RulesDef, rebirth: RebirthDef
-    public let combos: [ComboDef], sets: [SetDef]
+    public let combos: [ComboDef], sets: [SetDef], risks: [RiskDef], missions: [MissionDef]
     public let rooms: [RoomTemplate], maps: [RoomTemplate]
     private let itemIndex: [String: ItemDef], runeIndex: [String: RuneDef], relicIndex: [String: RelicDef], enemyIndex: [String: EnemyDef], bossIndex: [String: BossDef]
 
@@ -224,7 +245,7 @@ public struct GameData: Sendable {
             do { return try JSONDecoder().decode(T.self, from: d) } catch { fatalError("\(n).json invalid: \(error)") }
         }
         items = load("items"); runes = load("runes"); relics = load("relics"); enemies = load("enemies"); elites = load("elites"); bosses = load("bosses")
-        zones = load("zones"); difficulties = load("difficulties"); threat = load("threat"); progression = load("progression"); watch = load("watch"); rules = load("rules"); rebirth = load("rebirth"); combos = load("combos"); sets = load("sets")
+        zones = load("zones"); difficulties = load("difficulties"); threat = load("threat"); progression = load("progression"); watch = load("watch"); rules = load("rules"); rebirth = load("rebirth"); combos = load("combos"); sets = load("sets"); risks = load("risks"); missions = load("missions")
         rooms = Self.parse("rooms"); maps = Self.parse("maps")
         itemIndex = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         runeIndex = Dictionary(uniqueKeysWithValues: runes.map { ($0.id, $0) })
@@ -238,6 +259,8 @@ public struct GameData: Sendable {
     public func enemy(_ id: String) -> EnemyDef? { enemyIndex[id] }
     public func boss(_ id: String) -> BossDef? { bossIndex[id] }
     public func elite(_ id: String) -> EliteDef? { elites.first { $0.id == id } }
+    public func mission(_ k: MissionKind) -> MissionDef { missions.first { $0.id == k }! }
+    public func risk(_ id: String) -> RiskDef? { risks.first { $0.id == id } }
     public func zone(_ id: String) -> ZoneDef { zones.first { $0.id == id } ?? zones[0] }
     public func zoneIndex(_ id: String) -> Int { zones.firstIndex { $0.id == id } ?? 0 }
     public func difficulty(_ id: String) -> DifficultyDef { difficulties.first { $0.id == id } ?? difficulties[0] }
@@ -260,13 +283,31 @@ public struct MissionConfig: Codable, Equatable, Hashable, Sendable {
     public var zone: String, difficulty: String, threat: Int, seed: UInt64
     /// A câta viață a eroului: renașterile aduc reguli și dușmani noi.
     public var rebirth = 0
-    public init(zone: String, difficulty: String, threat: Int, seed: UInt64, rebirth: Int = 0) { self.zone = zone; self.difficulty = difficulty; self.threat = clamp(threat, 1, 6); self.seed = seed; self.rebirth = rebirth }
+    public var kind = MissionKind.drum, risks: [String] = []
+    /// Etajul din Adânc; 0 în celelalte misiuni.
+    public var floor = 0
+    public init(zone: String, difficulty: String, threat: Int, seed: UInt64, rebirth: Int = 0, kind: MissionKind = .drum, risks: [String] = []) { self.zone = zone; self.difficulty = difficulty; self.threat = clamp(threat, 1, 6); self.seed = seed; self.rebirth = rebirth; self.kind = kind; self.risks = risks }
+    /// Un etaj din Adânc: zona se schimbă la fiecare cinci etaje, iar dificultatea urmează puterea.
+    public static func depth(_ floor: Int, seed: UInt64, rebirth: Int = 0, _ d: GameData = .shared) -> MissionConfig {
+        let f = max(1, floor), p = 1 + (d.mission(.adancul).power ?? 1) * Double(f - 1)
+        var m = MissionConfig(zone: d.zones[((f - 1) / 5 * 3) % d.zones.count].id, difficulty: (d.difficulties.last { $0.basePower <= p } ?? d.difficulties[0]).id, threat: 1 + (f - 1) % 10 / 2, seed: seed &+ UInt64(f) &* 0x9E37_79B9, rebirth: rebirth, kind: .adancul)
+        m.floor = f
+        return m
+    }
+    public var isBossFloor: Bool { kind == .adancul && floor % Int(GameData.shared.mission(.adancul).every ?? 10) == 0 }
+    /// Suma riscurilor alese și a tipului de misiune.
+    public func bonus(_ d: GameData = .shared) -> (hp: Double, damage: Double, luck: Double, coins: Double, xp: Double) {
+        let k = d.mission(kind); var b = (hp: 1.0, damage: 1.0, luck: k.luck, coins: k.coins, xp: k.xp)
+        for r in risks.compactMap(d.risk) { b.hp += r.hp ?? 0; b.damage += r.damage ?? 0; b.luck += r.luck; b.coins += r.coins; b.xp += r.xp }
+        return b
+    }
     /// Toate regulile active: ale dificultății și ale renașterilor.
-    public func rules(_ d: GameData = .shared) -> Set<GameRule> { Set((d.difficulty(difficulty).rules ?? []) + d.rebirth.active(rebirth).flatMap(\.rules)) }
+    public func rules(_ d: GameData = .shared) -> Set<GameRule> { Set((d.difficulty(difficulty).rules ?? []) + d.rebirth.active(rebirth).flatMap(\.rules) + risks.compactMap { d.risk($0)?.rule }) }
     /// Dușmanii zonei, plus cei aduși de renașteri.
     public func enemies(_ d: GameData = .shared) -> [String: Double] { d.rebirth.active(rebirth).reduce(into: d.zone(zone).enemies) { $0.merge($1.enemies, uniquingKeysWith: +) } }
     public var key: String { "\(zone)-\(difficulty)-\(threat)" }
     public func power(_ d: GameData = .shared) -> Double {
-        d.difficulty(difficulty).basePower + d.threat.powerPerThreat * Double(threat - 1) + d.threat.powerPerZone * Double(d.zoneIndex(zone))
+        if kind == .adancul { return 1 + (d.mission(.adancul).power ?? 1) * Double(max(0, floor - 1)) }
+        return d.difficulty(difficulty).basePower + d.threat.powerPerThreat * Double(threat - 1) + d.threat.powerPerZone * Double(d.zoneIndex(zone))
     }
 }

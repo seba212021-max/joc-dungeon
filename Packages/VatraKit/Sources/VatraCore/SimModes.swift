@@ -18,28 +18,43 @@ extension GameSim {
 
     func updateArena(_ dt: Double) {
         guard outcome == .running, hero.alive else { return }
-        let w = data.watch
+        let w = data.watch, deep = mission.kind == .adancul, waves = deep ? [3, 4] : w.waves
+        let shortest = deep ? 0 : w.minDuration, longest = deep ? Double.infinity : w.maxDuration
         arrowRegen += dt
         if arrowRegen > 2 { arrowRegen = 0; hero.arrows = min(stats.maxArrows, hero.arrows + 1) }
         let living = enemies.filter(\.alive).count
-        if waveLeft > 0 && living < w.maxEnemies && time > w.maxDuration - 12 { waveLeft = 0 }
+        if waveLeft > 0 && living < w.maxEnemies && time > longest - 12 { waveLeft = 0 }
+        if deep, mission.isBossFloor {
+            // etaj cu boss: apare o dată, departe de erou
+            if goalTotal == 0 {
+                goalTotal = 1; wave = 1
+                var best = dungeon.start; for p in spots() where p.distance(hero.pos) > best.distance(hero.pos) { best = p }
+                spawnBoss(at: best, room: 0)
+            } else if goalCount > 0, living == 0 { finishT += dt; if finishT > 1.6 { finishMission() } }
+            return
+        }
         if waveLeft > 0 {
             waveRest -= dt
             if waveRest <= 0 && living < w.maxEnemies { spawnArenaEnemy(); waveLeft -= 1; waveRest = 0.7 }
         } else if living == 0 {
             // arena nu se termină înainte de durata minimă: mai vin valuri
-            if (wave >= w.waves.count && time >= w.minDuration) || time > w.maxDuration - 12 {
+            if (wave >= waves.count && time >= shortest) || time > longest - 12 {
                 if finishT == 0 { finishT = 1.6; if rng.chance(w.rewardItemChance) { drop(.item(loot.item()), hero.pos + Vec2(0.8, 0)) }; if rng.chance(data.rules.world.arenaRelicChance) { dropRelic(hero.pos + Vec2(0, 0.8)) } }
                 finishT -= dt
                 if finishT <= 0 { finishMission() }
             } else {
                 waveRest -= dt
-                if waveRest <= 0 { waveLeft = w.waves[min(wave, w.waves.count - 1)]; wave += 1; waveRest = 0.2; emit(.wave(wave)); hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * data.rules.world.arenaHeal) } 
+                if waveRest <= 0 { waveLeft = waves[min(wave, waves.count - 1)]; wave += 1; waveRest = 0.2; emit(.wave(wave)); hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * data.rules.world.arenaHeal) } 
             }
             if waveLeft == 0 && waveRest < -0.5 { waveRest = w.restBetweenWaves }
         }
         // limita de timp: arena se încheie cu bine, prada rămâne
-        if time >= w.maxDuration && outcome == .running { finishMission() }
+        if time >= longest && outcome == .running { finishMission() }
+    }
+    private func spots() -> [Vec2] {
+        var o: [Vec2] = []
+        for y in 2..<(dungeon.height - 2) { for x in 2..<(dungeon.width - 2) where dungeon[x, y].walkable && dungeon[x, y] != .light { o.append(IPoint(x, y).center) } }
+        return o
     }
     private func spawnArenaEnemy() {
         var best = dungeon.start, score = -1.0
@@ -47,7 +62,7 @@ extension GameSim {
             let p = Vec2(rng.range(2, Double(dungeon.width) - 2), rng.range(2, Double(dungeon.height) - 2))
             if dungeon.walkable(p), dungeon[p.tile] != .light { let s = min(p.distance(hero.pos), 6) + rng.unit(); if s > score { score = s; best = p.tile.center } }
         }
-        let last = wave >= data.watch.waves.count && waveLeft == 1
+        let last = wave >= (mission.kind == .adancul ? 2 : data.watch.waves.count) && waveLeft == 1
         spawn(rng.pick(weighted: mission.enemies(data)), at: best, room: 0, elite: last ? rng.pick(data.elites) : nil, asleep: false)
     }
 

@@ -19,7 +19,7 @@ public struct LootRoller: Sendable {
     /// Amenințarea mută greutate de la Comun spre Rar și Unic.
     public static func weights(_ m: MissionConfig, luck: Double, mythic: Double = 0, _ d: GameData = .shared) -> [Rarity: Double] {
         let b = d.difficulty(m.difficulty).rarity
-        let shift = min((b[.comun] ?? 0) * 0.9, (b[.comun] ?? 0) * (d.threat.rarityShiftPerThreat * Double(m.threat - 1) * d.rules.stock.threatRarity + luck + d.rebirth.lootPerRebirth * Double(m.rebirth)))
+        let shift = min((b[.comun] ?? 0) * 0.9, (b[.comun] ?? 0) * (d.threat.rarityShiftPerThreat * Double(m.threat - 1) * d.rules.stock.threatRarity + luck + m.bonus(d).luck + d.rebirth.lootPerRebirth * Double(m.rebirth)))
         return [.comun: (b[.comun] ?? 0) - shift, .rar: (b[.rar] ?? 0) + shift * d.rules.stock.threatToRare, .unic: (b[.unic] ?? 0) + shift * (1 - d.rules.stock.threatToRare),
                 .mitic: (b[.mitic] ?? 0) * (1 + mythic) * (1 + d.threat.rarityShiftPerThreat * 4 * Double(m.threat - 1) + d.rebirth.lootPerRebirth * Double(m.rebirth))]
     }

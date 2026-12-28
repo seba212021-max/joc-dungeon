@@ -18,7 +18,7 @@ public struct IPoint: Hashable, Sendable {
 public extension Vec2 { var tile: IPoint { IPoint(Int(x.rounded(.down)), Int(y.rounded(.down))) } }
 
 public enum ObjectKind: String, Sendable { case enemy, elite, chest, secretChest, hearth, crate, start, boss, blacksmith, merchant, dummy, campChest, map, exit }
-public struct PlacedObject: Sendable { public var kind: ObjectKind, pos: Vec2, room: Int, enemy: String? }
+public struct PlacedObject: Sendable { public var kind: ObjectKind, pos: Vec2, room: Int, enemy: String?, target = false }
 public struct Room: Sendable { public var id: String, kind: String, x: Int, y: Int, w: Int, h: Int, onMainPath: Bool
     public func contains(_ p: Vec2, margin: Double = 0) -> Bool { p.x > Double(x) + margin && p.y > Double(y) + margin && p.x < Double(x + w) - margin && p.y < Double(y + h) - margin }
 }
@@ -30,6 +30,11 @@ public struct Dungeon: Sendable {
     public var objects: [PlacedObject] = [], rooms: [Room] = []
     public var start = Vec2.zero
     public var zone: String
+    /// Ce acoperă podeaua: 1 gheață, 2 miere, 3 loc inundat la maree. Gol dacă zona nu are așa ceva.
+    public private(set) var cover: [UInt8] = []
+    public func cover(_ x: Int, _ y: Int) -> UInt8 { !cover.isEmpty && x >= 0 && y >= 0 && x < width && y < height ? cover[y * width + x] : 0 }
+    public func cover(_ p: Vec2) -> UInt8 { let t = p.tile; return cover(t.x, t.y) }
+    public var vents: [Vent] = [], hands: [ClockHand] = []
     public var version = 0 // crește la fiecare modificare de tile, pentru re-mesh
 
     init(width: Int, height: Int, zone: String) { self.width = width; self.height = height; self.zone = zone; tiles = Array(repeating: .void, count: width * height) }
@@ -80,12 +85,13 @@ public struct Dungeon: Sendable {
     }
 
     // MARK: Hărți fixe
-    public static func fixed(_ id: String, zone: String, data: GameData = .shared) -> Dungeon {
+    public static func fixed(_ id: String, zone: String, seed: UInt64 = 1, data: GameData = .shared) -> Dungeon {
         let t = data.map(id)
         var g = Dungeon(width: t.width + 2, height: t.height + 2, zone: zone)
         g.stamp(t.rows, at: IPoint(1, 1), room: 0)
         g.rooms = [Room(id: id, kind: t.kind, x: 1, y: 1, w: t.width, h: t.height, onMainPath: true)]
         g.start = g.objects.first { $0.kind == .start }?.pos ?? Vec2(4, 4)
+        if t.kind == "arena" { var r = SeededRNG(seed: seed &+ 77); g.layMechanic(data.zone(zone).mechanic, &r) }
         return g
     }
 
@@ -152,15 +158,29 @@ public struct Dungeon: Sendable {
         // Fiecare încercare are propriul sub-seed, deci rezultatul rămâne determinist.
         for attempt in 0..<200 {
             var rng = SeededRNG(seed: m.seed &* 0x100_0000_01B3 &+ UInt64(attempt) &* 7919 &+ UInt64(data.zoneIndex(m.zone)))
-            if var g = attemptLayout(m, &rng, data), g.isCompletable() {
+            let c = chain(m)
+            if var g = m.kind == .labirint ? maze(m, &rng) : attemptLayout(m, c, &rng, data), g.isCompletable(hearths: m.kind == .labirint ? 3 : c.filter { $0 == "hearth" || $0 == "siege" }.count, boss: c.contains("boss")) {
                 g.populate(m, &rng, data)
+                g.layMechanic(data.zone(m.zone).mechanic, &rng)
                 return g
             }
         }
         fatalError("Generare imposibilă pentru \(m)")
     }
 
-    private static func attemptLayout(_ m: MissionConfig, _ rng: inout SeededRNG, _ data: GameData) -> Dungeon? {
+    /// Camerele de pe drumul principal, după tipul misiunii.
+    static func chain(_ m: MissionConfig) -> [String] {
+        switch m.kind {
+        case .drum: ["fight", "hearth", "fight", "hearth", "fight", "hearth", "boss"]
+        case .supravietuire: ["siege"]
+        case .escorta: ["fight", "fight", "hearth", "fight", "fight", "hearth"]
+        case .vanatoare: ["fight", "fight", "hearth", "fight", "fight"]
+        case .labirint: []
+        case .bosi: ["hearth", "boss"]
+        case .adancul: m.isBossFloor ? ["hearth", "boss"] : ["fight", "hearth", "fight"]
+        }
+    }
+    private static func attemptLayout(_ m: MissionConfig, _ chain: [String], _ rng: inout SeededRNG, _ data: GameData) -> Dungeon? {
         let size = 180
         var g = Dungeon(width: size, height: size, zone: m.zone)
         var occupied: [Room] = []
@@ -219,7 +239,7 @@ public struct Dungeon: Sendable {
         g.rooms = [r0]; occupied = [r0]
         var nodes = [Node(room: 0, doors: doors(srows), origin: so)]
         // Drumul principal: trei vetre, cu lupte între ele, apoi boss.
-        for kind in ["fight", "hearth", "fight", "hearth", "fight", "hearth", "boss"] {
+        for kind in chain {
             guard let n = place(kind, from: &nodes[nodes.count - 1], main: true, gate: kind == "boss") else { return nil }
             nodes.append(n)
         }
@@ -231,8 +251,15 @@ public struct Dungeon: Sendable {
             }
             return done
         }
-        guard branch("secret", count: 1 + rng.int(2), secret: true) >= 1, branch("treasure", count: 2 + rng.int(2)) >= 1 else { return nil }
-        _ = branch("fight", count: 1)
+        switch m.kind {
+        case .drum:
+            guard branch("secret", count: 1 + rng.int(2), secret: true) >= 1, branch("treasure", count: 2 + rng.int(2)) >= 1 else { return nil }
+            _ = branch("fight", count: 1)
+        case .vanatoare: _ = branch("treasure", count: 2); _ = branch("secret", count: 1, secret: true); _ = branch("fight", count: 1)
+        case .escorta: _ = branch("treasure", count: 1); _ = branch("secret", count: 1, secret: true)
+        case .adancul: _ = branch("treasure", count: 1); if rng.chance(0.35) { _ = branch("secret", count: 1, secret: true) }
+        default: break
+        }
         // Pereți în jurul oricărui tile deschis
         for y in 1..<(size - 1) { for x in 1..<(size - 1) where g.tiles[y * size + x] == .void {
             outer: for j in -1...1 { for i in -1...1 { let t = g.tiles[(y + j) * size + x + i]; if t != .void && t != .wall { g.tiles[y * size + x] = .wall; break outer } } }
@@ -255,7 +282,7 @@ public struct Dungeon: Sendable {
     }
 
     /// Adevărat dacă nivelul poate fi terminat: vetrele fără secrete și fără poartă, bossul cu poarta deschisă, restul cu pereții sparți.
-    public func isCompletable() -> Bool {
+    public func isCompletable(hearths want: Int = 3, boss needsBoss: Bool = true) -> Bool {
         guard let s = objects.first(where: { $0.kind == .start }) else { return false }
         let base = flood(from: s.pos), gate = flood(from: s.pos, openGate: true), all = flood(from: s.pos, openCracked: true, openGate: true)
         func at(_ d: [Int], _ p: Vec2) -> Bool { let t = p.tile; return d[t.y * width + t.x] >= 0 }
@@ -268,7 +295,7 @@ public struct Dungeon: Sendable {
             default: if !at(gate, o.pos) { return false }
             }
         }
-        return hearths == 3 && boss
+        return hearths == want && boss == needsBoss
     }
 
     private mutating func populate(_ m: MissionConfig, _ rng: inout SeededRNG, _ d: GameData) {
@@ -288,5 +315,128 @@ public struct Dungeon: Sendable {
             }
         }
         objects += extra
+        let fights = rooms.indices.filter { rooms[$0].kind == "fight" }
+        // ținte la vânătoare: câte una în fiecare luptă de pe drum
+        if m.kind == .vanatoare {
+            var left = d.mission(.vanatoare).count ?? 4
+            for r in fights.sorted(by: { rooms[$0].onMainPath && !rooms[$1].onMainPath }) where left > 0 {
+                if let k = objects.indices.first(where: { objects[$0].room == r && objects[$0].enemy != nil }) { objects[k].kind = .elite; objects[k].target = true; left -= 1 }
+            }
+        }
+        if d.zone(m.zone).mechanic.kind == .sigilii {
+            for r in fights { if let p = openSpot(r, &rng, away: 2.5) { objects.append(PlacedObject(kind: .enemy, pos: p, room: r, enemy: "pecete")) } }
+        }
+    }
+    /// Un tile liber al camerei, departe de margini și de lichid.
+    private func openSpot(_ r: Int, _ rng: inout SeededRNG, away: Double) -> Vec2? {
+        let b = rooms[r]
+        for _ in 0..<40 {
+            let p = IPoint(b.x + 2 + rng.int(max(1, b.w - 4)), b.y + 2 + rng.int(max(1, b.h - 4)))
+            guard self[p] == .floor, (-1...1).allSatisfy({ j in (-1...1).allSatisfy { self[p.x + $0, p.y + j].walkable } }) else { continue }
+            if objects.contains(where: { $0.pos.distance(p.center) < 1.2 }) || start.distance(p.center) < away + 3 { continue }
+            return p.center
+        }
+        return nil
+    }
+
+    // MARK: Mecanica zonei
+    private mutating func layMechanic(_ z: ZoneMechanic, _ rng: inout SeededRNG) {
+        var spots: [IPoint] = []
+        let calm = rooms.filter { ["start", "secret"].contains($0.kind) }
+        for y in 0..<height { for x in 0..<width where self[x, y].walkable {
+            let c = IPoint(x, y).center
+            if c.distance(start) > 3, !calm.contains(where: { $0.contains(c) }) { spots.append(IPoint(x, y)) }
+        } }
+        func near(_ p: IPoint, _ k: [ObjectKind], _ d: Double) -> Bool { objects.contains { k.contains($0.kind) && $0.pos.distance(p.center) < d } }
+        let bosses = rooms.filter { $0.kind == "boss" }
+        func quiet(_ p: IPoint) -> Bool { bosses.contains { $0.contains(p.center) } || near(p, [.hearth, .chest, .campChest], 2.2) }
+        func roomy(_ p: IPoint, _ r: Int) -> Bool { (-r...r).allSatisfy { j in (-r...r).allSatisfy { self[p.x + $0, p.y + j].walkable } } }
+        var id = 0
+        switch z.kind {
+        case .gheata, .miere:
+            cover = Array(repeating: 0, count: tiles.count)
+            let want = spots.count * z.count / 100, v: UInt8 = z.kind == .gheata ? 1 : 2
+            var done = 0, tries = 0
+            while done < want, tries < 4000, !spots.isEmpty {
+                tries += 1
+                let c = rng.pick(spots).center, r = rng.range(1.1, z.kind == .gheata ? 3.1 : 2.0)
+                for j in Int(c.y - r)...Int(c.y + r) { for i in Int(c.x - r)...Int(c.x + r) where self[i, j].walkable && self[i, j] != .plank && cover(i, j) == 0 {
+                    let q = IPoint(i, j)
+                    if q.center.distance(c) < r, q.center.distance(start) > 2.5, !near(q, [.hearth], 1.8) { cover[j * width + i] = v; done += 1 }
+                } }
+            }
+        case .maree:
+            cover = Array(repeating: 0, count: tiles.count)
+            for p in spots where self[p] != .plank {
+                let r = z.count
+                if (-r...r).contains(where: { j in (-r...r).contains { self[p.x + $0, p.y + j] == .liquid } }) { cover[p.y * width + p.x] = 3 }
+            }
+        case .spori, .guri, .glife:
+            let free = rng.shuffled(spots.filter { roomy($0, 0) && !quiet($0) && self[$0] != .plank })
+            var chosen: [IPoint] = []
+            // unul la `count` dale, cu distanță între ele
+            for p in free where chosen.count < free.count / z.count { if !chosen.contains(where: { $0.center.distance(p.center) < 2.4 }) { chosen.append(p) } }
+            if z.kind == .glife {
+                var left = chosen
+                while let a = left.popLast() {
+                    guard let k = left.indices.filter({ let q = left[$0].center; return q.distance(a.center) < 6.5 && clear(a.center, q, shots: true) }).min(by: { left[$0].center.distance(a.center) < left[$1].center.distance(a.center) }) else { continue }
+                    let b = left.remove(at: k); id += 1; vents.append(Vent(id: id, pos: a.center, partner: b.center, phase: rng.unit() * z.every))
+                }
+            } else { for p in chosen { id += 1; vents.append(Vent(id: id, pos: p.center, partner: nil, phase: rng.unit() * z.every)) } }
+        case .limbi:
+            for b in rooms where ["fight", "siege", "arena"].contains(b.kind) {
+                var best: (p: Vec2, r: Double)?
+                for y in (b.y + 2)..<(b.y + b.h - 2) { for x in (b.x + 2)..<(b.x + b.w - 2) {
+                    let c = Vec2(Double(x), Double(y)) + Vec2(0.5, 0.5)
+                    var r = 1.0
+                    while r < z.size, stride(from: 0.0, to: 6.283, by: 0.35).allSatisfy({ let t = self[(c + Vec2.fromAngle($0) * (r + 0.6)).tile]; return t.walkable || t == .liquid }) { r += 0.4 }
+                    if c.distance(start) < r + 2 { continue }
+                    let v = r - c.distance(Vec2(Double(b.x) + Double(b.w) / 2, Double(b.y) + Double(b.h) / 2)) * 0.05
+                    if v > (best.map { $0.r } ?? 0) { best = (c, v) }
+                } }
+                if let q = best, q.r > 1.9 { id += 1; hands.append(ClockHand(id: id, pos: q.p, angle: rng.range(0, 6.283), rate: z.every * (rng.chance(0.5) ? 1 : -1) * rng.range(0.85, 1.15), length: min(z.size, q.r))) }
+            }
+        case .stalactite, .sigilii, .puls: break
+        }
+    }
+
+    // MARK: Labirint
+    /// Labirint din celule de 3×3 cu câteva bucle, trei vetre în fundături și cufere pe la colțuri.
+    private static func maze(_ m: MissionConfig, _ rng: inout SeededRNG) -> Dungeon {
+        let n = 8, s = 4, o = 4, size = n * s + 1 + 2 * o
+        var g = Dungeon(width: size, height: size, zone: m.zone)
+        for y in o..<(size - o) { for x in o..<(size - o) { g[x, y] = .wall } }
+        func corner(_ c: IPoint) -> IPoint { IPoint(o + 1 + c.x * s, o + 1 + c.y * s) }
+        func carve(_ c: IPoint) { let p = corner(c); for j in 0..<3 { for i in 0..<3 { g[p.x + i, p.y + j] = rng.chance(0.12) ? .decor : .floor } } }
+        func join(_ a: IPoint, _ v: IPoint) { let p = corner(a); for k in 0..<3 { g[IPoint(p.x + (v.x == 1 ? 3 : v.x == -1 ? -1 : k), p.y + (v.y == 1 ? 3 : v.y == -1 ? -1 : k))] = .floor } }
+        func inside(_ c: IPoint) -> Bool { c.x >= 0 && c.y >= 0 && c.x < n && c.y < n }
+        var seen: Set<IPoint> = [IPoint(0, 0)], stack = [IPoint(0, 0)], links: [IPoint: Int] = [:]
+        carve(IPoint(0, 0))
+        while let c = stack.last {
+            guard let v = rng.shuffled(IPoint.dirs).first(where: { inside(c + $0) && !seen.contains(c + $0) }) else { stack.removeLast(); continue }
+            let q = c + v; seen.insert(q); carve(q); join(c, v); links[c, default: 0] += 1; links[q, default: 0] += 1; stack.append(q)
+        }
+        let ends = rng.shuffled(seen.filter { links[$0] == 1 && $0 != IPoint(0, 0) }.sorted { ($0.y, $0.x) < ($1.y, $1.x) })
+        // vetrele cât mai departe una de alta și de intrare
+        var hearths: [IPoint] = []
+        for _ in 0..<3 {
+            let far = seen.sorted { ($0.y, $0.x) < ($1.y, $1.x) }.filter { !hearths.contains($0) }.max { a, b in
+                func v(_ c: IPoint) -> Double { ([IPoint(0, 0)] + hearths).map { $0.center.distance(c.center) }.min()! + (links[c] == 1 ? 1.5 : 0) }
+                return v(a) < v(b) }!
+            hearths.append(far)
+        }
+        for _ in 0..<9 { let c = IPoint(rng.int(n), rng.int(n)), v = rng.pick(IPoint.dirs); if inside(c + v), !hearths.contains(c), !hearths.contains(c + v) { join(c, v) } }
+        let all = Room(id: "labirint", kind: "maze", x: o, y: o, w: n * s + 1, h: n * s + 1, onMainPath: true)
+        g.rooms = [all]
+        func add(_ k: ObjectKind, _ c: IPoint, _ room: Int, _ d: Vec2 = .zero) { g.objects.append(PlacedObject(kind: k, pos: corner(c).center + Vec2(1, 1) + d, room: room, enemy: nil)) }
+        add(.start, IPoint(0, 0), 0)
+        for h in hearths { let p = corner(h); g.rooms.append(Room(id: "firida", kind: "hearth", x: p.x - 1, y: p.y - 1, w: 5, h: 5, onMainPath: true)); add(.hearth, h, g.rooms.count - 1); add(.enemy, h, g.rooms.count - 1, Vec2(-0.9, 0.9)); add(.enemy, h, g.rooms.count - 1, Vec2(0.9, -0.9)) }
+        var free = rng.shuffled(seen.filter { !hearths.contains($0) && $0.x + $0.y > 2 }.sorted { ($0.y, $0.x) < ($1.y, $1.x) })
+        for c in ends.filter({ !hearths.contains($0) && $0.x + $0.y > 1 }).prefix(4) { add(.chest, c, 0); free.removeAll { $0 == c } }
+        for c in free.prefix(15) { add(rng.chance(0.1) ? .elite : .enemy, c, 0); if rng.chance(0.4) { add(.enemy, c, 0, Vec2(0.8, 0.6)) } }
+        for c in free.dropFirst(15).prefix(8) { add(.crate, c, 0, Vec2(-1, -1)) }
+        for c in free.dropFirst(23).prefix(7) { g[corner(c)] = .light }
+        g.start = g.objects[0].pos
+        return g
     }
 }

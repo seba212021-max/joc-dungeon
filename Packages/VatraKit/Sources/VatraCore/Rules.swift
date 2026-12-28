@@ -31,6 +31,10 @@ public struct RulesDef: Codable, Sendable {
     /// Valorile regulilor speciale (dificultăți, renașteri, riscuri).
     public struct Modes: Codable, Sendable {
         public let glassTaken, glassGiven, darkTime, darkDrain, darkKill, ashRadius, ashDamage, shadeChance, shadeDelay, shadeHP, wardChance, wardShare, hasteSpeed, hasteWindup, packDensity: Double
+        // mecanici de zonă, purtări noi și tipuri de misiuni
+        public let wildShare, wetSlow, wetBoost, iceSpeed, iceKnock, honeyFoe, handTick, pulseReach, pulseWidth, pulseSafe, yankTime, yankSpeed, spinSpeed, spinTime, spinDizzy: Double
+        public let trapLife, trapArm, trapReach, trapFuse, allyHP, allySpeed, allyNear, allyHeal, huntShare, stalkerHP, restHeal, rushHP: Double
+        public let trapMax, riskMax, siegeMax: Int
     }
     public let combat: Combat, enemies: Enemies, world: World, stock: Stock, modes: Modes
 }

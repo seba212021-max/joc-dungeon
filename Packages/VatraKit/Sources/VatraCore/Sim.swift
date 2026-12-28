@@ -16,6 +16,7 @@ public final class GameSim {
     public var ownedRelics: Set<String> = [], knownCombos: Set<String> = []
     public internal(set) var dummyDamage = 0.0, dummyTime = 0.0
     var rng: SeededRNG, loot: LootRoller, nextID = 1, checkpoint = Vec2.zero
+    var preyFlow: [Int] = [], preyFlowT = 0.0
     var flow: [Int] = [], flowT = 0.0, flowTile = IPoint(-1, -1)
     var gateTiles: Set<IPoint> = [], clearHostiles = false
     var waveRest = 0.0, waveLeft = 0, arrowRegen = 0.0, finishT = 0.0, tutorialT = 0.0
@@ -23,6 +24,12 @@ public final class GameSim {
     /// „Nu Încă”: o lovitură mortală iertată la fiecare vatră.
     var lastStand = true
     public internal(set) var rising: [(def: String, pos: Vec2, room: Int, t: Double)] = []
+    // mecanica zonei și misiunea
+    public internal(set) var vents: [Vent] = [], hands: [ClockHand] = [], pulses: [Pulse] = [], traps: [Trap] = []
+    public internal(set) var mechT = 0.0, ally: Ally?, goalCount = 0, goalTotal = 0, goalTime = 0.0
+    /// Timpul petrecut la etajele de deasupra.
+    public internal(set) var earlier = 0.0
+    var fallT = 3.0, goalClock = 0.0, restT = 0.0, bossQueue: [String] = [], allyFlow: [Int] = [], allyGoal = Vec2.zero
     let growth: Double // scara inamicilor la puterea misiunii
     let diff: DifficultyDef
 
@@ -37,14 +44,15 @@ public final class GameSim {
         case .mission: self.dungeon = dungeon ?? Dungeon.generate(mission, data: data)
         case .camp: self.dungeon = Dungeon.fixed("tabara", zone: "tabara", data: data)
         case .tutorial: self.dungeon = Dungeon.fixed("tutorial", zone: "galerii", data: data)
-        case .arena: self.dungeon = Dungeon.fixed("arena\(1 + Int(mission.seed % 3))", zone: mission.zone, data: data)
+        case .arena: self.dungeon = Dungeon.fixed("arena\(1 + Int(mission.seed % 3))", zone: mission.zone, seed: mission.seed, data: data)
         }
+        vents = self.dungeon.vents; hands = self.dungeon.hands
         hero.pos = self.dungeon.start; checkpoint = hero.pos
         hero.hp = stats.maxHP; hero.arrows = data.progression.hero.arrowsStart + Int(stats.all[.arrows] ?? 0)
         hero.facing = .pi / 4
         for o in self.dungeon.objects {
             switch o.kind {
-            case .enemy, .elite: if let e = o.enemy { spawn(e, at: o.pos, room: o.room, elite: o.kind == .elite ? rng.pick(data.elites) : nil, asleep: true) } else if mode == .tutorial { spawn("muced", at: o.pos, room: 0, elite: nil, asleep: true); enemies[enemies.count - 1].hp = 20; enemies[enemies.count - 1].maxHP = 20 }
+            case .enemy, .elite: if let e = o.enemy { spawn(e, at: o.pos, room: o.room, elite: o.kind == .elite ? rng.pick(data.elites) : nil, asleep: true); if o.target { mark(enemies.count - 1) } } else if mode == .tutorial { spawn("muced", at: o.pos, room: 0, elite: nil, asleep: true); enemies[enemies.count - 1].hp = 20; enemies[enemies.count - 1].maxHP = 20 }
             case .boss: spawnBoss(at: o.pos, room: o.room)
             case .dummy: spawn("manechin", at: o.pos, room: o.room, elite: nil, asleep: false)
             case .start: break
@@ -52,6 +60,14 @@ public final class GameSim {
             default: addProp(o)
             }
         }
+        setupMission()
+    }
+    /// Însemnat pentru vânătoare: mai rezistent și cu două firi.
+    private func mark(_ k: Int) {
+        var e = k
+        // un cocon ar ecloza singur: ținta trebuie să fie cineva care luptă
+        if data.enemy(enemies[k].def.id)?.behavior.still == true { let old = enemies.remove(at: k); let id = data.zone(mission.zone).enemies.keys.sorted().first { data.enemy($0)?.behavior.still != true } ?? "muced"; e = spawn(id, at: old.pos, room: old.room, elite: old.elite, asleep: true); guard e >= 0 else { return } }
+        enemies[e].target2 = true; enemies[e].maxHP *= missionDef.hp ?? 1; enemies[e].hp = enemies[e].maxHP; enemies[e].elite2 = rng.pick(data.elites.filter { $0.id != enemies[e].elite?.id })
     }
     private func addProp(_ o: PlacedObject) { props.append(Prop(id: newID(), kind: o.kind, pos: o.pos, room: o.room)) }
     func newID() -> Int { nextID += 1; return nextID }
@@ -73,7 +89,9 @@ public final class GameSim {
         if hero.alive { updateHero(dt, tuning.auto ? automatic(input) : input) } else { updateDead(dt) }
         // timpul încetinit atinge doar dușmanii și atacurile lor
         let slow = hero.warpT > 0 ? dt * data.rules.combat.warp : dt
+        updateGuards()
         updateEnemies(slow)
+        updateMechanic(slow); updatePulses(slow); updateTraps(slow); updateMission(dt)
         updateTelegraphs(slow, ally: dt)
         updateBeams(slow)
         updateProjectiles(dt, hostile: slow)
@@ -164,7 +182,10 @@ public final class GameSim {
         if !hero.rolling {
             var sp = stats.speed * tuning.heroSpeed * (hero.hasteT > 0 ? 1 + hero.haste : 1) * (hero.slowT > 0 ? data.rules.combat.slow : 1)
             if hero.swinging { sp *= data.rules.combat.swingMove } else if hero.drawT > 0 { sp *= data.rules.combat.drawMove }
-            hero.vel = hero.vel.lerp(mv * sp, min(1, dt * 16))
+            sp *= footing(hero.pos)
+            // pe gheață eroul își schimbă greu direcția
+            hero.vel = hero.vel.lerp(mv * sp, min(1, dt * (dungeon.cover(hero.pos) == 1 ? mechanic.size : 16)))
+            if hero.yankT > 0 { hero.yankT -= dt; hero.pos = slide(hero.pos, hero.yankDir * dt, h.radius, flying: false) }
             hero.pos = slide(hero.pos, hero.vel * dt, h.radius, flying: false)
             if mv.length > 0.1 && !hero.swinging && hero.drawT <= 0 { turnHero(mv.angle, dt * 14) }
         }
@@ -301,7 +322,7 @@ public final class GameSim {
         lives -= 1
         hero.alive = true; hero.hp = stats.maxHP; hero.pos = checkpoint; hero.invulnerable = 2.5; hero.healLeft = 0
         hero.arrows = max(hero.arrows, data.rules.world.respawnArrows)
-        telegraphs.removeAll(); projectiles.removeAll { $0.hostile }; beams.removeAll(); zones.removeAll { $0.hostile }
+        telegraphs.removeAll(); projectiles.removeAll { $0.hostile }; beams.removeAll(); pulses.removeAll(); traps.removeAll(); zones.removeAll { $0.hostile }
         if bossActive, let b = enemies.firstIndex(where: { $0.id == bossID }) {
             // reintrare în arenă: poarta se deschide din nou
             bossActive = false; enemies[b].state = .asleep; enemies[b].pos = dungeon.objects.first { $0.kind == .boss }?.pos ?? enemies[b].pos
@@ -318,6 +339,7 @@ public final class GameSim {
     public enum CampDecor: Sendable { case trophy(Int), lantern(Int), barrel, crate }
     public static let campDecor: [(kind: CampDecor, pos: Vec2, radius: Double)] = [
         (.trophy(0), Vec2(4.6, 1.8), 0.55), (.trophy(1), Vec2(1.8, 4.6), 0.55), (.trophy(2), Vec2(1.8, 7.4), 0.55), (.trophy(3), Vec2(10.6, 1.8), 0.55), (.trophy(4), Vec2(1.8, 11.6), 0.55),
+        (.trophy(5), Vec2(1.8, 9.5), 0.5), (.trophy(6), Vec2(17.2, 1.8), 0.5), (.trophy(7), Vec2(18.9, 1.8), 0.5), (.trophy(8), Vec2(20.2, 3.6), 0.5), (.trophy(9), Vec2(20.2, 5.9), 0.5),
         (.lantern(0), Vec2(9.6, 4.9), 0.12), (.lantern(0), Vec2(15.8, 4.8), 0.12), (.lantern(1), Vec2(5.6, 7.4), 0.12), (.lantern(2), Vec2(14.6, 9.4), 0.12), (.lantern(3), Vec2(7.4, 11.2), 0.12), (.lantern(4), Vec2(18.4, 9.8), 0.12),
         (.barrel, Vec2(5.9, 3.5), 0.38), (.crate, Vec2(15.5, 1.6), 0.45), (.barrel, Vec2(20.2, 8.4), 0.38), (.crate, Vec2(3.0, 2.0), 0.45)]
     /// În tabără, oamenii și mobilierul nu pot fi traversați.
@@ -345,8 +367,17 @@ public final class GameSim {
         if enemies.contains(where: { $0.boss == nil && $0.state != .asleep && $0.pos.distance(hero.pos) < 9 }) { return nil }
         let from = dungeon.flood(from: hero.pos)
         func d(_ p: Vec2) -> Int { let t = p.tile, v = from[t.y * dungeon.width + t.x]; return v < 0 ? .max : v }
-        var goals = props.filter { $0.kind == .hearth && !$0.used }.map(\.pos)
-        if goals.isEmpty { goals = props.filter { $0.kind == .exit }.map(\.pos) }
+        var goals = props.filter { $0.kind == .exit }.map(\.pos)
+        if goals.isEmpty {
+            // în labirint drumul se caută singur
+            switch mission.kind {
+            case .labirint: return nil
+            case .escorta: goals = [ally.map { $0.pos.distance(hero.pos) > data.rules.modes.allyNear * 0.7 ? $0.pos : allyGoal } ?? allyGoal]
+            case .vanatoare: goals = enemies.filter { $0.target2 && $0.alive }.map(\.pos)
+            default: goals = props.filter { $0.kind == .hearth && !$0.used }.map(\.pos)
+            }
+            if goals.isEmpty, mission.kind == .adancul, !mission.isBossFloor, let r = dungeon.rooms.last(where: { $0.onMainPath && $0.kind == "fight" }) { goals = [Vec2(Double(r.x) + Double(r.w) / 2, Double(r.y) + Double(r.h) / 2)] }
+        }
         if goals.isEmpty, let b = enemies.first(where: { $0.boss != nil }) { goals = [b.pos] }
         guard let g = goals.min(by: { d($0) < d($1) }), d(g) != .max, d(g) > 3 else { return nil }
         // coboară pe hartă de la obiectiv spre erou și ia punctul aflat la câțiva pași
@@ -374,10 +405,20 @@ public final class GameSim {
         return q
     }
     private func updateFlow(_ dt: Double) {
-        flowT -= dt
+        flowT -= dt; preyFlowT -= dt
         if flowT <= 0 && (hero.pos.tile != flowTile || flow.isEmpty) { flowT = 0.25; flowTile = hero.pos.tile; flow = dungeon.flood(from: hero.pos, limit: 24) }
     }
     /// Direcția spre erou: drept dacă are drum liber, altfel pe harta de distanțe.
+    func pathDirection(_ p: Vec2, flying: Bool, to prey: (pos: Vec2, vel: Vec2, ally: Bool)) -> Vec2 {
+        guard prey.ally else { return pathDirection(p, flying: flying) }
+        if flying ? dungeon.clear(p, prey.pos, shots: true) : dungeon.bodyClear(p, prey.pos, radius: 0.42) { return (prey.pos - p).normalized }
+        // însoțitorul e mereu aproape de drum: urcă pe harta lui de distanțe
+        if preyFlowT <= 0 || preyFlow.isEmpty { preyFlowT = 0.4; preyFlow = dungeon.flood(from: prey.pos, limit: 24) }
+        let t = p.tile; guard t.x >= 0, t.y >= 0, t.x < dungeon.width, t.y < dungeon.height else { return .zero }
+        var best = preyFlow[t.y * dungeon.width + t.x], dir: IPoint?; if best < 0 { best = .max }
+        for v in IPoint.dirs { let n = t + v; if n.x >= 0, n.y >= 0, n.x < dungeon.width, n.y < dungeon.height { let f = preyFlow[n.y * dungeon.width + n.x]; if f >= 0 && f < best { best = f; dir = n } } }
+        return dir.map { ($0.center - p).normalized } ?? .zero
+    }
     func pathDirection(_ p: Vec2, flying: Bool) -> Vec2 {
         if flying ? dungeon.clear(p, hero.pos, shots: true) : dungeon.bodyClear(p, hero.pos, radius: 0.42) { return (hero.pos - p).normalized }
         let t = p.tile

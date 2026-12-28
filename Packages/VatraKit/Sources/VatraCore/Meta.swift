@@ -70,9 +70,18 @@ public extension SaveGame {
         let step = rebirths > 0 ? d.rebirth.zoneStep : 1
         return z < step || (1...step).contains { cleared(zone: d.zones[z - $0].id, difficulty: difficulty) }
     }
+    /// Tipurile de misiuni se deschid după numărul de zone terminate vreodată și rămân deschise după renaștere.
+    func isUnlocked(_ k: MissionKind) -> Bool { everCleared.count >= GameData.shared.mission(k).after }
+    var risksUnlocked: Bool { !everCleared.isEmpty }
+    /// Etajele de la care poate începe coborârea: 1, 11, 21… până la record.
+    var depthStarts: [Int] { stride(from: 1, through: max(1, depthRecord + 1), by: Int(GameData.shared.mission(.adancul).every ?? 10)).map { $0 } }
+    /// Un etaj terminat: recordul se ține minte pe loc, chiar dacă următorul e pierdut.
+    mutating func floorCleared(_ n: Int) { depthRecord = max(depthRecord, n) }
     var campChestReady: Bool { missionsDone >= campChestAt }
     mutating func missionCompleted(_ m: MissionConfig, seed: UInt64) {
-        completed[m.key, default: 0] += 1; missionsDone += 1; everCleared.insert(m.zone)
+        missionsDone += 1
+        if m.kind == .drum { completed[m.key, default: 0] += 1; everCleared.insert(m.zone) } else { missionTypes[m.kind.rawValue, default: 0] += 1 }
+        if m.kind == .adancul { depthRecord = max(depthRecord, m.floor) }
         refreshMerchant(seed: seed)
     }
     mutating func campChestOpened() { campChestAt = missionsDone + Self.eco.campChestEvery }

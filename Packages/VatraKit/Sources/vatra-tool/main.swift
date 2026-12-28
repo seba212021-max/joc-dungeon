@@ -23,25 +23,41 @@ case "balance":
 case "stuck":
     // caută misiuni pe care botul nu le termină și arată de ce
     let d = GameData.shared, n = args.count > 2 ? Int(args[2])! : 200, skill = args.count > 3 ? Double(args[3])! : 0.75
-    let lock = NSLock(); var wins = 0, lost = 0, lives = 0
+    let kinds = args.count > 4 ? args[4].split(separator: ",").compactMap { MissionKind(rawValue: String($0)) } : [.drum]
+    let lock = NSLock(); var wins = 0, lost = 0, lives = 0, times: [String: [Double]] = [:]
     DispatchQueue.concurrentPerform(iterations: n) { k in
-        let m = MissionConfig(zone: d.zones[k % 5].id, difficulty: d.difficulties[(k / 5) % 3].id, threat: k % 6 + 1, seed: UInt64(k * 977 + 13))
+        let Z = d.zones.count, D = d.difficulties.count, kind = kinds[k % kinds.count]
+        let m = kind == .adancul ? .depth(1 + (k / kinds.count) % 60, seed: UInt64(k * 977 + 13)) : MissionConfig(zone: d.zones[(k / kinds.count) % Z].id, difficulty: d.difficulties[(k / kinds.count / Z) % D].id, threat: k % 6 + 1, seed: UInt64(k * 977 + 13), kind: kind)
         let (r, s) = BotRun.play(m, loadout: BotRun.gear(power: m.power(), seed: UInt64(k)), skill: skill, limit: 900)
         lock.lock(); defer { lock.unlock() }
+        times["\(kind.rawValue) \(m.zone) \(r.outcome)", default: []].append(r.time)
         if r.outcome == .victory { wins += 1; lives += r.livesLeft } else if r.outcome == .defeat { lost += 1 } else {
             print("BLOCAT k=\(k) \(m.key) erou \(s.hero.pos) hp \(s.hero.hp) săgeți \(s.hero.arrows) vetre \(s.hearthsLit) boss \(s.bossActive)")
             for e in s.enemies.sorted(by: { $0.pos.distance(s.hero.pos) < $1.pos.distance(s.hero.pos) }).prefix(3) { print("   \(e.def.id) \(e.state) hp \(Int(e.hp)) \(e.pos) cameră \(e.room) \(s.dungeon[e.pos.tile]) în \(s.dungeon.rooms[e.room].id)") }
         }
     }
+    for (k, v) in times.sorted(by: { $0.key < $1.key }) { print("  \(k): \(v.count), \(Int(v.reduce(0, +) / Double(v.count))) s") }
     print("victorii \(wins) înfrângeri \(lost) din \(n), vieți medii \(Double(lives) / Double(max(1, wins)))")
+case "trace":
+    // urmărește o misiune care pare blocată: trace <tip> <zonă> <dificultate> <amenințare> <seed> <de la> <până la>
+    let m = MissionConfig(zone: args[3], difficulty: args[4], threat: Int(args[5])!, seed: UInt64(args[6])!, kind: MissionKind(rawValue: args[2])!), a = Double(args[7])!, z = Double(args[8])!
+    let s = GameSim(mode: .mission, mission: m, loadout: BotRun.gear(power: m.power(), seed: args.count > 9 ? UInt64(args[9])! : 0)); var b = Bot(seed: m.seed, skill: 0.75), n = 0
+    while s.outcome == .running, s.time < z {
+        let i = b.input(s, 1.0 / 30); s.step(1.0 / 30, i); s.events.removeAll(); n += 1
+        if s.time > a, n % 6 == 0 {
+            print(String(format: "%.1f erou %.2f %.2f mers %.2f %.2f", s.time, s.hero.pos.x, s.hero.pos.y, i.move.x, i.move.y), "vel \(s.hero.vel.length) rost \(s.hero.rollT) atac \(i.attack) trage \(i.shoot) cd \(s.hero.shootCD) țintă \(s.dungeon[s.hero.pos.tile]) zone \(s.zones.map { "\($0.kind) \($0.life)" }) tele \(s.telegraphs.count)", "obiectiv", b.objective(s).map { "\($0.x),\($0.y)" } ?? "-", s.enemies.filter { $0.alive && $0.state != .asleep }.map { String(format: "%@ %@ %.2f %.2f", $0.def.id, "\($0.state)", $0.pos.x, $0.pos.y) }.prefix(4))
+        }
+    }
+    let c = s.hero.pos.tile
+    for y in (c.y - 10)...(c.y + 10) { print(String((c.x - 14...c.x + 14).map { x -> Character in if x == c.x && y == c.y { return "@" }; if s.enemies.contains(where: { $0.alive && $0.pos.tile == IPoint(x, y) }) { return "e" }; if s.props.contains(where: { $0.pos.tile == IPoint(x, y) }) { return "p" }; let t = s.dungeon[x, y]; return t.walkable ? (t == .decor ? "," : ".") : t == .liquid ? "~" : t == .void ? " " : "#" })) }
 case "skill":
     // rata de victorie pe dificultate, la abilitatea dată
     let d = GameData.shared, n = args.count > 2 ? Int(args[2])! : 150, skill = args.count > 3 ? Double(args[3])! : 0.5
     let lock = NSLock(); var out: [String: [BotRun]] = [:]
     DispatchQueue.concurrentPerform(iterations: n) { k in
-        let m = MissionConfig(zone: d.zones[k % 5].id, difficulty: d.difficulties[(k / 5) % 3].id, threat: (k / 15) % 6 + 1, seed: UInt64(k * 977 + 13))
+        let m = MissionConfig(zone: d.zones[k % d.zones.count].id, difficulty: d.difficulties[(k / d.zones.count) % d.difficulties.count].id, threat: (k / 50) % 6 + 1, seed: UInt64(k * 977 + 13))
         let r = BotRun.play(m, loadout: BotRun.gear(power: m.power(), seed: UInt64(k)), skill: skill, limit: 900).0
-        lock.lock(); out["\((k / 5) % 3) \(m.difficulty)", default: []].append(r); lock.unlock()
+        lock.lock(); out["\((k / d.zones.count) % d.difficulties.count) \(m.difficulty)", default: []].append(r); lock.unlock()
     }
     for (k, r) in out.sorted(by: { $0.key < $1.key }) {
         func a(_ f: (BotRun) -> Double) -> String { String(format: "%.1f", r.map(f).reduce(0, +) / Double(r.count)) }

@@ -130,12 +130,21 @@ public final class SceneComposer {
             case .lastStand(let p): healing(p, 1.6); ringMark(p, F3(1, 0.85, 0.5), 3.2, dur: 0.7); mark(Mark(kind: FX.dome, p: w3(p, 0.8), r0: 0.3, r1: 1.7, dur: 0.7, c: F3(1, 0.8, 0.45), a: 0.9)); burst(w3(p, 0.8), F3(1, 0.75, 0.3), 50, speed: 5, up: 4, e: 1); flashes.append(Flash(p: w3(p, 1.2), c: F3(1, 0.8, 0.5), r: 8, t: 0, dur: 0.7, power: 4)); addShake(0.6); stop(0.1)
             case .blink(let p): burst(w3(p, 0.8), F3(0.75, 0.3, 1), 22, speed: 2.4, size: 0.1, life: 0.6, up: 2, e: 1, gravity: 0, spread: 0.3)
             case .respawn(let p): rings.append(Ring(p: w3(p, 0.1), r: 3, t: 0, dur: 0.6, c: F3(1, 0.7, 0.3))); burst(w3(p, 0.5), F3(1, 0.7, 0.3), 30, up: 5, e: 1); focus = w3(p)
+            case .tide(let up): ringMark(s.hero.pos, F3(0.35, 0.8, 1), up ? 7 : 4, dur: 1.1); for _ in 0..<14 { mote(w3(s.hero.pos, 0.1) + F3(r(-4, 4), 0, r(-4, 4)), F3(0.6, 0.95, 1), size: 0.08, life: 1.1, up: up ? 1.4 : 0.5) }
+            case .pulse(let p): burst(w3(p, 0.3), F3(0.6, 0.35, 1), 24, speed: 4, size: 0.1, life: 0.6, up: 2.4, e: 1); addShake(0.25)
+            case .trap(let p): burst(w3(p, 0.2), F3(1, 0.8, 0.4), 6, speed: 1.4, size: 0.06, life: 0.4, up: 1.6)
+            case .hatch(let p): burst(w3(p, 0.6), hex(0xE8A02C), 26, speed: 3.6, size: 0.13, life: 0.8, up: 3.6, e: 0.3, spread: 0.3); addShake(0.2)
+            case .shielded(let p): mark(Mark(kind: FX.dome, p: w3(p, 0.7), r0: 0.5, r1: 0.75, dur: 0.22, c: F3(0.55, 0.75, 1), a: 0.6))
+            case .allyHit(let p, let a): burst(w3(p, 0.8), F3(1, 0.5, 0.2), 8, speed: 2.6, size: 0.08); number(a, w3(p, 1.4), F3(1, 0.5, 0.3), size: 0.9, crit: false)
+            case .allyDied(let p): burst(w3(p, 0.8), F3(1, 0.6, 0.25), 40, speed: 3, size: 0.12, life: 1.1, up: 4, e: 1); addShake(0.6)
+            case .goal: ringMark(s.hero.pos, F3(1, 0.8, 0.35), 2.6, dur: 0.6)
+            case .nextBoss: ringMark(s.hero.pos, theme.accent, 5, dur: 0.8); addShake(0.4)
             case .wave: rings.append(Ring(p: w3(s.hero.pos, 0.1), r: 5, t: 0, dur: 0.6, c: theme.accent))
             }
         }
     }
     static func deathColor(_ id: String) -> F3 {
-        let h: UInt32 = switch id { case "muced": 0x86B055; case "sporar": 0xB45CC4; case "pandar", "ciotar": 0x7A5636; case "licurig": 0xFFD23C; case "mazga", "matca": 0x3FB4D4; case "clontar": 0xE0703F; case "scufar": 0xC98A3C; case "meduz": 0xA08AF8; case "cartita": 0x9A7480; case "cioplitor", "vraci", "ocnasul": 0xF0D2CC; case "taciunar", "mesterul": 0xFF6A1E; case "clopotar": 0xD9A03C; case "ecou": 0x9CC4E8; case "vanatoare": 0xFF8A3C; case "colos": 0x8E8892; case "umbrar", "stingatorul": 0x6A3FC0; case "prisma": 0xC070FF; case "garbovul": 0x6FA64A; default: 0xD9B25A }
+        let h: UInt32 = switch id { case "muced": 0x86B055; case "sporar": 0xB45CC4; case "pandar", "ciotar": 0x7A5636; case "licurig": 0xFFD23C; case "mazga", "matca": 0x3FB4D4; case "clontar": 0xE0703F; case "scufar": 0xC98A3C; case "meduz": 0xA08AF8; case "cartita": 0x9A7480; case "cioplitor", "vraci", "ocnasul": 0xF0D2CC; case "taciunar", "mesterul": 0xFF6A1E; case "clopotar": 0xD9A03C; case "ecou": 0x9CC4E8; case "vanatoare": 0xFF8A3C; case "colos": 0x8E8892; case "umbrar", "stingatorul": 0x6A3FC0; case "prisma": 0xC070FF; case "garbovul": 0x6FA64A; case "turtur", "colt", "zapor", "crivatul": 0xA8DCF4; case "acar", "cocon", "cerar", "trantor", "regina": 0xF0A82C; case "pecete", "copist", "fila", "rasfoitor", "arhivarul": 0xE6D8B0; case "titirez", "arcar", "minutar", "pendular", "ceasornicareasa": 0xCBA05A; case "stins", "cenusar", "purtator": 0x8A8088; case "dintaiul": 0xD83A48; default: 0xD9B25A }
         return hex(h)
     }
     /// Locuri fixe în jurul țintei, ca cifrele să nu se suprapună (în unități de lume, pe planul ecranului).
@@ -281,7 +290,10 @@ public final class SceneComposer {
         for p in s.pickups where near(p.pos) { pickup(p, put, &add, &lights); shadowBlob(p.pos, 0.2, 0.3) }
         for p in s.projectiles where near(p.pos) {
             let a = yaw(p.vel.angle), c = elementColor(p.element)
-            if !p.hostile && !p.wisp && p.element != .fire { put(lib.mesh("sageata"), .move(w3(p.pos, 0.7)) * .rotY(a) * .scale(1.35), F4(1, 1, 1, 0.3)); streak(&add, p, c * 0.6, 0.05) }
+            if p.hook, let o = s.enemies.first(where: { $0.id == p.owner }) { // cârlig cu lanț până la cel care l-a aruncat
+                let from = w3(o.pos, 0.8), to = w3(p.pos, 0.7), d = to - from, n = max(1, Int(length(d) / 0.22)); for k in 0..<n { put(0, .move(from + d * (Float(k) / Float(n))) * .rotY(a) * .rotX(k % 2 == 0 ? 0 : .pi / 2) * .scale(0.09, 0.05, 0.05), F4(0.42, 0.36, 0.5, 0.1)) }
+                put(lib.mesh("carlig"), .move(to) * .rotY(a) * .scale(1.2), F4(1, 1, 1, 0.2)); lights.append(PointLight(to, radius: 2.2, color: c, intensity: 0.9))
+            } else if !p.hostile && !p.wisp && p.element != .fire { put(lib.mesh("sageata"), .move(w3(p.pos, 0.7)) * .rotY(a) * .scale(1.35), F4(1, 1, 1, 0.3)); streak(&add, p, c * 0.6, 0.05) }
             else { let q = p.element == .physical ? F3(1, 0.75, 0.4) : c; put(lib.mesh("sfera"), .move(w3(p.pos, 0.7)) * .rotY(time * 6) * .scale(Float(p.radius) * 4.2), F4(q.x, q.y, q.z, 1)); streak(&add, p, q, Float(p.radius)); lights.append(PointLight(w3(p.pos, 0.8), radius: 3, color: q, intensity: 1.3)) }
         }
         for w in s.wisps where w.totem { put(lib.mesh("r_totem"), .move(w3(w.pos)) * .rotY(sin(time) * 0.4) * .scale(1.15), F4(1, 1, 1, 0.2)); lights.append(PointLight(w3(w.pos, 1), radius: 4, color: F3(1, 0.5, 0.15), intensity: 1.6)); if !reduceEffects, rng.chance(0.25) { mote(w3(w.pos, 1), F3(1, 0.6, 0.2), size: 0.05, life: 0.7, up: 1.2) } }
@@ -290,6 +302,7 @@ public final class SceneComposer {
             let f = min(1, p.life / (p.max * 0.5)), sz = p.size * f
             put(0, .move(p.p) * .rotY(p.spin * p.life) * .rotX(p.spin * p.life * 0.7) * .scale(sz), F4(p.c.x, p.c.y, p.c.z, p.e))
         }
+        mechanics(s, near, put, &blend, &add, &lights, right, up)
         ground(s, &blend, &add, &lights)
         effects(s, &add, &blend, eye)
         numbers(&blend, right, up, dir)
@@ -322,7 +335,7 @@ public final class SceneComposer {
         return out
     }
     private func contour(_ mesh: Int, _ t: Affine, _ c: F3, _ width: Float = 1) { outlines[mesh, default: []].append(Instance(t, tint: F4(c.x, c.y, c.z, 1), fx: F4(width, 0, 0, 0))) }
-    static func bossRim(_ id: String) -> F3 { switch id { case "mesterul": F3(0.45, 0.8, 1.2); case "matca": F3(1, 0.62, 0.7); case "ocnasul": F3(1, 0.75, 0.4); case "stingatorul": F3(1, 0.5, 1); default: F3(0.75, 1.1, 0.4) } }
+    static func bossRim(_ id: String) -> F3 { switch id { case "mesterul": F3(0.45, 0.8, 1.2); case "matca": F3(1, 0.62, 0.7); case "ocnasul": F3(1, 0.75, 0.4); case "stingatorul": F3(1, 0.5, 1); case "crivatul": F3(1, 0.78, 0.5); case "regina": F3(0.75, 0.6, 1.2); case "arhivarul": F3(1, 0.85, 0.5); case "ceasornicareasa": F3(0.5, 0.9, 1.25); case "dintaiul": F3(1, 0.42, 0.4); default: F3(0.75, 1.1, 0.4) } }
     /// Decorul mișcător: raze, ceață, roți, ciuperci, rune, cioburi.
     private func scenery(_ put: (Int, Affine, F4, F4) -> Void, _ blend: inout [FXVertex], _ add: inout [FXVertex], _ lights: inout [PointLight], _ right: F3, _ up: F3) {
         let c = theme.accent, one = F4(1, 1, 1, 0)
@@ -340,6 +353,12 @@ public final class SceneComposer {
             case .shard: put(lib.mesh("d_ciob"), .move(f.p + F3(0, 0.16 * sin(time * 0.8 + f.seed), 0)) * .rotY(f.angle + time * 0.12) * .rotX(0.12 * sin(time * 0.5 + f.seed)) * .scale(f.scale), one, .zero)
             case .rune: let p = f.p + F3(0, 0.12 * sin(time * 1.3 + f.seed), 0), w = 0.75 + 0.25 * sin(time * 2 + f.seed); put(lib.mesh("d_runa\(Int(abs(f.seed)) % 4)"), .move(p) * .rotY(0.785 + 0.5 * sin(time * 0.6 + f.seed)) * .scale(f.scale), F4(w, w, w, 0), .zero); disc(&add, p, 0.55 * f.scale, F4(c.x, c.y, c.z, 0.3 * w), billboard: (right, up)); lights.append(PointLight(p, radius: 2.4, color: c, intensity: 0.6 * w))
             case .spray: if !reduceEffects, abs(f.p.x - focus.x) < 9, abs(f.p.z - focus.z) < 9, rng.chance(0.1) { particles.append(Particle(p: f.p + F3(r(-0.4, 0.4), 0.05, r(-0.4, 0.4)), v: F3(r(-0.3, 0.3), r(0.8, 1.6), r(-0.3, 0.3)), c: F3(0.55, 0.85, 0.95), e: 0.5, size: 0.05, life: 0.6, max: 0.6, gravity: 4, spin: 1, drag: 0.2)) }
+            case .ice: put(lib.mesh("d_gheata"), .move(f.p) * .rotY(f.angle) * .scale(f.scale), one, .zero); if f.scale > 0.9 { lights.append(PointLight(f.p + F3(0, 1.2 * f.scale, 0), radius: 2.4 * f.scale, color: c, intensity: 0.5)) }
+            case .comb: put(lib.mesh("d_fagure"), .move(f.p) * .rotY(f.angle) * .scale(f.scale), one, .zero); if f.scale > 0.9 { lights.append(PointLight(f.p + F3(0, 0.9 * f.scale, 0), radius: 2.6 * f.scale, color: c, intensity: 0.7)) }
+            case .book: put(lib.mesh("d_carte"), .move(f.p + F3(0, 0.12 * sin(time * 0.9 + f.seed), 0)) * .rotY(f.angle + 0.35 * sin(time * 0.4 + f.seed)) * .rotX(0.35 + 0.1 * sin(time * 0.7 + f.seed)) * .scale(f.scale), F4(0.8 + 0.4 * hash(Int(f.seed), 3), 0.8 + 0.4 * hash(Int(f.seed), 5), 1, 0), .zero)
+            case .dial: put(lib.mesh("d_cadran"), .move(f.p) * .rotY(f.angle) * .scale(f.scale), one, .zero)
+                for (rate, l) in [(Float(0.5), Float(0.42)), (0.06, 0.28)] { put(lib.mesh("d_limba"), .move(f.p) * .rotY(f.angle) * .move(0, 0, 0.16 * f.scale) * .rotZ(-(time * rate + f.seed).rounded(.down) * 0.5236) * .rotX(.pi / 2) * .scale(l * f.scale * 1.6), one, .zero) }
+            case .rib: put(lib.mesh("d_coasta"), .move(f.p) * .rotY(f.angle) * .scale(f.scale), one, .zero)
             case .embers: if !reduceEffects, abs(f.p.x - focus.x) < 9, abs(f.p.z - focus.z) < 9, rng.chance(0.05) { mote(f.p + F3(r(-0.5, 0.5), 0.1, r(-0.5, 0.5)), F3(1, 0.5, 0.12), size: 0.05, life: 1.8, up: 1) }
             case .smoke: if !reduceEffects, rng.chance(0.05) { particles.append(Particle(p: f.p, v: F3(0.1, 0.5, 0), c: F3(repeating: 0.2), e: 0, size: 0.14, life: 2, max: 2, gravity: 0, spin: 1, drag: 0.2)) }
             }
@@ -436,10 +455,19 @@ public final class SceneComposer {
         case "licurig": lights.append(PointLight(w3(e.pos, 0.9), radius: 2.6, color: F3(1, 0.8, 0.25), intensity: 0.9))
         case "taciunar", "colos": lights.append(PointLight(w3(e.pos, 1.1), radius: 3, color: F3(1, 0.45, 0.12), intensity: 0.9))
         case "prisma", "meduz": lights.append(PointLight(w3(e.pos, 1), radius: 2.8, color: F3(0.75, 0.45, 1), intensity: 0.8 + p.windup))
+        case "acar", "cerar", "trantor", "cocon": lights.append(PointLight(w3(e.pos, 0.8), radius: 2.4, color: F3(1, 0.7, 0.2), intensity: 0.6 + p.windup))
+        case "turtur", "zapor": lights.append(PointLight(w3(e.pos, 0.9), radius: 2.4, color: F3(0.5, 0.85, 1), intensity: 0.5 + p.windup))
+        case "copist", "fila", "rasfoitor": lights.append(PointLight(w3(e.pos, 0.9), radius: 2.4, color: F3(0.35, 0.95, 0.8), intensity: 0.5 + p.windup))
+        case "titirez", "arcar", "minutar", "pendular": lights.append(PointLight(w3(e.pos, 0.9), radius: 2.4, color: F3(0.55, 0.8, 1), intensity: 0.45 + p.windup))
+        case "stins", "cenusar", "purtator": lights.append(PointLight(w3(e.pos, 0.9), radius: 2.6, color: F3(1, 0.28, 0.32), intensity: 0.6 + p.windup))
         case "sporar": if e.state == .windup { lights.append(PointLight(w3(e.pos, 0.8), radius: 3, color: F3(1, 0.4, 0.8), intensity: 1.6 * p.windup)) }
         default: break
         }
         if e.boss != nil { lights.append(PointLight(w3(e.pos, 2.2), radius: 6.5, color: Self.bossTone(id), intensity: 0.7 + 0.25 * Float(e.phase))); lights.append(PointLight(w3(e.pos, 2.4) + F3(1.6, 0.6, 1.6), radius: 4.6, color: F3(1, 0.93, 0.85), intensity: 0.45)) }
+        if e.target2 { // însemnat la vânătoare: ochi de jar deasupra și cerc sub picioare
+            let q = w3(e.pos, m.height * sc + 0.75 + 0.08 * sin(time * 3)), g = F4(1, 0.55, 0.15, 0.95), v = right * 0.2, h = up * 0.28; tri(&blend, q - v, q + v, q - h, g); tri(&blend, q - v, q + h, q + v, g); arc(&add, w3(e.pos, 0.06), Float(e.radius) + 0.45, 0.08, time * 1.5, 4.6, F4(1, 0.55, 0.15, 0.9))
+        }
+        if e.cut > 0 { let o = w3(e.pos, m.height * sc * 0.5), x = Self.right * (Float(e.radius) + 0.38), y = Self.up * (m.height * sc * 0.55 + 0.1); quadUV(&add, o - x - y, o + x - y, o + x + y, o - x + y, F4(0.25, 0.85, 0.78, 0.26), FX.dome, v0: -1, v1: 1) }
         // bară de viață
         if e.boss == nil && e.def.behavior != .dummy && (e.hp < e.maxHP * 0.995 || e.elite != nil) {
             let top = w3(e.pos, m.height * sc + 0.28), w: Float = e.elite != nil ? 0.62 : 0.42, f = Float(max(0, e.hp / e.maxHP)), hh: Float = 0.045
@@ -514,29 +542,34 @@ public final class SceneComposer {
         let one = F4(1, 1, 1, 0), z = F4.zero, n = campStage
         put(lib.mesh("cort"), .move(w3(GameSim.campTent)) * .rotY(0.785), one, z); lights.append(PointLight(w3(GameSim.campTent, 0.8) + F3(0.7, 0, 0.7), radius: 2.8, color: F3(1, 0.7, 0.35), intensity: 0.9))
         // fiecare zonă terminată aprinde o rună lângă vatră și întinde o ghirlandă în culoarea ei
-        let ids = ["galerii", "cisterne", "ocna", "forja", "bolta"], posts = GameSim.campDecor.compactMap { d -> F3? in if case .lantern = d.kind { return w3(d.pos, 1.95) }; return nil }
+        let ids = Theme.zones, posts = GameSim.campDecor.compactMap { d -> F3? in if case .lantern = d.kind { return w3(d.pos, 1.95) }; return nil }
         if let h = s.props.first(where: { $0.kind == .hearth }) {
-            for k in 0..<5 {
-                let a = Float(k) * 1.2566 + 0.5, c = Theme.of(ids[k]).accent, on = k < n, q = w3(h.pos, 0.05) + F3(cos(a), 0, sin(a)) * 2.0, e: Float = 0.5, g = c * c
+            for k in 0..<10 {
+                let a = Float(k) * 0.6283 + 0.5, c = Theme.of(ids[k]).accent, on = k < n, q = w3(h.pos, 0.05) + F3(cos(a), 0, sin(a)) * (k % 2 == 0 ? 2.0 : 2.3), e: Float = 0.42, g = c * c
                 quadUV(&add, q + F3(-e, 0, -e), q + F3(e, 0, -e), q + F3(e, 0, e), q + F3(-e, 0, e), F4(g.x, g.y, g.z, on ? 0.95 : 0.16), FX.sigil, v0: -1, v1: 1, z: Float(k % 3), w: on ? time * 0.5 : 0.3)
                 if on { put(lib.mesh("d_runa1"), .move(q + F3(0, 0.42 + 0.05 * sin(time * 1.8 + a), 0)) * .rotY(0.785 + 0.5 * sin(time * 0.6 + a)) * .scale(0.8), F4(g.x, g.y, g.z, 0.25), z); if rng.chance(0.05) { mote(q + F3(r(-0.2, 0.2), 0.1, r(-0.2, 0.2)), c, size: 0.05, life: 1.4, up: 0.9) } }
             }
         }
         for (k, l) in [(0, 1), (0, 2), (1, 3), (2, 4), (4, 3)].enumerated() where k < n && l.0 < posts.count && l.1 < posts.count {
-            let a = posts[l.0], b = posts[l.1], c = Theme.of(ids[k]).accent, d = b - a, m = max(4, Int(length(d) / 0.46)), turn = Affine.rotY(atan2(-d.z, d.x))
-            for i in 0...m { let u = Float(i) / Float(m), sag = -0.62 * 4 * u * (1 - u), p = mix(a, b, u) + F3(0, sag, 0), v: Float = i % 2 == 0 ? 1 : 0.62; put(lib.mesh("fanion"), .move(p) * turn * .rotX(0.16 * sin(time * 2.2 + Float(i) * 0.8)), F4(0.05 + 1.0 * c.x * c.x * v, 0.04 + 1.0 * c.y * c.y * v, 0.05 + 1.0 * c.z * c.z * v, 0), z) }
+            let a = posts[l.0], b = posts[l.1], c0 = Theme.of(ids[k]).accent, c1 = k + 5 < n ? Theme.of(ids[k + 5]).accent : c0, d = b - a, m = max(4, Int(length(d) / 0.46)), turn = Affine.rotY(atan2(-d.z, d.x))
+            for i in 0...m { let u = Float(i) / Float(m), sag = -0.62 * 4 * u * (1 - u), p = mix(a, b, u) + F3(0, sag, 0), v: Float = i % 2 == 0 ? 1 : 0.62, c = i % 2 == 0 ? c0 : c1; put(lib.mesh("fanion"), .move(p) * turn * .rotX(0.16 * sin(time * 2.2 + Float(i) * 0.8)), F4(0.05 + 1.0 * c.x * c.x * v, 0.04 + 1.0 * c.y * c.y * v, 0.05 + 1.0 * c.z * c.z * v, 0), z) }
         }
         for (k, d) in GameSim.campDecor.enumerated() {
             let p = w3(d.pos), done = k < n, t = Affine.move(p)
             switch d.kind {
             case .trophy(let i):
                 put(lib.mesh("soclu"), t, i < n ? one : F4(0.8, 0.8, 0.85, 0), z); guard i < n else { continue }
-                let top = p + F3(0, 0.68, 0), c = Theme.of(["galerii", "cisterne", "ocna", "forja", "bolta"][i]).accent, bob: Float = 0.05 * sin(time * 1.5 + Float(i))
+                let top = p + F3(0, 0.68, 0), c = Theme.of(ids[i]).accent, bob: Float = 0.05 * sin(time * 1.5 + Float(i))
                 switch i {
                 case 0: put(lib.mesh("d_ciuperca"), .move(top) * .scale(0.3), one, z)
                 case 1: put(lib.mesh("cupa_apa"), .move(top), one, z); if rng.chance(0.25) { mote(top + F3(r(-0.25, 0.25), 0.6, r(-0.25, 0.25)), F3(0.5, 0.9, 1), size: 0.05, life: 0.9, up: 0.9) }
                 case 2: put(lib.mesh("d_cristal"), .move(top) * .rotY(0.4) * .scale(0.42), one, z)
                 case 3: put(lib.mesh("d_roata"), .move(top + F3(0, 0.52, 0)) * .rotY(0.785) * .rotZ(time * 0.6) * .scale(0.6), one, z)
+                case 5: put(lib.mesh("d_gheata"), .move(top) * .rotY(0.4) * .scale(0.42), one, z)
+                case 6: put(lib.mesh("d_fagure"), .move(top) * .rotY(0.785) * .scale(0.42), one, z)
+                case 7: put(lib.mesh("d_carte"), .move(top + F3(0, 0.45 + bob, 0)) * .rotY(0.785 + 0.4 * sin(time * 0.6)) * .rotX(0.3) * .scale(1.1), one, z)
+                case 8: put(lib.mesh("d_cadran"), .move(top + F3(0, 0.55, 0)) * .rotY(0.785) * .scale(0.5), one, z)
+                case 9: put(lib.mesh("inima"), .move(top + F3(0, 0.6 + bob, 0)) * .rotY(0.785 + 0.4 * sin(time * 0.7)) * .scale(1.9 + 0.12 * sin(time * 4)), F4(1.1, 0.7, 0.6, 0.35), z)
                 default: put(lib.mesh("d_runa1"), .move(top + F3(0, 0.6 + bob, 0)) * .rotY(0.785 + 0.4 * sin(time * 0.7)) * .scale(1.2), one, z)
                 }
                 lights.append(PointLight(top + F3(0.3, 0.6, 0.3), radius: 2.8, color: c, intensity: 0.9)); disc(&add, p + F3(0, 0.03, 0), 0.9, F4(c.x, c.y, c.z, 0.2))
@@ -558,6 +591,60 @@ public final class SceneComposer {
         }
     }
 
+    // MARK: Mecanicile zonelor și însoțitorul
+    private func mechanics(_ s: GameSim, _ near: (Vec2, Double) -> Bool, _ put: (Int, Affine, F4, F4) -> Void, _ blend: inout [FXVertex], _ add: inout [FXVertex], _ lights: inout [PointLight], _ right: F3, _ up: F3) {
+        let one = F4(1, 1, 1, 0), z = F4.zero, m = s.mechanic
+        for v in s.vents where near(v.pos, 14) {
+            switch m.kind {
+            case .spori: // bășica se umflă cât se reîncarcă și tremură înainte să se spargă
+                let k = Float(1 - max(0, v.cd) / max(0.1, m.every)), hot = s.telegraphs.contains { $0.wild && $0.pos == v.pos }, q: Float = hot ? 1.25 + 0.07 * sin(time * 40) : (0.45 + 0.55 * k) * (1 + 0.04 * sin(time * 2 + Float(v.id)))
+                put(lib.mesh("d_basica"), .move(w3(v.pos)) * .rotY(Float(v.id)) * .scale(q, q * (hot ? 1.1 : 1), q), F4(1, 1, 1, hot ? 0.4 : 0.08 * k), z); if k > 0.9 { lights.append(PointLight(w3(v.pos, 0.5), radius: 1.8, color: F3(0.75, 0.95, 0.3), intensity: 0.5)) }
+            case .guri:
+                let hot = s.telegraphs.first { $0.wild && $0.pos == v.pos }.map { Float($0.t / $0.duration) } ?? 0
+                put(lib.mesh("d_gura"), .move(w3(v.pos)), F4(1 + hot, 1 + 0.4 * hot, 1, 0.35 * hot), z); disc(&add, w3(v.pos, 0.06), 0.55, F4(1, 0.4, 0.08, 0.2 + 0.6 * hot)); if hot > 0 { lights.append(PointLight(w3(v.pos, 0.6), radius: 2.6, color: F3(1, 0.5, 0.15), intensity: 1.4 * hot)); if !reduceEffects, rng.chance(0.4) { mote(w3(v.pos, 0.1) + F3(r(-0.3, 0.3), 0, r(-0.3, 0.3)), F3(1, 0.6, 0.15), size: 0.05, life: 0.8, up: 2) } }
+            case .glife:
+                guard let o = v.partner else { break }
+                let hot = s.telegraphs.first { $0.wild && $0.pos == v.pos }.map { Float($0.t / $0.duration) } ?? 0, a = w3(v.pos, 0.05), b = w3(o, 0.05), w: Float = 0.5 + 0.5 * hot
+                for q in [a, b] { put(lib.mesh("d_glifa"), .move(q - F3(0, 0.05, 0)), F4(1, 1, 1, 0.15 + 0.6 * hot), z); quadUV(&add, q + F3(-0.5, 0.02, -0.5), q + F3(0.5, 0.02, -0.5), q + F3(0.5, 0.02, 0.5), q + F3(-0.5, 0.02, 0.5), F4(0.6, 0.55, 1, 0.35 + 0.6 * hot), FX.sigil, v0: -1, v1: 1, z: 1, w: time * (0.4 + 3 * hot)) }
+                let d = normalize(b - a), n = F3(-d.z, 0, d.x) * 0.045; band(&add, a, b, n, F4(0.55, 0.5, 1, 0.22 * w)); if hot > 0 { lights.append(PointLight(a + F3(0, 0.5, 0), radius: 2.4, color: F3(0.6, 0.6, 1), intensity: 1.3 * hot)) }
+            default: break
+            }
+        }
+        if m.kind == .maree, s.tide > 0 { // apa urcă din maluri: strat subțire pe dalele joase, cu spumă la margine
+            let k = Float(s.tide), fx = Int(focus.x), fz = Int(focus.z), h = 0.02 + 0.09 * k, c = theme.liquid
+            for y in (fz - 10)...(fz + 10) { for x in (fx - 10)...(fx + 10) where s.dungeon.cover(x, y) == 3 {
+                let a = F3(Float(x), h, Float(y)); quad(&blend, a, a + F3(1, 0, 0), a + F3(1, 0, 1), a + F3(0, 0, 1), F4(c.x * 0.55, c.y * 0.6, c.z * 0.65, 0.62 * k))
+                for (dx, dy, p, q, i) in [(1, 0, F3(1, 0, 0), F3(1, 0, 1), F3(-0.13, 0, 0)), (-1, 0, F3(0, 0, 0), F3(0, 0, 1), F3(0.13, 0, 0)), (0, 1, F3(0, 0, 1), F3(1, 0, 1), F3(0, 0, -0.13)), (0, -1, F3(0, 0, 0), F3(1, 0, 0), F3(0, 0, 0.13))] as [(Int, Int, F3, F3, F3)] where s.dungeon[x + dx, y + dy].walkable && s.dungeon.cover(x + dx, y + dy) != 3 {
+                    let w = 0.8 + 0.4 * sin(time * 2 + Float(x + y)); quad(&blend, a + p, a + q, a + q + i * w, a + p + i * w, F4(0.8, 0.95, 1, 0.6 * k))
+                }
+                let g = (time * 0.5 + hash(x, y)).truncatingRemainder(dividingBy: 1); if quality.shadows, hash(x, y, Int(time * 0.5 + hash(x, y))) > 0.8 { ringFlat(&add, a + F3(0.5, 0.01, 0.5), 0.1 + 0.4 * g, 0.03, F4(0.6, 0.9, 1, 0.5 * (1 - g) * k)) }
+            } }
+        }
+        for h in s.hands where near(h.pos, 15) {
+            let l = Float(h.length), u = w3(Vec2.fromAngle(h.angle)), n = w3(Vec2.fromAngle(h.angle).perpendicular), p = w3(h.pos, 0.04)
+            put(lib.mesh("d_butuc"), .move(w3(h.pos)) * .rotY(-Float(h.angle)), one, z); put(lib.mesh("d_limba"), .move(w3(h.pos, 0.42)) * .rotY(-Float(h.angle)) * .scale(l, 1.6, 1.6), F4(1, 1, 1, 0.12), F4(0, 0, 0.7, 0))
+            ringFlat(&blend, p, l, 0.05, F4(1, 0.8, 0.35, 0.35)) // până unde ajunge
+            let side = n * Float(h.rate > 0 ? 1 : -1); for k in 1...3 { let o = side * (0.22 * Float(k)); band(&add, p + u * 0.4 + o, p + u * l + o * (1 + 0.6 * Float(k)), side * 0.1, F4(1, 0.72, 0.28, 0.34 / Float(k))) } // partea spre care se rotește
+            lights.append(PointLight(w3(h.pos, 0.9), radius: 3.4, color: F3(1, 0.8, 0.45), intensity: 0.9))
+        }
+        for p in s.pulses where p.r > 0 { // cercul întunecat: miez negru, margini aprinse
+            let c = theme.accent, q = w3(p.pos, 0.07), f = min(1, Float((p.reach - p.r) / 2)), r = Float(p.r)
+            ringFlat(&blend, q, r, 0.42, F4(0.04, 0.0, 0.02, 0.8 * f)); ringFlat(&add, q + F3(0, 0.02, 0), r + 0.3, 0.09, F4(c.x, c.y, c.z, 0.95 * f)); ringFlat(&add, q + F3(0, 0.02, 0), max(0.05, r - 0.42), 0.05, F4(c.x, c.y, c.z, 0.45 * f))
+            if r > 0.6 { let n = min(26, 6 + Int(r * 3)); for k in 0..<n { let a = Float(k) / Float(n) * 6.2832 + time * 0.3, u = F3(cos(a), 0, sin(a)), t = F3(-u.z, 0, u.x) * 0.1; tri(&add, q + u * r + t, q + u * r - t, q + u * r + F3(0, 0.45, 0), F4(c.x, c.y * 0.7, c.z * 0.8, 0.65 * f)) } }
+        }
+        for t in s.traps where near(t.pos, 14) { let on = t.t > s.data.rules.modes.trapArm; put(lib.mesh("capcana"), .move(w3(t.pos)) * .rotY(Float(t.id)), F4(1, 1, 1, on ? 0.15 + 0.15 * sin(time * 9) : 0), z); if on { arc(&blend, w3(t.pos, 0.05), Float(s.data.rules.modes.trapReach), 0.05, time, 5, F4(1, 0.3, 0.15, 0.7)) } }
+        if let a = s.ally {
+            let m = lib.model("ucenic"); var p = Pose(); p.time = time; p.walk = time * 1.6; p.speed = Float(min(1, a.vel.length / 2))
+            let f: Float = a.alive ? 0 : 1, root = Affine.move(w3(a.pos)) * .rotY(yaw(a.facing)) * .rotX(-1.4 * f)
+            for (i, t) in Animator.solve(m, root: root, p).parts.enumerated() { put(m.parts[i].mesh, t, one, F4(Float(a.flash * a.flash) * 0.4, 0, 0.55, 0)); contour(m.parts[i].mesh, t, F3(1, 0.8, 0.4)) }
+            disc(&blend, w3(a.pos, 0.03), 0.42, F4(0, 0, 0, 0.45)); guard a.alive else { return }
+            lights.append(PointLight(w3(a.pos, 1.1), radius: 4.2, color: F3(1, 0.65, 0.28), intensity: 1.5 + 0.15 * sin(time * 10))); ringFlat(&add, w3(a.pos, 0.05), 0.62, 0.06, F4(1, 0.8, 0.35, a.threatened ? 0.4 + 0.5 * abs(sin(time * 6)) : 0.55))
+            let top = w3(a.pos, m.height + 0.3), hh: Float = 0.055, w: Float = 0.5, k = Float(max(0, a.hp / a.maxHP))
+            func bar(_ x0: Float, _ x1: Float, _ g: Float, _ c: F4) { quad(&blend, top + right * x0 - up * (hh + g), top + right * x1 - up * (hh + g), top + right * x1 + up * (hh + g), top + right * x0 + up * (hh + g), c) }
+            bar(-w - 0.03, w + 0.03, 0.03, F4(0.03, 0.02, 0.05, 0.9)); bar(-w, -w + 2 * w * k, 0, k < 0.35 ? F4(1, 0.5, 0.15, 1) : F4(1, 0.82, 0.35, 1))
+        }
+    }
+
     // MARK: Zone pe podea
     private func ground(_ s: GameSim, _ blend: inout [FXVertex], _ add: inout [FXVertex], _ lights: inout [PointLight]) {
         for z in s.zones {
@@ -575,7 +662,7 @@ public final class SceneComposer {
         }
         for t in s.telegraphs {
             let k = Float(min(1, t.t / t.duration)), mine = t.hitsEnemies
-            let base = mine ? F3(0.4, 0.8, 1) : t.harmless ? F3(1, 0.62, 0.15) : F3(1, 0.16, 0.08)
+            let base = mine ? F3(0.4, 0.8, 1) : t.wild ? F3(1, 0.86, 0.34) : t.harmless ? F3(1, 0.62, 0.15) : F3(1, 0.16, 0.08)
             let a: Float = (t.harmless && !mine ? 0.55 : 0.85) * min(1, Float(t.t) * 8), c = F4(base.x, base.y, base.z, a), p = w3(t.pos, 0.05)
             switch t.shape {
             case .circle(let r): let q = Float(r) * 1.0; quadFX(&blend, p + F3(-q, 0, -q), p + F3(q, 0, -q), p + F3(q, 0, q), p + F3(-q, 0, q), c, FX.circle, z: k, w: q)
@@ -586,9 +673,10 @@ public final class SceneComposer {
             }
         }
         for b in s.beams {
+            let tone = s.enemies.first { $0.id == b.owner }.map { $0.boss.map { Self.bossTone($0.id) } ?? elementColor(.shadow) } ?? F3(0.75, 0.25, 1)
             let u = w3(Vec2.fromAngle(b.angle)), a = w3(b.pos, 0.7) + u * 0.6, e = w3(b.pos, 0.7) + u * Float(b.length), n = w3(Vec2.fromAngle(b.angle).perpendicular) * Float(b.width) * (0.6 + 0.08 * sin(time * 40))
-            for (q, c) in [(n, F4(0.75, 0.25, 1, 0.75)), (n * 0.4, F4(1, 0.85, 1, 1))] { band(&add, a, e, q, c) }
-            for k in 1...3 { lights.append(PointLight(mix(a, e, Float(k) / 3.5), radius: 3.5, color: F3(0.8, 0.35, 1), intensity: 1.5)) }
+            for (q, c) in [(n, F4(tone.x, tone.y, tone.z, 0.75)), (n * 0.4, F4(mix(tone.x, 1, 0.75), mix(tone.y, 1, 0.75), mix(tone.z, 1, 0.75), 1))] { band(&add, a, e, q, c) }
+            for k in 1...3 { lights.append(PointLight(mix(a, e, Float(k) / 3.5), radius: 3.5, color: tone, intensity: 1.5)) }
         }
         if s.hero.whirlT > 0 { for k in 0..<3 { arc(&add, w3(s.hero.pos, 0.3 + 0.35 * Float(k)), 1.5 + 0.45 * Float(k), 0.35, time * (9 - Float(k)) + Float(k) * 2, 2.4, F4(0.65, 0.45, 0.85, 0.45)) } }
         if let v = s.stats.all[.aura], v > 0, s.hero.alive { ringFlat(&add, w3(s.hero.pos, 0.05), 2.2, 0.12, F4(1, 0.4, 0.08, 0.35 + 0.1 * sin(time * 6))); disc(&add, w3(s.hero.pos, 0.04), 2.2, F4(1, 0.3, 0.05, 0.16)) }
