@@ -31,6 +31,7 @@ case "cariera":
     for (k, c) in all.sorted(by: { $0.0 < $1.0 }) {
         let r = c.marks.compactMap { m -> Double? in if case .rebirth = m.0 { m.1 } else { nil } }, gaps = zip(r, [0] + r).map { String(format: "%.1f", $0 - $1) }
         print("jucător \(k): renașteri la \(gaps) h, total \(String(format: "%.1f", c.hours)) h, misiuni \(c.missions) de \(Int(c.hours * 3600 / Double(c.missions))) s, înfrângeri \(c.defeats), zid \(Int(c.longestWall)) min (\(c.wallAt)), nivel \(c.save.level), putere \(Int(c.save.loadout.power)), relicve \(c.save.relics.count), Cenușă \(c.save.ashEarned)")
+        for b in c.blocked { print("   BLOCAT \(b)") }
         if args.count > 6 { for (m, h) in c.marks { switch m { case .zone(let z, let x): print("   \(String(format: "%5.2f", h)) h  \(z) \(x)"); case .rebirth(let q): print("   \(String(format: "%5.2f", h)) h  RENAȘTERE \(q)"); case .level(let l): if l % 5 == 0 { print("   \(String(format: "%5.2f", h)) h  nivel \(l)") } } } }
     }
 case "stuck":

@@ -2,7 +2,7 @@ import SwiftUI
 import VatraCore
 import VatraVoxel
 
-extension FX {
+extension VatraCore.FX { // VatraVoxel are și el un tip FX
     /// Simbolul din arborele de Cenușă.
     var symbol: String {
         switch self {
