@@ -27,8 +27,35 @@
 		AA0000000000000000000017 /* iPhone */ = {isa = PBXFileSystemSynchronizedRootGroup; path = iPhone; sourceTree = "<group>";};
 		AA0000000000000000000018 /* Watch */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Watch; sourceTree = "<group>";};
 		AA0000000000000000000019 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>";};
-		AA000000000000000000001A /* Products */ = {isa = PBXGroup; children = (AA0000000000000000000015, AA000000000000000000000E, ); name = Products; sourceTree = "<group>";};
-		AA000000000000000000001B /* main */ = {isa = PBXGroup; children = (AA0000000000000000000017, AA0000000000000000000018, AA0000000000000000000019, AA0000000000000000000016, AA000000000000000000001A, ); sourceTree = "<group>";};
+		AA000000000000000000001A /* Products */ = {isa = PBXGroup; children = (AA0000000000000000000015, AA000000000000000000000E, AA0000000000000000000040, ); name = Products; sourceTree = "<group>";};
+		AA000000000000000000001B /* main */ = {isa = PBXGroup; children = (AA0000000000000000000017, AA0000000000000000000018, AA0000000000000000000019, AA0000000000000000000041, AA0000000000000000000016, AA000000000000000000001A, ); sourceTree = "<group>";};
+		AA0000000000000000000040 /* VatraProbe.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VatraProbe.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+		AA0000000000000000000041 /* Probe */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Probe; sourceTree = "<group>";};
+		AA0000000000000000000042 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;};
+		AA0000000000000000000043 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;};
+		AA0000000000000000000044 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;};
+		AA0000000000000000000046 /* proxy */ = {isa = PBXContainerItemProxy; containerPortal = AA0000000000000000000010; proxyType = 1; remoteGlobalIDString = AA0000000000000000000020; remoteInfo = Vatra;};
+		AA0000000000000000000047 /* dep */ = {isa = PBXTargetDependency; target = AA0000000000000000000020; targetProxy = AA0000000000000000000046;};
+		AA0000000000000000000045 /* VatraProbe */ = {isa = PBXNativeTarget; buildConfigurationList = AA000000000000000000004A; buildPhases = (AA0000000000000000000042, AA0000000000000000000043, AA0000000000000000000044, ); buildRules = ( ); dependencies = (AA0000000000000000000047, ); fileSystemSynchronizedGroups = (AA0000000000000000000041, ); name = VatraProbe; packageProductDependencies = ( ); productName = VatraProbe; productReference = AA0000000000000000000040; productType = "com.apple.product-type.bundle.ui-testing";};
+		AA0000000000000000000048 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VATRA_ID).probe";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Vatra;
+			}; name = Debug;};
+		AA0000000000000000000049 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VATRA_ID).probe";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Vatra;
+			}; name = Release;};
+		AA000000000000000000004A /* configs */ = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000048, AA0000000000000000000049, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		AA0000000000000000000003 /* VatraKit */ = {isa = XCLocalSwiftPackageReference; relativePath = ../Packages/VatraKit;};
 		AA000000000000000000001C /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;};
 		AA000000000000000000001D /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;};
@@ -38,7 +65,7 @@
 		AA0000000000000000000022 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;};
 		AA0000000000000000000023 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AA0000000000000000000009, AA000000000000000000000B, AA000000000000000000000D, ); runOnlyForDeploymentPostprocessing = 0;};
 		AA0000000000000000000011 /* VatraWatch */ = {isa = PBXNativeTarget; buildConfigurationList = AA0000000000000000000024; buildPhases = (AA0000000000000000000021, AA0000000000000000000023, AA0000000000000000000022, ); buildRules = ( ); dependencies = (); fileSystemSynchronizedGroups = (AA0000000000000000000018, AA0000000000000000000019, ); name = VatraWatch; packageProductDependencies = (AA0000000000000000000008, AA000000000000000000000A, AA000000000000000000000C, ); productName = VatraWatch; productReference = AA000000000000000000000E; productType = "com.apple.product-type.application";};
-		AA0000000000000000000010 /* Project */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; }; buildConfigurationList = AA0000000000000000000025; developmentRegion = ro; hasScannedForEncodings = 0; knownRegions = (ro, en, Base, ); mainGroup = AA000000000000000000001B; minimizedProjectReferenceProxies = 1; packageReferences = (AA0000000000000000000003, ); preferredProjectObjectVersion = 77; productRefGroup = AA000000000000000000001A; projectDirPath = ""; projectRoot = ""; targets = (AA0000000000000000000020, AA0000000000000000000011, );};
+		AA0000000000000000000010 /* Project */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = {AA0000000000000000000045 = {TestTargetID = AA0000000000000000000020; }; }; }; buildConfigurationList = AA0000000000000000000025; developmentRegion = ro; hasScannedForEncodings = 0; knownRegions = (ro, en, Base, ); mainGroup = AA000000000000000000001B; minimizedProjectReferenceProxies = 1; packageReferences = (AA0000000000000000000003, ); preferredProjectObjectVersion = 77; productRefGroup = AA000000000000000000001A; projectDirPath = ""; projectRoot = ""; targets = (AA0000000000000000000020, AA0000000000000000000011, AA0000000000000000000045, );};
 		AA0000000000000000000026 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;

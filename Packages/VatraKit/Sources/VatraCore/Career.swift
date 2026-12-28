@@ -66,7 +66,7 @@ public struct Career: Sendable {
     private mutating func mark(_ m: Mark) { marks.append((m, hours)) }
 
     /// Ce face jucătorul în tabără.
-    private mutating func manage() {
+    public mutating func manage() {
         let d = GameData.shared
         if save.campChestReady { let i = save.campChest(seed: rng.next()); save.apply(Reward.item(i)); save.campChestOpened() }
         func worth(_ i: Item) -> Double { Double(i.power) + Double(i.rarity.rank) * 1.2 }

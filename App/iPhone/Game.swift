@@ -56,6 +56,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     private var held = Input(), written: SaveGame?, gateTold = false, tideTold = false, fromPause = false, repeatT = 0.0, menuDir = (0, 0)
     private(set) var frozen = false
     let demo: String?
+    private(set) var auto: AutoPlay?
 
     init() {
         let args = ProcessInfo.processInfo.arguments
@@ -74,7 +75,8 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         if let demo { startDemo(demo, zone: arg("-zona") ?? "galerii") } else { dirty = true; flush(); link.activate(); IconCache.warmUp() }
         hasSnapshot = store.readSnapshot() != nil
         haptics.prepare(); PadMenu.shared.feedback = { [weak self] in self?.haptics.tap() }
-        if arg("-auto") == "tutorial" { startTutorial() } // pornire directă, folosită de testul din CI
+        // pornire directă și joc automat, folosite de probele din CI
+        if let n = arg("-auto"), demo == nil { if n == "tutorial" { startTutorial() } else { auto = AutoPlay.start(n, self) } }
         for n in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
             NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.sleep() } }
         }
@@ -112,6 +114,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         if composer.consumeHitStop(dt) { composer.update(dt * 0.12, sim) } else {
             let n = dt > 1.0 / 45 ? 2 : 1
             for k in 0..<n { var i = held; if k > 0 { i.roll = false; i.potion = false; i.relic = nil; i.interact = false }; sim.step(dt / Double(n), i) }
+            if let auto, sim.mode != .camp, playing { for _ in 0..<n * AutoPlay.speed where sim.outcome == .running { sim.step(dt / Double(n), auto.input(sim, dt / Double(n))) } }
             held = Input()
             let ev = sim.drainEvents()
             composer.consume(ev, sim)

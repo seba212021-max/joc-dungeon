@@ -1,0 +1,66 @@
+import Foundation
+import VatraCore
+
+/// Proba automată din CI pentru ceas: arene jucate singure și legătura cu telefonul. Pornește doar cu `-auto <nume>` și scrie în `proba.txt`.
+@MainActor final class WatchAuto {
+    static let speed = 8
+    private unowned let game: WatchGame
+    private var bot = Bot(seed: 3, skill: 0.85)
+    private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("proba.txt")
+    init(_ g: WatchGame) { game = g }
+    static func start(_ name: String, _ g: WatchGame) -> WatchAuto? {
+        guard ["tur", "legatura", "offline"].contains(name) else { return nil }
+        try? Data().write(to: file)
+        let a = WatchAuto(g)
+        Task { @MainActor in
+            await a.wait(2); a.state("pornire")
+            switch name { case "tur": await a.tour(); case "legatura": await a.linked(); default: await a.offline() }
+            a.state("stare"); a.log("GATA \(name)")
+        }
+        return a
+    }
+    func input(_ s: GameSim, _ dt: Double) -> Input { bot.input(s, dt) }
+    private func log(_ t: String) {
+        NSLog("VATRA proba: %@", t)
+        guard let h = try? FileHandle(forWritingTo: Self.file) else { return }
+        h.seekToEndOfFile(); h.write(Data((t + "\n").utf8)); try? h.close()
+    }
+    private func state(_ n: String) { log("\(n): " + game.view.digest) }
+    private func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
+    private func until(_ limit: Double, _ f: () -> Bool) async -> Bool {
+        let t = Date(); while Date().timeIntervalSince(t) < limit { if f() { return true }; await wait(0.2) }; return f()
+    }
+    @discardableResult private func arena(floors: Int = 0) async -> Bool {
+        let t = Date(), name = game.deep ? "adânc" : "\(game.zone) \(game.difficulty) \(game.threat)"; game.startArena()
+        guard await until(120, { self.game.screen == .arena }) else { log("EROARE arena \(name) nu a pornit"); return false }
+        let ended = await until(300) { self.game.screen == .result || (floors > 0 && (self.game.scene?.sim.mission.floor ?? 0) > floors) }
+        if !ended { log("EROARE arena \(name) neterminată, val \(game.scene?.sim.wave ?? 0)") }
+        if game.screen != .result { game.abandon(); _ = await until(10) { self.game.screen == .result } }
+        await wait(1); let r = game.result
+        log("arena \(name): \(r?.won == true ? "reușită" : "pierdută"), \(Int(r?.time ?? 0)) s de joc în \(Int(Date().timeIntervalSince(t))) s, de trimis \(game.unsent)")
+        game.screen = .menu; await wait(0.5); return r?.won == true
+    }
+    /// Toate zonele de pe ceas, câteva etaje din Adânc, echipare și cufăr.
+    private func tour() async {
+        game.useForTest(DemoSave.make("renastere")); state("salvare avansată"); var lost = 0
+        for z in game.openZones { game.zone = z; game.chosen = "scanteie"; game.threat = 1; if await !arena() { lost += 1 } }
+        game.deep = true; if await !arena(floors: 6) { lost += 1 }; game.deep = false
+        if lost > 5 { log("EROARE \(lost) arene pierdute") }
+        shop(); state("după arene")
+    }
+    private func shop() {
+        let c = game.view.coins, n = game.view.inventory.count
+        if c >= game.chestPrice { game.buyChest(); if game.view.inventory.count != n + 1 || game.view.coins != c - game.chestPrice { log("EROARE cufărul nu a ajuns în inventar") } }
+        if let i = game.view.inventory.last { game.equip(i); if !game.view.isEquipped(i) { log("EROARE obiectul nu s-a echipat") } }
+    }
+    private func linked() async {
+        if await !until(150, { self.game.fromPhone }) { log("EROARE progresul nu a venit de la telefon"); return }
+        state("primit de la telefon"); await arena(); shop()
+        if await until(120, { self.game.unsent == 0 }) { log("telefonul a confirmat tot") } else { log("EROARE au rămas netrimise \(game.unsent)") }
+    }
+    /// Telefonul e oprit: ce se câștigă rămâne pe ceas și pleacă la întoarcerea lui.
+    private func offline() async {
+        await arena(); log("netrimise cu telefonul oprit: \(game.unsent)"); if game.unsent == 0 { log("EROARE nu mai așteaptă nimic") }
+        if await until(420, { self.game.unsent == 0 }) { log("telefonul a confirmat tot"); await wait(4) } else { log("EROARE au rămas netrimise \(game.unsent)") }
+    }
+}

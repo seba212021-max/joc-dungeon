@@ -156,7 +156,7 @@ struct MapView: View {
                 GeometryReader { g in
                     ScrollViewReader { r in
                         ScrollView(showsIndicators: false) { depths(CGSize(width: g.size.width, height: max(g.size.height * 2, 620))) }.softEdges(12)
-                            .onAppear { r.scrollTo(zone, anchor: .center) }.onChange(of: zone) { _, z in withAnimation(.easeInOut(duration: 0.3)) { r.scrollTo(z, anchor: .center) } }
+                            .task(id: zone) { try? await Task.sleep(nanoseconds: 60_000_000); withAnimation(.easeInOut(duration: 0.3)) { r.scrollTo("reper-" + zone, anchor: .center) } }
                     }
                 }.padding(5).background(ArtFrame(.inset)).frame(maxWidth: .infinity)
                 details.frame(width: Style.wide ? 330 : 276).slab(12)
@@ -181,7 +181,7 @@ struct MapView: View {
         ZStack {
             Image(uiImage: IconCache.depths(w, h)).interpolation(.none)
             // repere pentru derulare, câte unul la fiecare zonă
-            VStack(spacing: 0) { ForEach(d.zones) { z in Color.clear.frame(maxHeight: .infinity).id(z.id) } }
+            VStack(spacing: 0) { ForEach(d.zones) { z in Color.clear.frame(maxHeight: .infinity).id("reper-" + z.id) } }
             ForEach(Array(d.zones.enumerated()), id: \.element.id) { k, z in node(k, z, s) }
         }.frame(width: s.width, height: s.height).clipped()
     }

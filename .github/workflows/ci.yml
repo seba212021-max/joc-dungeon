@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths-ignore: ['**.md']
   workflow_dispatch:
+    inputs:
+      doar_proba: { description: 'Rulează doar proba jucată', type: boolean, default: false }
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -11,6 +13,7 @@ permissions:
   contents: write
 jobs:
   logica:
+    if: ${{ !inputs.doar_proba }}
     runs-on: ubuntu-latest
     container: swift:6.2-noble
     steps:
@@ -18,6 +21,7 @@ jobs:
       - run: swift test -c release -Xswiftc -enable-testing --parallel
         working-directory: Packages/VatraKit
   aplicatii:
+    if: ${{ !inputs.doar_proba }}
     runs-on: macos-26
     timeout-minutes: 75
     env:
@@ -43,7 +47,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturi, path: capturi }
+  # aplicațiile reale, jucate singure de la prima pornire până la renaștere, plus sincronizarea cu ceasul
+  proba:
+    runs-on: macos-26
+    timeout-minutes: 110
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build simulator + atingeri
+        run: |
+          set -o pipefail
+          xcodebuild -project App/Vatra.xcodeproj -scheme Proba -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | tee build-proba.log | grep -E 'error:|BUILD|\*\*' || { tail -60 build-proba.log; exit 1; }
+      - name: Joacă singur
+        run: scripts/ci-play.sh build/sim proba
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: proba, path: proba }
   ipa:
+    if: ${{ !inputs.doar_proba }}
     runs-on: macos-26
     timeout-minutes: 30
     env:
@@ -64,7 +86,7 @@ jobs:
         with: { name: ipa, path: 'JocDungeon.ipa*' }
   publicare:
     if: github.ref == 'refs/heads/main'
-    needs: [logica, aplicatii, ipa]
+    needs: [logica, aplicatii, proba, ipa]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}

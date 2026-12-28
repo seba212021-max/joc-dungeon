@@ -63,6 +63,8 @@ final class ArenaScene: SKScene {
     weak var game: WatchGame?
     var asleep = false { didSet { isPaused = asleep; last = 0; stick = .zero } }
     var frozen = false
+    /// Cine joacă în locul degetelor, în probele automate.
+    var driver: ((GameSim, Double) -> Input)?
     // comenzi venite din gesturi și din coroană
     var stick = Vec2.zero, target: Vec2?, fire: Int??
     private let world = SKNode(), eye = SKCameraNode(), marker = SKShapeNode()
@@ -113,6 +115,7 @@ final class ArenaScene: SKScene {
         if stick.length < 0.05 { i.moveTarget = target; if let t = target, t.distance(sim.hero.pos) < 0.25 { target = nil } } else { target = nil }
         if let f = fire { if let r = f { i.relic = r } else { i.roll = true }; fire = nil }
         for k in 0..<2 { sim.step(dt / 2, i); if k == 0 { i.roll = false; i.relic = nil } }
+        if let driver { for _ in 0..<2 * WatchAuto.speed where sim.outcome == .running { sim.step(dt / 2, driver(sim, dt / 2)) } }
         let ev = sim.drainEvents()
         ev.forEach(effect)
         draw(dt)

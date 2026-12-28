@@ -31,6 +31,7 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
     private var state: WatchState, player: SoundPlayer?, xp = 0, coins = 0, bankT = 0.0, loadToken = 0, resent = Date.distantPast
     private let store: SaveStore, disk = DispatchQueue(label: "vatra.ceas.salvare", qos: .utility)
     let demo: String?
+    private(set) var auto: WatchAuto?
 
     init() {
         let a = ProcessInfo.processInfo.arguments
@@ -48,7 +49,11 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
         link.pending = { [weak self] in self?.state.pending ?? [] }
         link.onSave = { [weak self] in self?.receive($0) }
         if let demo { startDemo(demo) } else { persist(); link.activate(); applySound() }
+        if demo == nil, let k = a.firstIndex(of: "-auto"), k + 1 < a.count { auto = WatchAuto.start(a[k + 1], self) } // probele din CI
     }
+    /// Pentru probe: a venit deja progresul de la telefon? Și un progres avansat pus direct.
+    var fromPhone: Bool { state.base.revision > 0 }
+    func useForTest(_ s: SaveGame) { state.base = s; changed() }
 
     // MARK: Progres
     /// Evenimentele pleacă spre telefon abia după ce sunt sigure pe disc: un număr de ordine nu se refolosește niciodată.
@@ -122,6 +127,7 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
                 guard token == self.loadToken else { return }
                 let s = last?.descend() ?? GameSim(mode: .arena, mission: m, loadout: l, tuning: .watch()); s.ownedRelics = owned; s.knownCombos = combos; s.knownSecrets = secrets
                 let sc = ArenaScene(sim: s, art: art); sc.game = self
+                if let a = self.auto { sc.driver = { [weak a] s, dt in MainActor.assumeIsolated { a?.input(s, dt) ?? Input() } } }
                 self.scene = sc; self.hud = ArenaHUD(waves: m.kind == .adancul ? (m.isBossFloor ? 1 : 2) : GameData.shared.watch.waves.count)
                 if m.kind == .adancul { self.say(m.isBossFloor ? "Boss" : "Etajul \(m.floor)") }
                 self.screen = .arena; self.play(.start)
