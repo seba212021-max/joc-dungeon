@@ -480,6 +480,19 @@ public final class SceneComposer {
     private func camp(_ s: GameSim, _ put: (Int, Affine, F4, F4) -> Void, _ add: inout [FXVertex], _ lights: inout [PointLight]) {
         let one = F4(1, 1, 1, 0), z = F4.zero, n = campStage
         put(lib.mesh("cort"), .move(w3(GameSim.campTent)) * .rotY(0.785), one, z); lights.append(PointLight(w3(GameSim.campTent, 0.8) + F3(0.7, 0, 0.7), radius: 2.8, color: F3(1, 0.7, 0.35), intensity: 0.9))
+        // fiecare zonă terminată aprinde o rună lângă vatră și întinde o ghirlandă în culoarea ei
+        let ids = ["galerii", "cisterne", "ocna", "forja", "bolta"], posts = GameSim.campDecor.compactMap { d -> F3? in if case .lantern = d.kind { return w3(d.pos, 1.95) }; return nil }
+        if let h = s.props.first(where: { $0.kind == .hearth }) {
+            for k in 0..<5 {
+                let a = Float(k) * 1.2566 + 0.5, c = Theme.of(ids[k]).accent, on = k < n, q = w3(h.pos, 0.05) + F3(cos(a), 0, sin(a)) * 2.0, e: Float = 0.5, g = c * c
+                quadUV(&add, q + F3(-e, 0, -e), q + F3(e, 0, -e), q + F3(e, 0, e), q + F3(-e, 0, e), F4(g.x, g.y, g.z, on ? 0.95 : 0.16), FX.sigil, v0: -1, v1: 1, z: Float(k % 3), w: on ? time * 0.5 : 0.3)
+                if on { put(lib.mesh("d_runa1"), .move(q + F3(0, 0.42 + 0.05 * sin(time * 1.8 + a), 0)) * .rotY(0.785 + 0.5 * sin(time * 0.6 + a)) * .scale(0.8), F4(g.x, g.y, g.z, 0.25), z); if rng.chance(0.05) { mote(q + F3(r(-0.2, 0.2), 0.1, r(-0.2, 0.2)), c, size: 0.05, life: 1.4, up: 0.9) } }
+            }
+        }
+        for (k, l) in [(0, 1), (0, 2), (1, 3), (2, 4), (4, 3)].enumerated() where k < n && l.0 < posts.count && l.1 < posts.count {
+            let a = posts[l.0], b = posts[l.1], c = Theme.of(ids[k]).accent, d = b - a, m = max(4, Int(length(d) / 0.46)), turn = Affine.rotY(atan2(-d.z, d.x))
+            for i in 0...m { let u = Float(i) / Float(m), sag = -0.62 * 4 * u * (1 - u), p = mix(a, b, u) + F3(0, sag, 0), v: Float = i % 2 == 0 ? 1 : 0.62; put(lib.mesh("fanion"), .move(p) * turn * .rotX(0.16 * sin(time * 2.2 + Float(i) * 0.8)), F4(0.05 + 1.0 * c.x * c.x * v, 0.04 + 1.0 * c.y * c.y * v, 0.05 + 1.0 * c.z * c.z * v, 0), z) }
+        }
         for (k, d) in GameSim.campDecor.enumerated() {
             let p = w3(d.pos), done = k < n, t = Affine.move(p)
             switch d.kind {

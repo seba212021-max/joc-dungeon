@@ -78,6 +78,7 @@ extension ModelLibrary {
         }
         single("felinar", 9, 40, 9, 0.052) { b in b.box(3, 0, 3, 5, 1, 5, iron); b.box(4, 2, 4, 4, 30, 4, dark); b.box(4, 31, 4, 8, 31, 4, dark); b.box(7, 29, 4, 7, 30, 4, iron); b.box(6, 28, 3, 8, 28, 5, gold); b.box(6, 24, 3, 8, 27, 5, Vox(0xFFCE6A, 1)); b.box(6, 23, 3, 8, 23, 5, gold) }
         // soclu de trofeu, gol la început
+        single("fanion", 9, 11, 2, 0.034, pivot: F3(4.5, 11, 1)) { b in for y in 0..<11 { let w = (y + 1) / 2; if y == 10 { b.box(0, 10, 0, 8, 10, 1, Vox(0xF4E2B8)) } else { b.box(4 - min(4, w), y, 0, 4 + min(4, w), y, 1, Vox(0xF2F2F2, 0, .cloth)) } } }
         single("soclu", 22, 13, 22, 0.052) { b in b.box(0, 0, 0, 21, 2, 21, Vox(0x6A6672)); b.box(2, 3, 2, 19, 9, 19, Vox(0x837C8A)); b.box(1, 10, 1, 20, 12, 20, Vox(0x948C9A)); b.speckle(Vox(0x5E5866), 0.12); for f in 0..<2 { for k in 7...14 { let p = f == 0 ? (k, 19) : (19, k); b[p.0, 6, p.1] = gold; if k == 10 || k == 11 { b[p.0, 7, p.1] = gold; b[p.0, 5, p.1] = gold } } } }
         single("cupa_apa", 20, 14, 20, 0.052) { b in for y in 0..<12 { let r: Float = y < 6 ? 2.6 : 4 + Float(y - 6) * 1.2; b.plate(10, 10, y, r, Vox(0x7FA8B8)) }; b.plate(10, 10, 11, 8, Vox(0x4CC8F0, 0.7)); b.paint(Vox(0xD8F8FF, 0.8)) { x, y, z in y == 11 && hash(x / 2, z / 2) > 0.7 && abs(x - 10) < 7 && abs(z - 10) < 7 } }
 
