@@ -16,3 +16,9 @@
 | **3 reveniri pe misiune** pe telefon; prada rămâne și la eșec | Presiune fără pedeapsă |
 | **Ușurința pe ceas** vine din `watch.json`, nu din cod separat | Aceeași simulare, alte valori |
 | **Repo public** | Minute macOS gratuite și descărcare fără autentificare |
+| **Controale desenate în UIKit**, meniuri în SwiftUI | Atingeri simultane citite direct, fără întârzierea gesturilor SwiftUI |
+| **Fundalul arenei de pe ceas se randează o singură dată**, sprite-urile înainte de luptă | În timpul luptei ceasul doar mută imagini, la 30 fps |
+| **Pe ceas: atingere = mergi acolo, tragere = joystick**; poțiunea se bea singură | Un singur buton mare, ales din coroană |
+| **XP-ul și monedele de pe ceas se trimit în pachete** (cel mult la 15 s), obiectele imediat | Mai puține mesaje și baterie, fără pierderi la închidere |
+| **Build-ul se publică în GitHub Releases** numai după teste și capturi | Scripturile iau mereu ultimul build reușit, cu sumă SHA-256 |
+| **`VATRA_ID`** într-un singur loc în proiect | Cine semnează cu alt Apple ID schimbă un singur câmp |
