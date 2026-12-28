@@ -5,6 +5,7 @@ Citește PROGRESS.md întâi, apoi SPEC.md. Deciziile stau în DECISIONS.md. Tex
 ## Comenzi (Linux, prin Docker)
 - Teste (rapid, optimizat): `scripts/swift.sh test -c release -Xswiftc -enable-testing --parallel` (un singur test: adaugă `--filter NumeTest`)
 - Previzualizare imagini: `scripts/swift.sh run -c release vatra-tool preview out/`
+- Verificarea shaderelor: `scripts/check-shaders.sh`
 - Simulare echilibru: `scripts/swift.sh run -c release vatra-tool balance`
 
 ## macOS / CI

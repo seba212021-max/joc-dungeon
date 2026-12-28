@@ -12,21 +12,21 @@ struct HUDView: View {
                     Spacer()
                     HStack(spacing: 8) {
                         if !camp && game.sim.mode != .tutorial { lives(h.lives) }
-                        CoinLabel(h.coins).padding(.horizontal, 10).frame(height: 40).background(RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.45)))
-                        icon("backpack.fill", "Inventar", badge: game.save.inventory.contains(where: \.isNew) || game.save.runePointsFree > 0) { game.panel = .inventory }
-                        icon(camp ? "gearshape.fill" : "pause.fill", camp ? "Setări" : "Pauză", badge: false) { game.panel = camp ? .settings : .pause }
+                        CoinLabel(h.coins, size: 15).padding(.horizontal, 14).frame(height: 40).background(ArtFrame(.capsule)).bump(h.coins, 1.1)
+                        icon("tolba", "Inventar", badge: game.save.inventory.contains(where: \.isNew) || game.save.runePointsFree > 0) { game.panel = .inventory }
+                        icon(camp ? "rotita" : "pauza", camp ? "Setări" : "Pauză", badge: false) { game.panel = camp ? .settings : .pause }
                     }
                 }
                 Spacer()
             }
             VStack(spacing: 6) {
-                Spacer().frame(height: 44) // sub rândul de sus, ca să nu acopere viețile și monedele
-                if let b = h.boss { BossBar(b: b) } else if !h.objective.isEmpty { Text(h.objective).font(.chunky(14)).padding(.horizontal, 12).padding(.vertical, 6).background(Capsule().fill(.black.opacity(0.5))) }
+                Spacer().frame(height: 48) // sub rândul de sus, ca să nu acopere viețile și monedele
+                if let b = h.boss { BossBar(b: b) } else if !h.objective.isEmpty { Text(h.objective).font(.chunky(13)).framed(.plate, h: 16, v: 7).bump(h.objective, 1.08) }
                 if let t = h.tutorial { TutorialCard(text: t) }
-                if let d = h.dps { Text("\(d) daune pe secundă").font(.chunky(16)).foregroundStyle(Color.gold).padding(8).background(RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.5))) }
+                if let d = h.dps { Text("\(d) daune pe secundă").font(.chunky(16)).foregroundStyle(Color.gold).framed(.plate, h: 14, v: 8) }
                 if let b = game.banner {
-                    VStack(spacing: 2) { Text(b.title).font(.chunky(32, .black)).foregroundStyle(Color.ember); Text(b.subtitle).font(.chunky(15, .semibold)) }
-                        .shadow(color: .black, radius: 4).padding(.top, 8).transition(.scale(scale: 0.8).combined(with: .opacity))
+                    VStack(spacing: 3) { CarvedTitle(b.title, 34); RuneDivider(); Text(b.subtitle).font(.chunky(15, .semibold)).shadow(color: .black, radius: 2).shadow(color: .black, radius: 3) }
+                        .padding(.top, 6).transition(.scale(scale: 0.8).combined(with: .opacity))
                 }
                 Spacer()
             }.allowsHitTesting(false)
@@ -34,7 +34,7 @@ struct HUDView: View {
                 Spacer().frame(height: 84)
                 ForEach(game.toasts) { t in
                     HStack(spacing: 7) { if let i = t.icon { Image(uiImage: i).resizable().scaledToFit().frame(width: 26, height: 26) }; Text(t.text).font(.chunky(13)).foregroundStyle(t.color) }
-                        .padding(.horizontal, 9).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 7).fill(.black.opacity(0.6))).transition(.move(edge: .leading).combined(with: .opacity))
+                        .framed(.plate, h: 11, v: 6).transition(.move(edge: .leading).combined(with: .opacity))
                 }
                 Spacer()
             }.frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false)
@@ -42,38 +42,46 @@ struct HUDView: View {
         .foregroundStyle(.white).padding(.top, 10).padding(.horizontal, 8)
     }
     private func lives(_ n: Int) -> some View {
-        HStack(spacing: 3) { ForEach(0..<GameData.shared.progression.hero.lives, id: \.self) { k in Image(systemName: "flame.fill").font(.system(size: 15, weight: .black)).foregroundStyle(k < n ? Color.ember : .white.opacity(0.2)) } }
-            .padding(.horizontal, 10).frame(height: 40).background(RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.45))).accessibilityLabel("Vieți: \(n)")
+        HStack(spacing: 2) { ForEach(0..<GameData.shared.progression.hero.lives, id: \.self) { k in Symbol("viata", 24).saturation(k < n ? 1 : 0).opacity(k < n ? 1 : 0.28) } }
+            .padding(.horizontal, 13).frame(height: 40).background(ArtFrame(.capsule)).bump(n, 1.2).accessibilityElement(children: .ignore).accessibilityLabel("Vieți: \(n)")
     }
     private func icon(_ s: String, _ label: String, badge: Bool, _ f: @escaping () -> Void) -> some View {
-        Button(action: f) { Image(systemName: s).font(.system(size: 18, weight: .bold)).frame(width: 46, height: 40).background(RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.5))).overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.25), lineWidth: 1.5)) }
-            .overlay(alignment: .topTrailing) { if badge { Circle().fill(Color.gold).frame(width: 11, height: 11).offset(x: 3, y: -3) } }.accessibilityLabel(label)
+        Button(action: f) { Symbol(s, 27).frame(width: 44, height: 44).background(ArtFrame(.stone)).contentShape(Rectangle()) }.buttonStyle(CellButton())
+            .overlay(alignment: .topTrailing) { if badge { Rectangle().fill(Color.gold).frame(width: 9, height: 9).overlay(Rectangle().stroke(Color.ink, lineWidth: 1.5)).rotationEffect(.degrees(45)).offset(x: 2, y: -2) } }.accessibilityLabel(label)
     }
 }
 private struct VitalsView: View {
     var h: HUDState, camp: Bool
+    private var low: Bool { h.hp / h.maxHP < 0.3 }
     var body: some View {
-        HStack(spacing: 9) {
-            Text("\(h.level)").font(.chunky(18, .black)).foregroundStyle(Color.ink).frame(width: 40, height: 40).background(RoundedRectangle(cornerRadius: 7).fill(Color.ember)).accessibilityLabel("Nivel \(h.level)")
-            VStack(alignment: .leading, spacing: 4) {
-                Meter(value: h.hp / h.maxHP, color: h.hp / h.maxHP < 0.3 ? .blood : Color(red: 0.9, green: 0.32, blue: 0.3), height: 19)
-                    .overlay { HStack(spacing: 6) { Text("\(Int(h.hp.rounded(.up))) / \(Int(h.maxHP.rounded(.up)))"); if h.shield > 0 { Label("\(Int(h.shield))", systemImage: "shield.fill") } }.font(.chunky(12)).shadow(color: .black, radius: 1) }
-                if camp { Meter(value: h.levelProgress, color: .gold, height: 9) } else { Meter(value: h.essence, color: .sky, height: 9) }
-            }.frame(width: 176)
+        HStack(spacing: 6) {
+            Disc(radius: 25).overlay(Text("\(h.level)").font(.carved(17)).foregroundStyle(.white).shadow(color: .black, radius: 1)).bump(h.level, 1.35).accessibilityElement(children: .ignore).accessibilityLabel("Nivel \(h.level)")
+            VStack(alignment: .leading, spacing: 3) {
+                Meter(value: h.hp / h.maxHP, accent: .blood, height: 22).frame(width: 178)
+                    .overlay { HStack(spacing: 5) { Text("\(Int(h.hp.rounded(.up))) / \(Int(h.maxHP.rounded(.up)))").monospacedDigit(); if h.shield > 0 { Symbol("scut", 16); Text("\(Int(h.shield))") } }.font(.chunky(12)).shadow(color: .black, radius: 1).shadow(color: .black, radius: 1) }
+                    .overlay { if low { ArtFrame(.selected).colorMultiply(.blood).phaseAnimator([0.25, 1]) { v, o in v.opacity(o) } animation: { _ in .easeInOut(duration: 0.5) } } }
+                    .bump(Int(h.hp), 1.03)
+                HStack(spacing: 3) { Meter(value: camp ? h.levelProgress : h.essence, accent: camp ? .ember : .sky, height: 14).frame(width: 136); Symbol(camp ? "stea" : "esenta", 18) }
+            }
         }
     }
 }
 private struct BossBar: View {
     var b: HUDState.Boss
     var body: some View {
-        VStack(spacing: 3) {
-            Text(b.name).font(.chunky(17, .black)).shadow(color: .black, radius: 2)
-            Meter(value: b.hp, color: .blood, height: 14).overlay { HStack(spacing: 0) { ForEach(0..<3) { k in Rectangle().fill(.clear).overlay(alignment: .trailing) { if k < 2 { Rectangle().fill(.black.opacity(0.7)).frame(width: 2) } } } } }.frame(width: 290)
-        }
+        HStack(spacing: -6) {
+            Disc(radius: 27, accent: .blood).overlay(Image(uiImage: IconCache.portrait(b.id)).resizable().scaledToFit().frame(width: 38, height: 38).clipShape(Circle())).bump(b.phase, 1.3).zIndex(1)
+            VStack(spacing: 1) {
+                Text(b.name).font(.carved(16)).foregroundStyle(.white).shadow(color: .black, radius: 1).shadow(color: .black, radius: 2)
+                Meter(value: b.hp, accent: .blood, height: 20).frame(width: 268)
+                    // cele două praguri de fază: rombul se aprinde când a fost trecut
+                    .overlay { GeometryReader { g in ForEach(1..<3) { k in Rectangle().fill(b.phase >= k ? Color.ember : Color.ink).frame(width: 9, height: 9).overlay(Rectangle().stroke(Color.gold, lineWidth: 1.5)).rotationEffect(.degrees(45)).position(x: g.size.width * (1 - CGFloat(k) / 3), y: g.size.height / 2) } } }
+            }
+        }.accessibilityElement(children: .ignore).accessibilityLabel("\(b.name), faza \(b.phase + 1), viață \(Int(b.hp * 100))%")
     }
 }
 private struct TutorialCard: View {
     @EnvironmentObject var game: Game
     var text: String
-    var body: some View { Text(text).font(.chunky(18)).multilineTextAlignment(.center).padding(.horizontal, 18).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 10).fill(Color.ink.opacity(0.85)).overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.ember, lineWidth: 2))).animation(.default, value: text) }
+    var body: some View { Text(text).font(.chunky(18)).multilineTextAlignment(.center).framed(.panel, h: 26, v: 14).animation(.default, value: text) }
 }

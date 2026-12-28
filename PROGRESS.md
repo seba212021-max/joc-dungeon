@@ -11,3 +11,13 @@
 ## Cum se verifică
 - CI pune capturile pe ramura `capturi` (`git fetch origin capturi && git show origin/capturi:iphone-01-tabara.png > a.png`).
 - Scenele de captură: argumentul `-demo` (iPhone: titlu, tabara, lupta, boss, inventar, fierar, negustor, harta, setari, pauza, rezultat; ceas: meniu, arena, arena2, echipament, rezultat).
+
+## Enchanted Redesign (vezi ART.md)
+- [x] E1. Lupta din Galerii și HUD-ul nou: în cod, previzualizate local; de confirmat pe capturile din CI
+- [ ] E2. Lume, materiale, lumină: scrise pentru toate zonele, de finisat după capturi
+- [ ] E3. Personaje, arme, VFX: scrise, de finisat după capturi
+- [ ] E4. Meniuri: componentele comune sunt noi; urmează inventarul cu erou 3D, fierarul, negustorul, harta ilustrată, titlul
+- [ ] E5. Ceasul
+- [ ] E6. Optimizare, comparația finală, build publicat
+
+Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-tool ui <dosar> <lățime> <înălțime> <dreapta> <jos>`.

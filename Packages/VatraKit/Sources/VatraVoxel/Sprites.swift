@@ -76,4 +76,3 @@ public enum Sprites {
         return (SoftwareRenderer.render(f, chunks: chunks, width: W, height: H), c)
     }
 }
-public extension Theme { static func fogColor(_ zone: String) -> (Double, Double, Double) { let f = of(zone).fog; return (Double(f.x.squareRoot()), Double(f.y.squareRoot()), Double(f.z.squareRoot())) } }

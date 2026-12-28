@@ -63,6 +63,9 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         sound.start(); updateMusic()
     }
 
+    /// Câte zone au fost terminate măcar o dată: tabăra crește cu fiecare.
+    private var campStage: Int { GameData.shared.zones.filter { z in save.completed.keys.contains { $0.hasPrefix(z.id + "-") } }.count }
+
     // MARK: Cadru
     var paused: Bool { screen != .playing || (panel != nil && sim.mode != .camp) }
     func tick(_ real: Double) {
@@ -74,6 +77,8 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         sound.update(dt)
         composer.cameraOffset = screen == .title ? F3(Float(cos(titleTime * 0.12)) * 1.6 - 0.8, 0, Float(sin(titleTime * 0.12)) * 1.6 - 2.2) : .zero
         titleTime += dt
+        if demo == nil { composer.campStage = campStage }
+        composer.framing = sim.mode == .camp ? .zero : SIMD2(-0.45, 0.4) // eroul stă puțin spre stânga-sus, departe de butoane
         if playing {
             PadMenu.shared.hide()
             // Apăsările scurte așteaptă următorul pas de simulare, ca să nu se piardă în oprirea de la lovituri.
@@ -142,7 +147,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         if save.level > before { levelUp(save.level - before) }
         touch()
     }
-    private func levelUp(_ n: Int) { sound.play(.levelUp); show("Nivel \(save.level)", "Ai \(Ro.count(n * GameData.shared.progression.runePointsPerLevel, "punct de rune nou", "puncte de rune noi"))") }
+    private func levelUp(_ n: Int) { sound.play(.levelUp); composer.celebrate(sim); show("Nivel \(save.level)", "Ai \(Ro.count(n * GameData.shared.progression.runePointsPerLevel, "punct de rune nou", "puncte de rune noi"))") }
     private func refreshHUD() {
         var h = HUDState()
         let s = sim, d = GameData.shared
@@ -273,7 +278,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     // MARK: Scene pentru capturi
     private func startDemo(_ name: String, zone: String) {
         settings.quality = 2
-        let world = ["lupta", "boss", "pauza"].contains(name) ? (name == "boss" ? "boss" : "lupta") : "tabara"
+        let world = name == "pauza" ? "lupta" : ["lupta", "boss", "cufar", "nivel", "vatra", "vindecare"].contains(name) || name.hasPrefix("efect-") || name.hasPrefix("relicva-") ? name : "tabara"
         let (s, c) = Demo.scene(world, zone: zone)
         sim = s; composer = c; composer.quality = .high
         screen = name == "titlu" ? .title : .playing

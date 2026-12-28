@@ -14,6 +14,12 @@ final class SaveTests: XCTestCase {
     func same(_ s: SaveGame) -> SaveGame { var s = s; if s.revision >= 10_000 { s.revision -= 10_000 }; return s }
     /// G5
     func testRoundTrip() throws { let st = SaveStore(directory: dir), s = full(); try st.write(s); XCTAssertEqual(try st.load(), s) }
+    /// Fișier scris de versiunea dinaintea redesignului: se deschide întreg, cu toate obiectele, runele și monedele.
+    func testSaveFromBeforeTheRedesignOpens() throws {
+        let src = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/salvare-1d4a8bd.dat"), st = SaveStore(directory: dir)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); try FileManager.default.copyItem(at: src, to: st.main)
+        let s = try st.load(); XCTAssertEqual(s.inventory.count, 23); XCTAssertEqual(s.xp, 5000); XCTAssertEqual(s.coins, 322); XCTAssertGreaterThan(s.runePointsSpent, 0)
+    }
     func testCorruptMainFallsBackToBackup() throws {
         let st = SaveStore(directory: dir); var s = full(); try st.write(s); let old = s; s.coins = 999; try st.write(s)
         XCTAssertEqual(try st.load().coins, 999)

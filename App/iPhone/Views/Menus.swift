@@ -16,7 +16,7 @@ struct TitleView: View {
                 if game.readOnly { Text("Progresul tău e făcut cu o versiune mai nouă a jocului. Instaleaz-o din nou: aici poți juca, dar nu se salvează nimic.").font(.chunky(13)).foregroundStyle(Color.gold).multilineTextAlignment(.center).frame(maxWidth: 460) }
                 HStack(spacing: 22) {
                     if game.save.tutorialDone { Text("Nivel \(game.save.level)"); CoinLabel(game.save.coins, size: 14) }
-                    Button { game.panel = .settings } label: { Label("Setări", systemImage: "gearshape.fill") }.frame(minHeight: 44)
+                    Button { game.panel = .settings } label: { HStack(spacing: 5) { Symbol("rotita", 22); Text("Setări") } }.frame(minHeight: 44)
                 }.font(.chunky(14)).foregroundStyle(.white.opacity(0.85)).padding(.bottom, 8)
             }
         }
@@ -138,7 +138,7 @@ struct MapView: View {
                     Text(open ? (done.map { "Terminată la amenințarea \($0)" } ?? "Neterminată") : "Termină zona dinainte").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.75))
                 }
                 Spacer(minLength: 0)
-                if !open { Image(systemName: "lock.fill") }
+                if !open { Symbol("lacat", 24) }
             }.padding(8).frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: 9).fill(LinearGradient(colors: [tint(t.wall).opacity(open ? 0.9 : 0.3), tint(t.fog)], startPoint: .leading, endPoint: .trailing)))
                 .overlay(RoundedRectangle(cornerRadius: 9).stroke(on ? .white : Color.edge, lineWidth: on ? 3 : 1.5))
@@ -153,7 +153,7 @@ struct MapView: View {
                 HStack(spacing: 8) {
                     ForEach(d.difficulties) { x in
                         let open = d.zones.contains { game.save.isUnlocked(zone: $0.id, difficulty: x.id) }
-                        Button { difficulty = x.id; if !game.save.isUnlocked(zone: zone, difficulty: x.id) { zone = d.zones.last { game.save.isUnlocked(zone: $0.id, difficulty: x.id) }?.id ?? zone } } label: { HStack(spacing: 4) { if !open { Image(systemName: "lock.fill").font(.caption) }; Text(x.name) } }
+                        Button { difficulty = x.id; if !game.save.isUnlocked(zone: zone, difficulty: x.id) { zone = d.zones.last { game.save.isUnlocked(zone: $0.id, difficulty: x.id) }?.id ?? zone } } label: { HStack(spacing: 4) { if !open { Symbol("lacat", 16) }; Text(x.name) } }
                             .buttonStyle(BlockButton(color: difficulty == x.id ? .ember : .edge, dark: difficulty == x.id, wide: true)).disabled(!open)
                     }
                 }

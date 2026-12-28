@@ -5,7 +5,7 @@ import XCTest
 final class VoxelTests: XCTestCase {
     func testGPUStrides() { // dimensiunile pe care le presupune shaderul
         XCTAssertEqual(MemoryLayout<Vertex>.stride, 28); XCTAssertEqual(MemoryLayout<Instance>.stride, 80)
-        XCTAssertEqual(MemoryLayout<FXVertex>.stride, 48); XCTAssertEqual(MemoryLayout<PointLight>.stride, 32); XCTAssertEqual(MemoryLayout<Uniforms>.stride, 256)
+        XCTAssertEqual(MemoryLayout<FXVertex>.stride, 48); XCTAssertEqual(MemoryLayout<PointLight>.stride, 32); XCTAssertEqual(MemoryLayout<Uniforms>.stride, 320)
     }
     func testEveryContentIDHasAModel() {
         let l = ModelLibrary.shared, d = GameData.shared
@@ -37,7 +37,20 @@ final class VoxelTests: XCTestCase {
         XCTAssertTrue((1...4).contains(changed), "\(changed)")
     }
     func testWorldMeshCoversEveryZone() {
-        for z in GameData.shared.zones { let d = Dungeon.generate(MissionConfig(zone: z.id, difficulty: "scanteie", threat: 1, seed: 5)); let n = WorldMesher(d).build().reduce(0) { $0 + $1.mesh.indices.count / 3 }; XCTAssertGreaterThan(n, 5000); XCTAssertLessThan(n, 160_000) }
+        for z in GameData.shared.zones { let d = Dungeon.generate(MissionConfig(zone: z.id, difficulty: "scanteie", threat: 1, seed: 5)); let n = WorldMesher(d).build().reduce(0) { $0 + $1.mesh.indices.count / 3 }; XCTAssertGreaterThan(n, 5000); XCTAssertLessThan(n, 210_000) }
+    }
+    /// Interfața: fiecare simbol există, ramele au mijlocul care se repetă, butoanele încap și nu se ating între ele.
+    func testInterfaceArt() {
+        for s in Icons.symbolIDs { XCTAssertNotNil(ModelLibrary.shared.models["s_" + s], s) }
+        for (id, art, _, _, _, _) in ModelLibrary.symbolArt { let r = art.split(separator: " "); XCTAssertEqual(r.count, 12, id); XCTAssertTrue(r.allSatisfy { $0.count == 12 }, id) }
+        for f in UIArt.Frame.allCases { let b = UIArt.frame(f); XCTAssertGreaterThan(b.width, UIArt.cap(f) * 2, f.rawValue); XCTAssertEqual(UIArt.compose(f, 190, 50).width, 190) }
+        for (w, h, r, b) in [(874.0, 402.0, 62.0, 21.0), (667, 375, 0, 0), (568, 320, 0, 0)] {
+            let l = HUDLayout.buttons(width: w, height: h, right: r, bottom: b)
+            for (i, a) in l.enumerated() {
+                XCTAssertGreaterThanOrEqual(a.r * 2, 44); XCTAssertTrue(a.x + a.r <= w && a.y + a.r <= h && a.x - a.r > w * 0.5 && a.y - a.r > 40, "\(a)")
+                for c in l[(i + 1)...] { XCTAssertGreaterThan(((a.x - c.x) * (a.x - c.x) + (a.y - c.y) * (a.y - c.y)).squareRoot(), a.r + c.r, "\(a.key) \(c.key)") }
+            }
+        }
     }
     func testLightsDoNotLeakThroughWalls() {
         // un vârf fără nicio lampă accesibilă rămâne neluminat

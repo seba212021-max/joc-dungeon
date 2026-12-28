@@ -3,13 +3,13 @@ import MetalKit
 import VatraCore
 import VatraVoxel
 
-/// Rendererul Metal: umbre, lume, instanțe, siluete, efecte, bloom și tonuri.
+/// Rendererul Metal: umbre, lume, contururi, instanțe, siluete, efecte, bloom și gradare.
 final class Renderer {
     let device: MTLDevice
     private let queue: MTLCommandQueue
-    private let main, shadow, ghost, blend, additive, bright, blur, compose: MTLRenderPipelineState
+    private let main, melting, line, shadow, ghost, blend, additive, bright, blur, compose: MTLRenderPipelineState
     private let depthWrite, depthRead, depthGreater: MTLDepthStencilState
-    private let textures: MTLTexture
+    private let colors, surfaces: MTLTexture
     private let libVertices, libIndices: MTLBuffer
     private var meshRange: [(vertex: Int, index: Int, count: Int)] = []
     private let frames = DispatchSemaphore(value: 3)
@@ -29,12 +29,15 @@ final class Renderer {
         guard let q = device.makeCommandQueue() else { throw Failure.unavailable("coada de comenzi") }
         queue = q
         let lib = try device.makeLibrary(source: Shaders.source, options: nil)
-        func fn(_ n: String) throws -> MTLFunction { guard let f = lib.makeFunction(name: n) else { throw Failure.unavailable(n) }; return f }
+        func fn(_ n: String, dissolve: Bool = false) throws -> MTLFunction {
+            let k = MTLFunctionConstantValues(); var on = dissolve; k.setConstantValue(&on, type: .bool, index: 0)
+            return try lib.makeFunction(name: n, constantValues: k)
+        }
         enum Mix { case off, alpha, add }
-        func pipe(_ v: String, _ f: String?, _ format: MTLPixelFormat, depth: Bool, samples: Int, _ mix: Mix = .off) throws -> MTLRenderPipelineState {
+        func pipe(_ v: String, _ f: String?, _ format: MTLPixelFormat, depth: Bool, samples: Int, _ mix: Mix = .off, dissolve: Bool = false) throws -> MTLRenderPipelineState {
             let d = MTLRenderPipelineDescriptor()
             d.label = f ?? v
-            d.vertexFunction = try fn(v); d.fragmentFunction = try f.map(fn)
+            d.vertexFunction = try fn(v); if let f { d.fragmentFunction = try fn(f, dissolve: dissolve) }
             d.rasterSampleCount = samples
             if format != .invalid { d.colorAttachments[0].pixelFormat = format }
             if depth { d.depthAttachmentPixelFormat = .depth32Float }
@@ -47,6 +50,8 @@ final class Renderer {
         }
         let hdr = MTLPixelFormat.rgba16Float, s = Self.samples
         main = try pipe("v_main", "f_main", hdr, depth: true, samples: s)
+        melting = try pipe("v_main", "f_main", hdr, depth: true, samples: s, dissolve: true)
+        line = try pipe("v_line", "f_line", hdr, depth: true, samples: s)
         ghost = try pipe("v_main", "f_ghost", hdr, depth: true, samples: s, .alpha)
         blend = try pipe("v_fx", "f_blend", hdr, depth: true, samples: s, .alpha)
         additive = try pipe("v_fx", "f_add", hdr, depth: true, samples: s, .add)
@@ -58,17 +63,23 @@ final class Renderer {
         depthWrite = try ds(.lessEqual, true); depthRead = try ds(.lessEqual, false); depthGreater = try ds(.greater, false)
 
         // texturi generate din cod, cu mip-uri făcute pe procesor
-        let n = Textures.size, td = MTLTextureDescriptor()
-        td.textureType = .type2DArray; td.pixelFormat = .r8Unorm; td.width = n; td.height = n; td.arrayLength = Layer.allCases.count; td.mipmapLevelCount = 5; td.usage = .shaderRead
-        guard let t = device.makeTexture(descriptor: td) else { throw Failure.unavailable("texturi") }
-        for (k, base) in Textures.all.enumerated() {
-            var px = base, w = n
-            for m in 0..<5 {
-                px.withUnsafeBytes { t.replace(region: MTLRegionMake2D(0, 0, w, w), mipmapLevel: m, slice: k, withBytes: $0.baseAddress!, bytesPerRow: w, bytesPerImage: w * w) }
-                if w > 1 { let h = w / 2; var o = [UInt8](repeating: 0, count: h * h); for y in 0..<h { for x in 0..<h { let a = Int(px[(y * 2) * w + x * 2]), b = Int(px[(y * 2) * w + x * 2 + 1]), c = Int(px[(y * 2 + 1) * w + x * 2]), d = Int(px[(y * 2 + 1) * w + x * 2 + 1]); o[y * h + x] = UInt8((a + b + c + d) / 4) } }; px = o; w = h }
+        func array(_ px: (Textures.Slice) -> [UInt8]) throws -> MTLTexture {
+            let n = Textures.size, td = MTLTextureDescriptor(), levels = 6
+            td.textureType = .type2DArray; td.pixelFormat = .rgba8Unorm; td.width = n; td.height = n; td.arrayLength = Textures.count; td.mipmapLevelCount = levels; td.usage = .shaderRead
+            guard let t = device.makeTexture(descriptor: td) else { throw Failure.unavailable("texturi") }
+            for (k, slice) in Textures.all.enumerated() {
+                var p = px(slice), w = n
+                for m in 0..<levels {
+                    p.withUnsafeBytes { t.replace(region: MTLRegionMake2D(0, 0, w, w), mipmapLevel: m, slice: k, withBytes: $0.baseAddress!, bytesPerRow: w * 4, bytesPerImage: w * w * 4) }
+                    guard w > 1 else { break }
+                    let h = w / 2; var o = [UInt8](repeating: 0, count: h * h * 4)
+                    for y in 0..<h { for x in 0..<h { for c in 0..<4 { let a = ((y * 2) * w + x * 2) * 4 + c, b = a + w * 4; o[(y * h + x) * 4 + c] = UInt8((Int(p[a]) + Int(p[a + 4]) + Int(p[b]) + Int(p[b + 4]) + 2) / 4) } } }
+                    p = o; w = h
+                }
             }
+            return t
         }
-        textures = t
+        colors = try array(\.color); surfaces = try array(\.surface)
 
         // toate modelele într-un singur buffer
         var v: [Vertex] = [], idx: [UInt32] = []
@@ -126,15 +137,15 @@ final class Renderer {
         // instanțe: întâi siluetele, apoi modelele
         var offset = 0
         let ptr = ib.contents().bindMemory(to: Instance.self, capacity: Self.maxInstances)
-        func upload(_ b: [Batch]) -> [(mesh: Int, start: Int, count: Int, shadow: Bool)] {
+        func upload(_ b: [Batch]) -> [(mesh: Int, start: Int, count: Int, shadow: Bool, melt: Bool)] {
             b.compactMap { b in
                 let n = min(b.instances.count, Self.maxInstances - offset); guard n > 0 else { return nil }
                 b.instances.withUnsafeBufferPointer { (ptr + offset).update(from: $0.baseAddress!, count: n) }
                 defer { offset += n }
-                return (b.mesh, offset, n, b.castsShadow)
+                return (b.mesh, offset, n, b.castsShadow, b.instances.contains { $0.fx.y > 0 })
             }
         }
-        let ghosts = upload(f.silhouettes), batches = upload(f.batches)
+        let ghosts = upload(f.silhouettes), lines = upload(f.outlines), batches = upload(f.batches)
         let fp = fb.contents().bindMemory(to: FXVertex.self, capacity: FXBudget.vertices)
         let nb = min(f.blended.count, FXBudget.vertices), na = min(f.additive.count, FXBudget.vertices - nb)
         if nb > 0 { f.blended.withUnsafeBufferPointer { fp.update(from: $0.baseAddress!, count: nb) } }
@@ -144,7 +155,7 @@ final class Renderer {
             e.setVertexBuffer(identity, offset: 0, index: 1)
             for i in f.chunks { if let c = chunkBuffers[i] { e.setVertexBuffer(c.vertices, offset: 0, index: 0); e.drawIndexedPrimitives(type: .triangle, indexCount: c.count, indexType: .uint32, indexBuffer: c.indices, indexBufferOffset: 0) } }
         }
-        func drawBatches(_ e: MTLRenderCommandEncoder, _ l: [(mesh: Int, start: Int, count: Int, shadow: Bool)]) {
+        func drawBatches(_ e: MTLRenderCommandEncoder, _ l: [(mesh: Int, start: Int, count: Int, shadow: Bool, melt: Bool)]) {
             for b in l {
                 let m = meshRange[b.mesh]
                 e.setVertexBuffer(libVertices, offset: m.vertex * MemoryLayout<Vertex>.stride, index: 0)
@@ -165,18 +176,21 @@ final class Renderer {
         let p = MTLRenderPassDescriptor()
         p.colorAttachments[0].texture = color; p.colorAttachments[0].resolveTexture = resolved
         p.colorAttachments[0].loadAction = .clear; p.colorAttachments[0].storeAction = .multisampleResolve
-        p.colorAttachments[0].clearColor = MTLClearColor(red: Double(u.fog.x), green: Double(u.fog.y), blue: Double(u.fog.z), alpha: 1)
+        p.colorAttachments[0].clearColor = MTLClearColor(red: Double(u.abyss.x), green: Double(u.abyss.y), blue: Double(u.abyss.z), alpha: 0)
         p.depthAttachment.texture = depth; p.depthAttachment.loadAction = .clear; p.depthAttachment.storeAction = .dontCare; p.depthAttachment.clearDepth = 1
         if let e = cmd.makeRenderCommandEncoder(descriptor: p) {
             e.setFrontFacing(.counterClockwise)
             e.setVertexBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 2); e.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
             var lights = f.lights; if lights.isEmpty { lights = [PointLight(.zero, radius: 0.01, color: .zero, intensity: 0)] }
             lights.withUnsafeBytes { e.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
-            e.setFragmentTexture(textures, index: 0); e.setFragmentTexture(shadowMap, index: 1)
+            e.setFragmentTexture(colors, index: 0); e.setFragmentTexture(shadowMap, index: 1); e.setFragmentTexture(surfaces, index: 2)
             e.setRenderPipelineState(main); e.setDepthStencilState(depthWrite); e.setCullMode(.back)
             drawChunks(e)
             if !ghosts.isEmpty { e.setRenderPipelineState(ghost); e.setDepthStencilState(depthGreater); drawBatches(e, ghosts); e.setRenderPipelineState(main); e.setDepthStencilState(depthWrite) }
-            drawBatches(e, batches)
+            // conturul: doar fețele din spate, umflate, sub model
+            if !lines.isEmpty { e.setRenderPipelineState(line); e.setCullMode(.front); drawBatches(e, lines); e.setCullMode(.back); e.setRenderPipelineState(main) }
+            drawBatches(e, batches.filter { !$0.melt })
+            let melt = batches.filter(\.melt); if !melt.isEmpty { e.setRenderPipelineState(melting); drawBatches(e, melt) }
             e.setCullMode(.none); e.setDepthStencilState(depthRead)
             if nb > 0 { e.setRenderPipelineState(blend); e.setVertexBuffer(fb, offset: 0, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: nb) }
             if na > 0 { e.setRenderPipelineState(additive); e.setVertexBuffer(fb, offset: 0, index: 0); e.drawPrimitives(type: .triangle, vertexStart: nb, vertexCount: na) }

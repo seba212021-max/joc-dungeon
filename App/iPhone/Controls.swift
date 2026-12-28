@@ -1,32 +1,47 @@
 import GameController
 import UIKit
 import VatraCore
+import VatraVoxel
 
 /// Joystick virtual și butoane, desenate cu straturi și citite direct din atingeri simultane.
 final class ControlsView: UIView {
     enum Key: Hashable { case attack, bow, roll, potion, relic(Int), interact }
+    /// Un buton = un strat propriu, ca apăsarea și pulsul să fie simple transformări.
     private final class Button {
-        let key: Key, disc = CAShapeLayer(), ring = CAShapeLayer(), sweep = CAShapeLayer(), icon = CALayer(), text = CATextLayer()
-        var center = CGPoint.zero, radius: CGFloat = 30, enabled = true, pressed = false, iconID = ""
+        let key: Key, root = CALayer(), disc = CALayer(), sweep = CAShapeLayer(), icon = CALayer(), text = CATextLayer(), pulse = CALayer()
+        var center = CGPoint.zero, radius: CGFloat = 30, pressed = false, iconID = "", look = "", wasReady = true
+        var facets: Int { if case .relic = key { 8 } else { 0 } }
         init(_ k: Key) {
             key = k
-            for l in [disc, icon, sweep, ring, text] as [CALayer] { l.contentsScale = UIScreen.main.scale }
-            sweep.fillColor = UIColor.clear.cgColor; sweep.strokeColor = UIColor(white: 0, alpha: 0.62).cgColor; sweep.strokeEnd = 0
-            ring.fillColor = UIColor.clear.cgColor; ring.lineWidth = 3
-            text.font = UIFont.systemFont(ofSize: 14, weight: .heavy); text.fontSize = 14; text.alignmentMode = .center; text.foregroundColor = UIColor.white.cgColor
-            text.shadowOpacity = 1; text.shadowRadius = 2; text.shadowOffset = .zero
+            for l in [pulse, disc, icon, sweep, text] as [CALayer] { l.contentsScale = UIScreen.main.scale; root.addSublayer(l) }
+            disc.magnificationFilter = .nearest; pulse.magnificationFilter = .nearest; pulse.opacity = 0
+            sweep.fillColor = UIColor.clear.cgColor; sweep.strokeColor = UIColor(red: 0.03, green: 0.01, blue: 0.05, alpha: 0.6).cgColor; sweep.strokeEnd = 0
+            text.alignmentMode = .center; text.foregroundColor = UIColor.white.cgColor; text.shadowOpacity = 1; text.shadowRadius = 1.5; text.shadowOffset = .zero
         }
         func layout() {
-            let r = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
-            disc.path = UIBezierPath(ovalIn: r).cgPath; ring.path = UIBezierPath(ovalIn: r.insetBy(dx: 1.5, dy: 1.5)).cgPath
-            sweep.path = UIBezierPath(arcCenter: center, radius: radius / 2, startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true).cgPath; sweep.lineWidth = radius
-            let i = radius * 1.36; icon.frame = CGRect(x: center.x - i / 2, y: center.y - i / 2, width: i, height: i)
-            text.frame = CGRect(x: center.x - 40, y: center.y + radius - 17, width: 80, height: 18)
+            let d = radius * 2, i = d * 0.68, inner = radius * 0.78, m = CGPoint(x: radius, y: radius)
+            root.bounds = CGRect(x: 0, y: 0, width: d, height: d); root.position = center
+            disc.frame = root.bounds; icon.frame = CGRect(x: m.x - i / 2, y: m.y - i / 2, width: i, height: i)
+            pulse.frame = root.bounds.insetBy(dx: -radius * 0.35, dy: -radius * 0.35)
+            sweep.path = UIBezierPath(arcCenter: m, radius: inner / 2, startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true).cgPath; sweep.lineWidth = inner
+            look = ""
+        }
+        /// Cifra: mare în mijloc cât timp butonul se reface, mică în colț când arată un număr rămas.
+        func label(_ s: String?, big: Bool) {
+            let f = UIFont.systemFont(ofSize: big ? radius * 0.72 : 13, weight: .heavy), r = UIFont(descriptor: f.fontDescriptor.withDesign(.rounded) ?? f.fontDescriptor, size: f.pointSize)
+            text.font = r; text.fontSize = r.pointSize; text.string = s ?? ""
+            let h = r.lineHeight; text.frame = big ? CGRect(x: 0, y: radius - h / 2, width: radius * 2, height: h) : CGRect(x: radius * 0.9, y: radius * 2 - h * 0.95, width: radius * 1.3, height: h)
+        }
+        func flash() {
+            let s = CABasicAnimation(keyPath: "transform.scale"); s.fromValue = 0.72; s.toValue = 1.25
+            let o = CABasicAnimation(keyPath: "opacity"); o.fromValue = 1; o.toValue = 0
+            let g = CAAnimationGroup(); g.animations = [s, o]; g.duration = 0.5; g.timingFunction = CAMediaTimingFunction(name: .easeOut); pulse.add(g, forKey: "gata")
         }
     }
     private var buttons: [Key: Button] = [:], touches: [UITouch: Key] = [:]
     private var stickTouch: UITouch?, origin = CGPoint.zero, knob = CGPoint.zero
-    private let base = CAShapeLayer(), thumb = CAShapeLayer(), promptBack = CAShapeLayer(), promptText = CATextLayer()
+    private let base = CALayer(), aim = CALayer(), thumb = CALayer(), promptBack = CALayer(), promptText = CATextLayer()
+    private static let stickSize: CGFloat = 124, thumbSize: CGFloat = 54
     private var pressed: Set<Key> = []
     private(set) var stick = CGVector.zero
     var prompt: String? { didSet { if prompt != oldValue { setNeedsLayout() } } }
@@ -36,48 +51,48 @@ final class ControlsView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isMultipleTouchEnabled = true; backgroundColor = .clear
-        for l in [base, thumb] { l.lineWidth = 3; layer.addSublayer(l) }
-        base.fillColor = UIColor(white: 0, alpha: 0.28).cgColor; base.strokeColor = UIColor(white: 1, alpha: 0.35).cgColor
-        thumb.fillColor = UIColor(red: 1, green: 0.62, blue: 0.25, alpha: 0.85).cgColor; thumb.strokeColor = UIColor(white: 1, alpha: 0.7).cgColor
-        for k in [Key.attack, .bow, .roll, .potion, .relic(0), .relic(1), .relic(2)] {
-            let b = Button(k); buttons[k] = b
-            for l in [b.disc, b.icon, b.sweep, b.ring, b.text] as [CALayer] { layer.addSublayer(l) }
+        for (l, img) in [(base, IconCache.image("stick") { UIArt.stickBase(Int(Self.stickSize)) }), (aim, IconCache.image("aim") { UIArt.stickAim(Int(Self.stickSize)) }), (thumb, IconCache.image("thumb") { UIArt.stickThumb(Int(Self.thumbSize)) })] {
+            l.contents = img.cgImage; l.magnificationFilter = .nearest; l.bounds = CGRect(origin: .zero, size: img.size); layer.addSublayer(l)
         }
-        promptBack.fillColor = UIColor(red: 1, green: 0.62, blue: 0.2, alpha: 0.95).cgColor
-        promptText.contentsScale = UIScreen.main.scale; promptText.font = UIFont.systemFont(ofSize: 18, weight: .heavy); promptText.fontSize = 18; promptText.alignmentMode = .center; promptText.foregroundColor = UIColor(red: 0.16, green: 0.08, blue: 0.04, alpha: 1).cgColor
+        for k in [Key.attack, .bow, .roll, .potion, .relic(0), .relic(1), .relic(2)] { let b = Button(k); buttons[k] = b; layer.addSublayer(b.root) }
+        promptBack.contents = Art.sized(.primary, 190, 50).cgImage; promptBack.magnificationFilter = .nearest
+        promptText.contentsScale = UIScreen.main.scale; promptText.font = UIFont.systemFont(ofSize: 18, weight: .heavy); promptText.fontSize = 18; promptText.alignmentMode = .center; promptText.foregroundColor = UIColor(red: 1, green: 0.97, blue: 0.9, alpha: 1).cgColor
+        promptText.shadowOpacity = 1; promptText.shadowRadius = 1.5; promptText.shadowOffset = CGSize(width: 0, height: 1)
         layer.addSublayer(promptBack); layer.addSublayer(promptText)
         isAccessibilityElement = false
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    private var small: Bool { bounds.height < 360 }
     private var restPoint: CGPoint { CGPoint(x: safeAreaInsets.left + 96, y: bounds.height - max(safeAreaInsets.bottom, 12) - 92) }
     override func layoutSubviews() {
         super.layoutSubviews()
-        let k: CGFloat = small ? 0.88 : 1, right = bounds.width - max(safeAreaInsets.right, 16), bottom = bounds.height - max(safeAreaInsets.bottom, 12)
-        let a = CGPoint(x: right - 62 * k, y: bottom - 60 * k)
-        func set(_ key: Key, _ r: CGFloat, _ dx: CGFloat, _ dy: CGFloat) { guard let b = buttons[key] else { return }; b.radius = r * k; b.center = CGPoint(x: a.x - dx * k, y: a.y - dy * k); b.layout() }
-        set(.attack, 52, 0, 0); set(.roll, 37, 104, -14); set(.bow, 37, 82, 74); set(.potion, 32, 4, 104)
-        set(.relic(0), 30, 184, -20); set(.relic(1), 30, 168, 50); set(.relic(2), 30, 148, 118)
+        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
+        for s in HUDLayout.buttons(width: bounds.width, height: bounds.height, right: safeAreaInsets.right, bottom: safeAreaInsets.bottom) {
+            let k: Key = switch s.key { case .attack: .attack; case .bow: .bow; case .roll: .roll; case .potion: .potion; case .relic(let n): .relic(n) }
+            guard let b = buttons[k] else { continue }
+            // raze întregi și centre pe jumătăți de punct: pixelii desenați rămân egali
+            b.radius = s.r.rounded(); b.center = CGPoint(x: s.x.rounded(), y: s.y.rounded()); b.layout()
+        }
         if stickTouch == nil { origin = restPoint; knob = origin }
         drawStick(); layoutPrompt()
     }
     private var promptRect: CGRect {
         // pe telefoane înguste se mută spre stânga, ca să nu acopere relicvele
         let limit = buttons[.relic(0)].map { $0.center.x - $0.radius - 12 } ?? bounds.width, right = min(bounds.midX + 95, limit)
-        return CGRect(x: right - 190, y: bounds.height - max(safeAreaInsets.bottom, 12) - 74, width: 190, height: 50)
+        return CGRect(x: (right - 190).rounded(), y: bounds.height - max(safeAreaInsets.bottom, 12) - 74, width: 190, height: 50)
     }
     private func layoutPrompt() {
         let on = prompt != nil
         promptBack.isHidden = !on; promptText.isHidden = !on
-        promptBack.path = UIBezierPath(roundedRect: promptRect, cornerRadius: 12).cgPath
+        promptBack.frame = promptRect
         promptText.string = prompt; promptText.frame = promptRect.insetBy(dx: 6, dy: 14)
     }
     private func drawStick() {
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        base.path = UIBezierPath(ovalIn: CGRect(x: origin.x - 58, y: origin.y - 58, width: 116, height: 116)).cgPath
-        thumb.path = UIBezierPath(ovalIn: CGRect(x: knob.x - 27, y: knob.y - 27, width: 54, height: 54)).cgPath
-        base.opacity = stickTouch == nil ? 0.6 : 1; thumb.opacity = stickTouch == nil ? 0.6 : 1
+        let on = stickTouch != nil, moving = hypot(stick.dx, stick.dy) > 0.01
+        base.position = origin; aim.position = origin; thumb.position = knob
+        base.opacity = on ? 0.95 : 0.55; thumb.opacity = on ? 1 : 0.7; aim.opacity = moving ? Float(0.35 + 0.65 * hypot(stick.dx, stick.dy)) : 0
+        if moving { aim.setAffineTransform(CGAffineTransform(rotationAngle: atan2(stick.dy, stick.dx))) }
         CATransaction.commit()
     }
 
@@ -87,7 +102,7 @@ final class ControlsView: UIView {
             let p = x.location(in: self)
             if prompt != nil && promptRect.insetBy(dx: -10, dy: -10).contains(p) { pressed.insert(.interact); touches[x] = .interact; continue }
             // cel mai apropiat buton, cu o margine generoasă
-            let hit = buttons.values.map { ($0, hypot(p.x - $0.center.x, p.y - $0.center.y) - $0.radius) }.filter { $0.1 < 12 }.min { $0.1 < $1.1 }
+            let hit = buttons.values.filter { !$0.root.isHidden }.map { ($0, hypot(p.x - $0.center.x, p.y - $0.center.y) - $0.radius) }.filter { $0.1 < 12 }.min { $0.1 < $1.1 }
             if let b = hit?.0 { touches[x] = b.key; pressed.insert(b.key); b.pressed = true }
             else if p.x < bounds.width * 0.48 && stickTouch == nil { stickTouch = x; origin = p; knob = p; stick = .zero; drawStick() }
         }
@@ -124,24 +139,30 @@ final class ControlsView: UIView {
     func refresh(_ s: GameSim, _ l: Loadout) {
         CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
         let h = s.hero, d = GameData.shared
-        func style(_ b: Button, _ color: UIColor, cd: Double, ready: Bool, label: String?, icon: String, _ img: () -> UIImage) {
-            if b.iconID != icon { b.iconID = icon; b.icon.contents = img().cgImage; b.icon.magnificationFilter = icon.hasPrefix("rune") ? .nearest : .linear }
-            b.disc.fillColor = (b.pressed ? color.withAlphaComponent(0.7) : UIColor(red: 0.08, green: 0.06, blue: 0.1, alpha: 0.6)).cgColor
-            b.ring.strokeColor = color.withAlphaComponent(ready ? 1 : 0.35).cgColor
-            b.icon.opacity = ready ? 1 : 0.5; b.sweep.strokeEnd = CGFloat(max(0, min(1, cd)))
-            b.text.string = label ?? ""
-            let k: CGFloat = b.pressed ? 0.94 : 1; b.icon.setAffineTransform(CGAffineTransform(scaleX: k, y: k))
+        func style(_ b: Button, _ accent: UIArt.Accent, cd: Double, ready: Bool, label: String?, icon: String, _ img: () -> UIImage) {
+            if b.iconID != icon { b.iconID = icon; b.icon.contents = img().cgImage }
+            let state: UIArt.DiscState = b.pressed ? .pressed : cd > 0.001 ? .cooldown : ready ? .ready : .empty, look = "\(accent.rawValue)-\(state.rawValue)-\(label ?? "")"
+            if b.look != look {
+                b.look = look; b.disc.contents = Art.disc(Int(b.radius), accent, state, facets: b.facets).cgImage
+                // retras cât timp nu e atins, ca lupta să se vadă prin el
+                b.root.opacity = state == .pressed ? 1 : state == .ready ? 0.88 : 0.72; b.icon.opacity = state == .ready || state == .pressed ? 1 : 0.45
+                b.label(label, big: state == .cooldown); b.root.setAffineTransform(b.pressed ? CGAffineTransform(scaleX: 0.93, y: 0.93) : .identity)
+            }
+            b.sweep.strokeEnd = CGFloat(max(0, min(1, cd)))
+            let now = cd <= 0.001 && ready
+            if now && !b.wasReady { b.pulse.contents = IconCache.image("pulse-\(accent.rawValue)") { UIArt.pulse(radius: 40, accent) }.cgImage; b.flash() }
+            b.wasReady = now
         }
-        if let b = buttons[.attack] { style(b, .init(red: 1, green: 0.55, blue: 0.2, alpha: 1), cd: 0, ready: h.alive, label: nil, icon: l.melee.def + l.melee.rarity.rawValue) { IconCache.item(l.melee) } }
-        if let b = buttons[.bow] { style(b, .init(red: 0.6, green: 0.85, blue: 0.4, alpha: 1), cd: 0, ready: h.arrows > 0, label: "\(h.arrows)", icon: l.ranged.def + l.ranged.rarity.rawValue) { IconCache.item(l.ranged) } }
-        if let b = buttons[.roll] { style(b, .init(red: 0.55, green: 0.85, blue: 1, alpha: 1), cd: h.rollCD / max(0.1, s.stats.rollCooldown), ready: h.rollCD <= 0, label: nil, icon: "rune-avant") { IconCache.rune("avant") } }
-        if let b = buttons[.potion] { style(b, .init(red: 1, green: 0.35, blue: 0.42, alpha: 1), cd: h.potionCD / max(0.1, s.stats.potionCooldown), ready: h.potionCD <= 0, label: h.potionCD > 0 ? "\(Int(h.potionCD.rounded(.up)))" : nil, icon: "potiune") { IconCache.relic("potiune") } }
+        if let b = buttons[.attack] { style(b, .ember, cd: 0, ready: h.alive, label: nil, icon: l.melee.def + l.melee.rarity.rawValue) { IconCache.item(l.melee) } }
+        if let b = buttons[.bow] { style(b, .leaf, cd: 0, ready: h.arrows > 0, label: "\(h.arrows)", icon: l.ranged.def + l.ranged.rarity.rawValue) { IconCache.item(l.ranged) } }
+        if let b = buttons[.roll] { style(b, .sky, cd: h.rollCD / max(0.1, s.stats.rollCooldown), ready: h.rollCD <= 0, label: nil, icon: "rostogol") { IconCache.symbol("rostogol") } }
+        if let b = buttons[.potion] { style(b, .blood, cd: h.potionCD / max(0.1, s.stats.potionCooldown), ready: h.potionCD <= 0, label: h.potionCD > 0 ? "\(Int(h.potionCD.rounded(.up)))" : nil, icon: "potiune") { IconCache.relic("potiune") } }
         for k in 0..<3 {
             guard let b = buttons[.relic(k)] else { continue }
             let id = k < s.loadout.relics.count ? s.loadout.relics[k] : nil, def = id.flatMap { d.relic($0) }
-            for x in [b.disc, b.ring, b.icon, b.sweep, b.text] as [CALayer] { x.isHidden = def == nil }
+            b.root.isHidden = def == nil
             guard let id, let def else { continue }
-            style(b, .init(red: 0.75, green: 0.5, blue: 1, alpha: 1), cd: h.relicCD[k] / max(0.1, h.relicMax[k]), ready: s.canUseRelic(k), label: h.relicCD[k] > 0 ? "\(Int(h.relicCD[k].rounded(.up)))" : def.essence > 0 ? "◆\(Int(def.essence))" : nil, icon: "relicva-" + id) { IconCache.relic(id) }
+            style(b, .arcane, cd: h.relicCD[k] / max(0.1, h.relicMax[k]), ready: s.canUseRelic(k), label: h.relicCD[k] > 0 ? "\(Int(h.relicCD[k].rounded(.up)))" : def.essence > 0 ? "\(Int(def.essence))" : nil, icon: "relicva-" + id) { IconCache.relic(id) }
         }
     }
 }

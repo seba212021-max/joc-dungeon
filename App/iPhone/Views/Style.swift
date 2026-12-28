@@ -6,11 +6,10 @@ struct PanelHeader: View {
     var title: String, coins = true
     var body: some View {
         HStack(spacing: 14) {
-            Text(title).font(.chunky(22, .black)).foregroundStyle(Color.ember)
+            CarvedTitle(title, 26)
             Spacer()
-            if coins { CoinLabel(game.save.coins) }
-            Button { game.close() } label: { Image(systemName: "xmark").font(.chunky(16)).frame(width: 44, height: 40) }
-                .foregroundStyle(.white).background(RoundedRectangle(cornerRadius: 8).fill(Color.slab)).overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.edge, lineWidth: 2))
+            if coins { CoinLabel(game.save.coins).padding(.horizontal, 14).frame(height: 40).background(ArtFrame(.capsule)) }
+            Button { game.close() } label: { Symbol("inchide", 24).frame(width: 44, height: 44).background(ArtFrame(.stone)).contentShape(Rectangle()) }.buttonStyle(CellButton())
                 .accessibilityLabel("Închide")
         }
     }

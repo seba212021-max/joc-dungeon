@@ -4,15 +4,15 @@ import Foundation
 public struct Instance: Sendable {
     public var m: Affine
     public var tint: F4 = F4(1, 1, 1, 0) // rgb × culoare, a = strălucire în plus
-    public var fx: F4 = F4(0, 0, 0, 0)   // x flash alb, y dizolvare, z contur/rim, w rezervat
+    public var fx: F4 = F4(0, 0, 0, 0)   // x flash, y dizolvare, z contur (negativ = rece), w vrajă (negativ = rară)
     public init(_ m: Affine, tint: F4 = F4(1, 1, 1, 0), fx: F4 = .zero) { self.m = m; self.tint = tint; self.fx = fx }
 }
 /// Vârf pentru efecte plate: dâre, raze, zone de avertizare, cifre.
 public struct FXVertex: Sendable {
-    public var p: F4 // w = tip: 0 culoare simplă, 1 disc moale, 2 bandă moale, 3 bandă de avertizare
+    public var p: F4 // w = tip, vezi FX
     public var c: F4
-    public var uv: F4 // xy uv, z parametru
-    public init(_ p: F3, _ c: F4, _ u: Float = 0, _ v: Float = 0, kind: Float = 0, z: Float = 0) { self.p = F4(p.x, p.y, p.z, kind); self.c = c; uv = F4(u, v, z, 0) }
+    public var uv: F4 // xy uv, z și w parametri
+    public init(_ p: F3, _ c: F4, _ u: Float = 0, _ v: Float = 0, kind: Float = 0, z: Float = 0, w: Float = 0) { self.p = F4(p.x, p.y, p.z, kind); self.c = c; uv = F4(u, v, z, w) }
 }
 public struct PointLight: Sendable {
     public var p: F4, c: F4 // p.w = rază
@@ -28,6 +28,14 @@ public struct Uniforms: Sendable {
     public var fog: F4      // rgb; w = densitate
     public var focus: F4    // poziția eroului; w = pulsul de rănire
     public var params: F4   // x umbre pornite, y expunere, z bloom, w saturație
+    public var mist: F4 = .zero               // ceața de la sol: rgb; w = cantitate
+    public var shade = F4(1, 1, 1, 0)         // nuanța umbrelor; w = caustice
+    public var glow = F4(1, 1, 1, 0)          // nuanța luminilor; w = distorsiune de căldură
+    public var abyss: F4 = .zero              // culoarea adâncului; w rezervat
+}
+/// Tipurile de efecte plate, aceleași în shader și în rasterizor.
+public enum FX {
+    static let flat: Float = 0, disc: Float = 1, band: Float = 2, streak: Float = 3, circle: Float = 4, cone: Float = 5, rect: Float = 6, slash: Float = 7, shaft: Float = 8, fog: Float = 9, sigil: Float = 10, flame: Float = 11, dome: Float = 12
 }
 
 public struct Batch: Sendable { public var mesh: Int, instances: [Instance], castsShadow: Bool }
@@ -37,6 +45,7 @@ public struct RenderFrame: Sendable {
     public var chunks: [Int] = []           // indecși în lista de bucăți a lumii
     public var batches: [Batch] = []
     public var silhouettes: [Batch] = []    // eroul și dușmanii, vizibili ca siluetă prin pereți
+    public var outlines: [Batch] = []       // conturul luminos al personajelor
     public var lights: [PointLight] = []
     public var blended: [FXVertex] = [], additive: [FXVertex] = [] // triunghiuri
     public var instanceCount: Int { batches.reduce(0) { $0 + $1.instances.count } }

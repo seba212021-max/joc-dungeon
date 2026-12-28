@@ -12,20 +12,40 @@ public enum Demo {
         let s = GameSim(mode: name == "tabara" ? .camp : name == "arena" ? .arena : .mission, mission: m, loadout: l, tuning: name == "arena" ? .watch() : SimTuning(), campChest: true)
         let c = SceneComposer(s); c.quality = quality
         var bot = Bot(seed: 4, skill: 0.95); let dt = 1.0 / 60
-        var settle = 0
+        c.framing = SIMD2(-0.45, 0.4)
+        let effect = name.split(separator: "-").map(String.init)
+        if name == "tabara" { c.campStage = zone == "inceput" ? 0 : zone == "final" ? 5 : 3 }
+        var seen = -1, bossT = 0, facing = false
         for k in 0..<60000 {
             let i = name == "tabara" ? Input() : bot.input(s, dt)
-            s.step(dt, i); c.consume(s.drainEvents(), s); c.update(dt, s); _ = c.consumeHitStop(1)
+            s.step(dt, i); let ev = s.drainEvents(); c.consume(ev, s); c.update(dt, s); _ = c.consumeHitStop(1)
             if s.hero.hp < s.stats.maxHP * 0.6 { s.hero.hp = s.stats.maxHP * 0.8 }
             let foes = s.enemies.filter { $0.state != .asleep && $0.pos.distance(s.hero.pos) < 5 }.count
-            let ready: Bool = switch name {
+            if seen < 0 { for e in ev { if case .chestOpened(_, let r) = e, r != nil, r != .comun, name == "cufar" { seen = k } } }
+            if s.bossActive { bossT += 1 }
+            // eroul stă în fața dușmanilor, spre cameră, ca nimeni să nu fie ascuns
+            facing = !s.enemies.contains { $0.state != .asleep && $0.pos.distance(s.hero.pos) < 4 && $0.pos.x + $0.pos.y > s.hero.pos.x + s.hero.pos.y + ($0.boss == nil ? 0.9 : -0.8) }
+            let ready: Bool = switch effect[0] {
             case "tabara": k > 90
-            case "boss": s.bossActive && s.bossPhaseIndex >= 1 && s.telegraphs.contains { $0.big && $0.t > $0.duration * 0.6 } && s.hero.swinging && s.hero.swingT > s.hero.swingDuration * 0.4
+            case "boss": s.bossActive && s.bossPhaseIndex >= 1 && s.telegraphs.contains { $0.t > $0.duration * 0.55 } && (facing || bossT > 4500)
             case "start": k > 60
-            default: foes >= 3 && s.hero.swinging && s.hero.swingT > s.hero.swingDuration * 0.4 && !s.telegraphs.isEmpty
+            case "cufar": seen >= 0 && k > seen + 26
+            case "nivel", "efect", "relicva", "vatra", "vindecare": foes >= 1 && k > 300 && facing && !s.hero.swinging
+            default: foes >= 3 && s.hero.swinging && s.hero.swingT > s.hero.swingDuration * 0.4 && !s.telegraphs.isEmpty && (facing || k > 9000)
             }
-            if ready { settle += 1; if settle >= 1 { break } }
+            if ready { break }
             if s.outcome != .running { break }
+        }
+        // momente cerute anume: se pornește efectul și se lasă să ajungă la vârf
+        func play(_ e: [SimEvent], _ sec: Double) { c.consume(e, s); for _ in 0..<Int(sec * 60) { c.update(dt, s) }; _ = c.consumeHitStop(1) }
+        let ahead = s.hero.pos + Vec2(-1.5, -0.6)
+        switch effect[0] {
+        case "nivel": c.celebrate(s); play([], 0.55)
+        case "vatra": play([.hearthLit(pos: ahead, count: 1)], 0.5)
+        case "efect": let el: Element = switch effect.last { case "gheata": .frost; case "otrava": .poison; case "fulger": .lightning; case "umbra": .shadow; case "lumina": .light; case "izbitura": .physical; default: .fire }; play([.explosion(pos: ahead, radius: 1.9, element: el)], 0.22)
+        case "vindecare": play([.potion], 0.3)
+        case "relicva": play([.relic(id: effect.count > 1 ? effect[1] : "corn", pos: s.hero.pos, radius: 2.6)], 0.25)
+        default: break
         }
         return (s, c)
     }

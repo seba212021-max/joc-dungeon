@@ -4,7 +4,7 @@ import VatraCore
 func w3(_ p: Vec2, _ y: Float = 0) -> F3 { F3(Float(p.x), y, Float(p.y)) }
 public func elementColor(_ e: Element) -> F3 {
     switch e {
-    case .physical: F3(1, 0.92, 0.75); case .fire: F3(1, 0.42, 0.1); case .poison: F3(0.55, 1, 0.25); case .frost: F3(0.35, 0.85, 1)
+    case .physical: F3(0.95, 0.72, 0.42); case .fire: F3(1, 0.42, 0.1); case .poison: F3(0.55, 1, 0.25); case .frost: F3(0.35, 0.85, 1)
     case .lightning: F3(0.6, 0.75, 1); case .light: F3(1, 0.85, 0.45); case .shadow: F3(0.8, 0.35, 1)
     }
 }
@@ -13,13 +13,13 @@ public func rarityColor(_ r: Rarity) -> F3 { switch r { case .comun: F3(0.75, 0.
 /// Transformă starea simulării și evenimentele ei în cadre de desenat. Independent de platformă.
 public final class SceneComposer {
     public struct Particle { var p: F3, v: F3, c: F3, e: Float, size: Float, life: Float, max: Float, gravity: Float, spin: Float, drag: Float }
-    struct Slash { var pos: Vec2, angle: Float, range: Float, arc: Float, t: Float, dur: Float, combo: Int, style: String, c: F3 }
+    struct Slash { var pos: Vec2, angle: Float, range: Float, arc: Float, t: Float, dur: Float, combo: Int, style: String, c: F3, rune: F3? = nil, motes: F3? = nil }
     struct Ring { var p: F3, r: Float, t: Float, dur: Float, c: F3 }
     struct Bolt { var pts: [F3], t: Float, dur: Float, c: F3, width: Float, jag: Float }
-    struct Popup { var p: F3, text: String, c: F3, t: Float, size: Float, vx: Float }
+    struct Popup { var p: F3, value: Double, plus: Bool, crit: Bool, c: F3, t: Float, size: Float, slot: Int; var text: String { let n = Int(value.rounded()); return (plus ? "+" : "") + (n >= 10000 ? "\(n / 1000)k" : "\(n)") + (crit ? "!" : "") } }
     struct Flash { var p: F3, c: F3, r: Float, t: Float, dur: Float, power: Float }
     struct Anim { var walk: Float = 0, strike: Float = 0, prev = Vec2.zero, last = EnemyState.asleep, seen = true, windMax: Float = 1 }
-    struct Corpse { var model: String, p: Vec2, a: Float, scale: Float, t: Float, dir: Vec2 }
+    struct Corpse { var model: String, p: Vec2, a: Float, scale: Float, t: Float, dir: Vec2, dur: Float = 0.55, boss = false, phase = 0, done = false }
 
     public let lib = ModelLibrary.shared
     public private(set) var theme: Theme, chunks: [WorldChunk] = [], worldVersion = -1
@@ -27,16 +27,20 @@ public final class SceneComposer {
     public private(set) var hitStop = 0.0
     public private(set) var time: Float = 0
     var particles: [Particle] = [], slashes: [Slash] = [], rings: [Ring] = [], bolts: [Bolt] = [], popups: [Popup] = [], flashes: [Flash] = [], corpses: [Corpse] = []
-    var anims: [Int: Anim] = [:], heroWalk: Float = 0, heroPrev = Vec2.zero, bowT: Float = 0, ghosts: [Int: [Instance]] = [:], swingInfo = (combo: 0, style: "sword"), focus = F3.zero, shake: Float = 0, zoom: Float = 1, emitters: [(pos: F3, color: F3)] = [], buckets: [[Instance]] = [], hurt: Float = 0, squash: Float = 0, landed = false, guide: Vec2?, guideT: Float = 0, guideA: Float = 0, guideAngle: Float = 0
+    var anims: [Int: Anim] = [:], heroWalk: Float = 0, heroPrev = Vec2.zero, bowT: Float = 0, ghosts: [Int: [Instance]] = [:], swingInfo = (combo: 0, style: "sword"), focus = F3.zero, shake: Float = 0, zoom: Float = 1, emitters: [(pos: F3, color: F3)] = [], buckets: [[Instance]] = [], hurt: Float = 0, squash: Float = 0, landed = false, features: [Feature] = [], trail: Set<Int>?, marks: [Mark] = [], spikes: [Spike] = [], castT: Float = 0, outlines: [Int: [Instance]] = [:], lean = F3.zero, guide: Vec2?, guideT: Float = 0, guideA: Float = 0, guideAngle: Float = 0
     var rng = SeededRNG(seed: 42)
     public var cameraDistance: Float = 15.5, cameraOffset = F3.zero
+    /// Cât se mută eroul față de centrul ecranului, ca butoanele să nu acopere lupta (dreapta, sus), în unități de lume.
+    public var framing = SIMD2<Float>(0, 0)
+    /// Câte zone au fost terminate: tabăra crește odată cu ele.
+    public var campStage = 0
 
     public init(_ s: GameSim) { theme = Theme.of(s.dungeon.zone); rebuild(s); focus = w3(s.hero.pos); heroPrev = s.hero.pos; buckets = Array(repeating: [], count: lib.meshes.count) }
     private var builtTiles: [Tile] = []
     /// Prima dată construiește tot; apoi doar bucățile din jurul tile-urilor schimbate (porți, ziduri sparte).
     func rebuild(_ s: GameSim) {
-        let d = s.dungeon, m = WorldMesher(d)
-        emitters = m.emitters; worldVersion = d.version
+        let d = s.dungeon, m = WorldMesher(d, stage: campStage, trail: trail)
+        emitters = m.emitters; features = m.features; trail = m.trail; worldVersion = d.version
         if builtTiles.count == d.tiles.count {
             var dirty: Set<IPoint> = []
             for i in d.tiles.indices where d.tiles[i] != builtTiles[i] { let x = i % d.width, y = i / d.width; for a in [-2, 2] { for b in [-2, 2] { dirty.insert(IPoint(max(0, x + a) / WorldMesher.chunk, max(0, y + b) / WorldMesher.chunk)) } } }
@@ -44,7 +48,7 @@ public final class SceneComposer {
         } else { chunks = m.build() }
         builtTiles = d.tiles
     }
-    private func r(_ a: Float, _ b: Float) -> Float { Float(rng.range(Double(a), Double(b))) }
+    func r(_ a: Float, _ b: Float) -> Float { Float(rng.range(Double(a), Double(b))) }
 
     // MARK: Particule
     func burst(_ p: F3, _ c: F3, _ n: Int, speed: Float = 3, size: Float = 0.09, life: Float = 0.6, up: Float = 2, e: Float = 0.4, gravity: Float = 9, spread: Float = 0.15) {
@@ -58,7 +62,7 @@ public final class SceneComposer {
         guard particles.count < quality.particles * 4 / 5 else { return }
         particles.append(Particle(p: p, v: F3(r(-0.25, 0.25), up * r(0.6, 1.3), r(-0.25, 0.25)), c: c, e: 1, size: size, life: life, max: life, gravity: 0, spin: r(-2, 2), drag: 0.3))
     }
-    private func addShake(_ v: Float) { shake = min(1, max(shake, reduceEffects ? v * 0.3 : v)) }
+    func addShake(_ v: Float) { shake = min(1, max(shake, reduceEffects ? v * 0.3 : v)) }
     private func stop(_ t: Double) { if !reduceEffects { hitStop = max(hitStop, t) } }
     /// Aplicația întreabă la fiecare cadru dacă simularea trebuie înghețată (hit-stop).
     public func consumeHitStop(_ dt: Double) -> Bool { if hitStop > 0 { hitStop -= dt; return true }; return false }
@@ -69,46 +73,48 @@ public final class SceneComposer {
             switch ev {
             case .swing(let combo, let style, let angle, let range, let arc, let dur):
                 swingInfo = (combo, style)
-                let fx = s.stats.meleeFX
-                let c: F3 = fx[.burn] != nil ? F3(1, 0.5, 0.15) : fx[.frost] != nil ? F3(0.5, 0.9, 1) : fx[.chain] != nil ? F3(0.65, 0.75, 1) : fx[.poison] != nil ? F3(0.6, 1, 0.35) : fx[.lifesteal] != nil ? F3(1, 0.45, 0.5) : F3(1, 0.95, 0.82)
-                slashes.append(Slash(pos: s.hero.pos, angle: Float(angle), range: Float(range), arc: Float(arc), t: 0, dur: Float(dur), combo: combo, style: style, c: c))
+                let fx = s.stats.meleeFX, w = s.loadout.melee
+                let rune: F3? = fx[.burn] != nil ? F3(1, 0.42, 0.08) : fx[.frost] != nil ? F3(0.4, 0.88, 1) : fx[.chain] != nil ? F3(0.55, 0.68, 1) : fx[.poison] != nil ? F3(0.55, 1, 0.25) : fx[.lifesteal] != nil ? F3(1, 0.3, 0.42) : nil
+                slashes.append(Slash(pos: s.hero.pos, angle: Float(angle), range: Float(range), arc: Float(arc), t: 0, dur: Float(dur), combo: combo, style: style, c: Self.weaponColor(style), rune: rune, motes: rune ?? (w.rarity == .comun ? nil : rarityColor(w.rarity))))
             case .shoot(let p, let a, let hostile): bowT = hostile ? bowT : 0.35; burst(w3(p + Vec2.fromAngle(a) * 0.5, 0.7), F3(1, 0.9, 0.6), hostile ? 3 : 5, speed: 1.5, size: 0.05, life: 0.25, up: 0.6)
             case .hit(_, let p, let amt, let crit, let el, let heavy):
                 let c = elementColor(el), big = heavy || crit
                 burst(w3(p, 0.7), c, big ? 16 : 7, speed: big ? 4.5 : 3, size: big ? 0.11 : 0.08, e: el == .physical ? 0.25 : 0.9)
+                if el != .physical { impact(el, p, 0.42, strong: false) } else { mark(Mark(kind: FX.sigil, p: w3(p, 0.75) + Self.viewDir * 0.5, r0: 0.12, r1: big ? 0.62 : 0.36, dur: big ? 0.2 : 0.13, c: crit ? F3(1, 0.8, 0.3) : F3(1, 0.92, 0.75), a: 0.8, z: 1, w: r(0, 6), hold: 0.3)) }
                 if big { stop(crit ? 0.055 : 0.04); addShake(crit ? 0.35 : 0.25); flashes.append(Flash(p: w3(p, 0.9), c: c, r: 3, t: 0, dur: 0.14, power: 2.2)) } else if el == .physical { stop(0.018) }
                 number(amt, w3(p, 1.35), crit ? F3(1, 0.75, 0.1) : el == .physical ? F3(1, 1, 1) : mix(c, F3(1, 1, 1), 0.25), size: crit ? 1.5 : heavy ? 1.2 : el == .physical ? 1 : 0.8, crit: crit)
             case .blocked(let p): burst(w3(p, 0.8), F3(0.7, 0.9, 1), 8, speed: 3, size: 0.06); rings.append(Ring(p: w3(p, 0.7), r: 0.7, t: 0, dur: 0.2, c: F3(0.6, 0.85, 1)))
             case .heroHit(let p, let a): burst(w3(p, 0.8), F3(1, 0.2, 0.12), 14, speed: 3.5, size: 0.09); addShake(0.5); stop(0.05); hurt = 1; number(a, w3(p, 1.5), F3(1, 0.25, 0.2), size: 1.1, crit: false)
-            case .heal(let p, let a, let hero): for _ in 0..<6 { mote(w3(p, 0.4) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), F3(0.35, 1, 0.45), size: 0.08, life: 0.9, up: 1.4) }; if hero && a >= 1 { number(a, w3(p, 1.5), F3(0.4, 1, 0.5), size: 0.85, crit: false, plus: true) }
+            case .heal(let p, let a, let hero): for _ in 0..<4 { mote(w3(p, 0.4) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), F3(0.35, 1, 0.45), size: 0.08, life: 0.9, up: 1.4) }; if hero && a >= 1 { number(a, w3(p, 1.5), F3(0.4, 1, 0.5), size: 0.85, crit: false, plus: true) }
             case .dodge(let p): burst(w3(p, 0.6), F3(0.8, 0.9, 1), 8, speed: 2, size: 0.06, life: 0.35)
             case .enemyDied(let p, let def, let scale, let elite, let boss, let ang):
                 let c = Self.deathColor(def)
-                corpses.append(Corpse(model: def, p: p, a: Float(ang), scale: Float(scale), t: 0, dir: Vec2.fromAngle(ang)))
-                burst(w3(p, boss ? 1.4 : 0.6), c, boss ? 160 : elite ? 46 : 26, speed: boss ? 7 : 3.8, size: boss ? 0.2 : 0.12, life: boss ? 1.6 : 0.9, up: boss ? 7 : 4, e: 0.15, spread: boss ? 1 : 0.35)
+                corpses.append(Corpse(model: def, p: p, a: Float(ang), scale: Float(scale), t: 0, dir: Vec2.fromAngle(ang), dur: boss ? 1.7 : 0.55, boss: boss, phase: boss ? 2 : 0))
+                burst(w3(p, boss ? 1.4 : 0.6), c, boss ? 60 : elite ? 40 : 20, speed: boss ? 5 : 3.4, size: boss ? 0.16 : 0.11, life: 0.9, up: boss ? 5 : 3.6, e: 0.15, spread: boss ? 1 : 0.35)
                 for _ in 0..<(boss ? 30 : 5) { mote(w3(p, 0.6) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), F3(0.4, 0.95, 1), size: 0.07, life: 1, up: 1.6) }
-                if boss { addShake(1); stop(0.18); flashes.append(Flash(p: w3(p, 2), c: F3(1, 0.7, 0.35), r: 14, t: 0, dur: 1, power: 6)); rings.append(Ring(p: w3(p, 0.1), r: 9, t: 0, dur: 0.9, c: F3(1, 0.7, 0.3))) } else if elite { addShake(0.35); stop(0.06) }
+                if boss { addShake(1); stop(0.18); flashes.append(Flash(p: w3(p, 2), c: Self.bossTone(def), r: 14, t: 0, dur: 1.7, power: 4)); bossMoment(def, p, 1) } else if elite { addShake(0.35); stop(0.06); ringMark(p, c, 2); mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: 1, r1: 1.5, dur: 1, c: c, z: 1, spin: 2)) }
             case .explosion(let p, let rad, let el):
                 let c = elementColor(el), q = Float(rad)
-                burst(w3(p, 0.3), c, Int(10 + q * 9), speed: 2.2 * q, size: 0.13, life: 0.6, up: 4.5, e: 0.95, spread: q * 0.3)
+                impact(el, p, q, strong: true)
+                burst(w3(p, 0.3), c, Int(6 + q * 5), speed: 2.2 * q, size: 0.11, life: 0.6, up: 4.5, e: 0.95, spread: q * 0.3)
                 burst(w3(p, 0.2), theme.floor * 0.7, Int(q * 6), speed: 2 * q, size: 0.12, life: 0.8, up: 4, e: 0, spread: q * 0.4)
-                rings.append(Ring(p: w3(p, 0.08), r: q, t: 0, dur: 0.32, c: c)); flashes.append(Flash(p: w3(p, 0.8), c: c, r: q * 2.6, t: 0, dur: 0.3, power: 3.5))
+                flashes.append(Flash(p: w3(p, 0.8), c: c, r: q * 2.6, t: 0, dur: 0.3, power: 3.5))
                 addShake(min(0.6, 0.16 * q))
             case .lightning(let pts): bolts.append(Bolt(pts: pts.map { w3($0, 0.8) }, t: 0, dur: 0.24, c: F3(0.62, 0.78, 1), width: 0.09, jag: 0.28)); for p in pts.dropFirst() { flashes.append(Flash(p: w3(p, 1), c: F3(0.6, 0.75, 1), r: 4, t: 0, dur: 0.2, power: 3)) }
             case .beam(let a, let b, let el): let c = elementColor(el); bolts.append(Bolt(pts: [w3(a, 0.65), w3(b, 0.65)], t: 0, dur: 0.3, c: c, width: el == .physical ? 0.16 : 0.32, jag: 0)); addShake(0.22); let n = 10; for k in 0...n { burst(w3(a.lerp(b, Double(k) / Double(n)), 0.4), c, 2, speed: 1.6, size: 0.08, life: 0.45, e: 0.9) }
-            case .shockwave(let p, let rad, let el): rings.append(Ring(p: w3(p, 0.1), r: Float(rad), t: 0, dur: 0.35, c: elementColor(el))); burst(w3(p, 0.15), theme.floor, 10, speed: Float(rad) * 1.6, size: 0.09, life: 0.5, up: 2.2, e: 0)
+            case .shockwave(let p, let rad, let el): ringMark(p, elementColor(el), Float(rad), dur: 0.4); if el == .physical { impact(el, p, Float(rad) * 0.8, strong: true) }; burst(w3(p, 0.15), theme.floor, 10, speed: Float(rad) * 1.6, size: 0.09, life: 0.5, up: 2.2, e: 0)
             case .roll(let p): burst(w3(p, 0.1), theme.floor * 1.1, 9, speed: 1.6, size: 0.1, life: 0.45, up: 1.2, e: 0, gravity: 3)
-            case .potion: for _ in 0..<14 { mote(w3(s.hero.pos, 0.2) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), F3(1, 0.35, 0.45), size: 0.08, life: 1, up: 1.7) }
+            case .potion: healing(s.hero.pos, 1.1); for _ in 0..<14 { mote(w3(s.hero.pos, 0.2) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), F3(1, 0.35, 0.45), size: 0.08, life: 1, up: 1.7) }
             case .noArrows, .notReady, .warn, .telegraph, .interact, .tutorial, .heroDied, .missionComplete, .missionFailed: break
-            case .relic(let id, let p, let rad): relic(id, p, Float(rad))
+            case .relic(let id, let p, let rad): relicFX(id, p, Float(rad), s)
             case .pickup(let k, let p): let c: F3 = switch k { case .coin: F3(1, 0.8, 0.25); case .item(let i): rarityColor(i.rarity); case .heart: F3(1, 0.3, 0.4); case .relic: F3(0.4, 1, 0.9); default: F3(0.8, 0.9, 1) }; burst(w3(p, 0.6), c, 6, speed: 1.4, size: 0.06, life: 0.4, up: 1.8, e: 1, gravity: 2)
-            case .chestOpened(let p, let rar): let c = rar.map(rarityColor) ?? F3(1, 0.8, 0.3); for _ in 0..<26 { mote(w3(p, 0.5), c, size: 0.09, life: 1.2, up: 2.6) }; burst(w3(p, 0.7), c, 18, speed: 2, size: 0.08, up: 5, e: 1); flashes.append(Flash(p: w3(p, 1), c: c, r: 5, t: 0, dur: 0.7, power: 3))
+            case .chestOpened(let p, let rar): chestMoment(p, rar)
             case .crateBroken(let p): burst(w3(p, 0.4), hex(0xB9854C), 18, speed: 3, size: 0.13, life: 0.8, up: 3.4, e: 0, spread: 0.3)
             case .wallBroken(let p): burst(w3(p, 0.7), theme.wall, 40, speed: 3.6, size: 0.2, life: 1.1, up: 4.5, e: 0, spread: 0.5); addShake(0.5)
-            case .hearthLit(let p, _): burst(w3(p, 0.6), F3(1, 0.55, 0.15), 60, speed: 3.4, size: 0.12, life: 1.2, up: 6, e: 1); rings.append(Ring(p: w3(p, 0.1), r: 7, t: 0, dur: 0.8, c: F3(1, 0.6, 0.2))); flashes.append(Flash(p: w3(p, 1.5), c: F3(1, 0.6, 0.25), r: 12, t: 0, dur: 0.9, power: 4)); addShake(0.3)
+            case .hearthLit(let p, _): hearthMoment(p)
             case .gateOpened(let p), .gateClosed(let p): burst(w3(p, 0.8), F3(1, 0.6, 0.25), 30, speed: 2.5, size: 0.11, life: 0.9, up: 3.5, e: 1, spread: 0.7); addShake(0.35)
-            case .bossIntro: addShake(0.7)
-            case .bossPhase(_, let p): addShake(0.9); stop(0.12); rings.append(Ring(p: w3(p, 0.1), r: 6, t: 0, dur: 0.6, c: F3(1, 0.35, 0.2))); burst(w3(p, 1.5), F3(1, 0.4, 0.2), 60, speed: 6, size: 0.15, life: 1, up: 5, e: 0.9); flashes.append(Flash(p: w3(p, 2), c: F3(1, 0.4, 0.2), r: 10, t: 0, dur: 0.6, power: 4))
+            case .bossIntro(let id): addShake(0.8); if let b = s.enemies.first(where: { $0.boss != nil }) { bossMoment(id, b.pos, 0) }
+            case .bossPhase(let n, let p): addShake(0.9); stop(0.12); bossMoment(s.enemies.first { $0.boss != nil }?.boss?.id ?? "", p, max(1, n))
             case .bossDefeated: break
             case .summon(let p), .burrow(let p): burst(w3(p, 0.15), theme.floorAlt, 14, speed: 2, size: 0.11, life: 0.6, up: 3, e: 0)
             case .blink(let p): burst(w3(p, 0.8), F3(0.75, 0.3, 1), 22, speed: 2.4, size: 0.1, life: 0.6, up: 2, e: 1, gravity: 0, spread: 0.3)
@@ -117,20 +123,25 @@ public final class SceneComposer {
             }
         }
     }
-    private func relic(_ id: String, _ p: Vec2, _ rad: Float) {
-        let c: F3 = switch id { case "corn": F3(0.75, 1, 0.9); case "toiag": F3(0.6, 0.75, 1); case "cizme": F3(1, 0.85, 0.3); case "inima": F3(0.8, 0.75, 0.7); case "samanta": F3(1, 0.45, 0.12); case "clopot": F3(0.45, 0.9, 1); case "ceasca": F3(0.4, 1, 0.5); case "felinar": F3(1, 0.85, 0.4); case "tolba": F3(0.7, 1, 0.45); default: F3(0.8, 0.4, 1) }
-        rings.append(Ring(p: w3(p, 0.12), r: max(1.4, rad), t: 0, dur: 0.45, c: c)); burst(w3(p, 0.6), c, 22, speed: max(2.5, rad * 1.2), size: 0.09, life: 0.6, up: 2.5, e: 1, gravity: 4); flashes.append(Flash(p: w3(p, 1), c: c, r: 6, t: 0, dur: 0.35, power: 3))
-        if id == "clopot" { for k in 0..<18 { let a = Float(k) / 18 * 6.283; burst(w3(p, 0.1) + F3(cos(a) * rad * 0.8, 0, sin(a) * rad * 0.8), c, 2, speed: 0.4, size: 0.2, life: 0.9, up: 2.4, e: 0.8, gravity: 6) } }
-        addShake(0.2)
-    }
     static func deathColor(_ id: String) -> F3 {
         let h: UInt32 = switch id { case "muced": 0x86B055; case "sporar": 0xB45CC4; case "pandar", "ciotar": 0x7A5636; case "licurig": 0xFFD23C; case "mazga", "matca": 0x3FB4D4; case "clontar": 0xE0703F; case "scufar": 0xC98A3C; case "meduz": 0xA08AF8; case "cartita": 0x9A7480; case "cioplitor", "vraci", "ocnasul": 0xF0D2CC; case "taciunar", "mesterul": 0xFF6A1E; case "clopotar": 0xD9A03C; case "umbrar", "stingatorul": 0x6A3FC0; case "prisma": 0xC070FF; case "garbovul": 0x6FA64A; default: 0xD9B25A }
         return hex(h)
     }
+    /// Locuri fixe în jurul țintei, ca cifrele să nu se suprapună (în unități de lume, pe planul ecranului).
+    static let slots: [SIMD2<Float>] = [[0, 0], [-0.72, 0.12], [0.72, 0.12], [-0.38, 0.52], [0.38, 0.52], [0, 0.98], [-1.1, 0.6], [1.1, 0.6], [-0.75, 1.05], [0.75, 1.05], [-1.45, 0.1], [1.45, 0.1], [0, -0.5], [-1.5, 1.0], [1.5, 1.0]]
     private func number(_ v: Double, _ p: F3, _ c: F3, size: Float, crit: Bool, plus: Bool = false) {
-        guard showNumbers, popups.count < 28 else { return }
-        let n = Int(v.rounded()), t = n >= 10000 ? "\(n / 1000)k" : "\(n)"
-        popups.append(Popup(p: p + F3(r(-0.25, 0.25), r(0, 0.2), r(-0.25, 0.25)), text: (plus ? "+" : "") + t + (crit ? "!" : ""), c: c, t: 0, size: size, vx: r(-0.5, 0.5)))
+        guard showNumbers else { return }
+        // loviturile mici și dese pe aceeași țintă se adună într-o singură cifră
+        if !crit, let i = popups.firstIndex(where: { !$0.crit && $0.t < 0.3 && $0.c == c && length($0.p - p) < 0.8 }) { popups[i].value += v; popups[i].t = min(popups[i].t, 0.06); return }
+        guard popups.count < 22 else { return }
+        func at(_ q: F3, _ s: Int) -> SIMD2<Float> { SIMD2<Float>(dot(q, Self.right), dot(q, Self.up)) + Self.slots[s] }
+        func free(_ s: Int) -> Bool {
+            let a = at(p, s)
+            for o in popups where o.t < 0.75 { let d: SIMD2<Float> = at(o.p, o.slot) - a; if Swift.abs(d.x) < 0.62 && Swift.abs(d.y) < 0.4 { return false } }
+            return true
+        }
+        let slot = Self.slots.indices.first(where: free) ?? popups.count % Self.slots.count
+        popups.append(Popup(p: p, value: v, plus: plus, crit: crit, c: c, t: 0, size: size, slot: slot))
     }
 
     // MARK: Avans în timp
@@ -148,7 +159,11 @@ public final class SceneComposer {
         func tick<T>(_ a: inout [T], _ f: (inout T) -> Bool) { for i in a.indices.reversed() where !f(&a[i]) { a.remove(at: i) } }
         tick(&slashes) { $0.t += dt; $0.pos = s.hero.pos; return $0.t < $0.dur * 0.95 }
         tick(&rings) { $0.t += dt; return $0.t < $0.dur }; tick(&bolts) { $0.t += dt; return $0.t < $0.dur }; tick(&flashes) { $0.t += dt; return $0.t < $0.dur }
-        tick(&popups) { $0.t += dt; return $0.t < 0.85 }; tick(&corpses) { $0.t += dt; return $0.t < 0.35 }
+        tick(&popups) { $0.t += dt; return $0.t < ($0.crit ? 1.1 : 0.85) }; tickEffects(dt)
+        for l in slashes { if let c = l.motes, !reduceEffects, l.t > l.dur * 0.12, l.t < l.dur * 0.55 { let h = Animator.ease(l.t / l.dur), rev: Float = l.combo == 1 ? 1 : -1, a = l.angle + rev * l.arc * (h - 0.5), q = l.range * r(0.6, 1); mote(w3(l.pos, 0.6) + F3(cos(a) * q, 0, sin(a) * q), c, size: 0.055, life: 0.5, up: 0.5) } }
+        for i in corpses.indices { let c = corpses[i]; corpses[i].t += dt
+            if c.boss { if rng.chance(Double(dt) * 40) { burst(w3(c.p, r(0.4, 2.6)) + F3(r(-0.8, 0.8), 0, r(-0.8, 0.8)), Self.bossTone(c.model), 2, speed: 2, size: 0.12, life: 0.7, up: 3, e: 1) }; if c.t > 1.15, !c.done { corpses[i].done = true; let k = Self.bossTone(c.model); burst(w3(c.p, 1.4), Self.deathColor(c.model), 130, speed: 7, size: 0.2, life: 1.6, up: 7, e: 0.15, spread: 1); burst(w3(c.p, 1.4), k, 60, speed: 8, size: 0.13, life: 1.4, up: 7, e: 1, spread: 0.6); for q in 0..<4 { ringMark(c.p, k, 5 + Float(q) * 2, dur: 1, delay: Float(q) * 0.09) }; for q in 0..<9 { mark(Mark(kind: FX.shaft, p: w3(c.p, 0.6), r0: 0.14, r1: 0.5, dur: 1.3, c: k, a: 0.9, z: Float(q), w: (Float(q) - 4) * 0.45, height: 6, hold: 0.4)) }; flashes.append(Flash(p: w3(c.p, 2), c: k, r: 15, t: 0, dur: 1.2, power: 7)); addShake(1) } } }
+        corpses.removeAll { $0.t >= $0.dur }
         for (n, trim) in [(rings.count, 0), (flashes.count, 1), (bolts.count, 2)] where n > 40 { switch trim { case 0: rings.removeFirst(n - 40); case 1: flashes.removeFirst(n - 40); default: bolts.removeFirst(n - 40) } }
         shake = max(0, shake - dt * 2.6); hurt = max(0, hurt - dt * 2.2); bowT = max(0, bowT - dt)
 
@@ -178,6 +193,11 @@ public final class SceneComposer {
         focus = mix(focus, look, min(1, dt * 6))
         let far: Float = s.bossActive ? 1.3 : 1
         zoom += (far - zoom) * min(1, dt * 1.6)
+        // în luptă, privirea trage puțin spre dușmanii apropiați
+        var pull = Vec2.zero, count = 0.0
+        for e in s.enemies where e.state != .asleep && e.state != .burrowed && e.pos.distance(s.hero.pos) < 6 { pull += e.pos - s.hero.pos; count += 1 }
+        let want = count > 0 ? w3(pull * (1 / count) * 0.32) : .zero
+        lean = mix(lean, length(want) > 1.3 ? normalize(want) * 1.3 : want, min(1, dt * 2.5))
     }
     private func ambient(_ dt: Double, _ s: GameSim) {
         let k = reduceEffects ? 0.3 : 1
@@ -201,13 +221,14 @@ public final class SceneComposer {
     // MARK: Compunerea cadrului
     public func frame(_ s: GameSim, aspect: Float) -> RenderFrame {
         for i in buckets.indices { buckets[i].removeAll(keepingCapacity: true) }
-        ghosts.removeAll(keepingCapacity: true)
+        ghosts.removeAll(keepingCapacity: true); outlines.removeAll(keepingCapacity: true)
         var lights: [PointLight] = [], blend: [FXVertex] = [], add: [FXVertex] = []
         // Cameră
         let dir = normalize(F3(1, 1.28, 1))
         let sh = shake * shake * 0.35 * shakeScale
         let jitter = F3(sin(time * 71) * sh, sin(time * 83 + 1) * sh, sin(time * 97 + 2) * sh)
-        let target = focus + cameraOffset + F3(0, 0.55, 0) + jitter, dist = cameraDistance * zoom
+        let right = normalize(cross(-dir, F3(0, 1, 0))), up = cross(right, -dir), flatUp = normalize(F3(-1, 0, -1))
+        let target = focus + cameraOffset + lean - right * framing.x - flatUp * framing.y + F3(0, 0.55, 0) + jitter, dist = cameraDistance * zoom
         let eye = target + dir * dist
         let view = Mat4.look(from: eye, to: target)
         let vp = Mat4.perspective(fovY: 0.5, aspect: aspect, near: 2, far: 70) * view
@@ -215,21 +236,31 @@ public final class SceneComposer {
         // aliniere la texeli, ca umbrele să nu tremure
         let texel = shSize / Float(quality.shadowSize), sc = F3((focus.x / texel).rounded() * texel, 0, (focus.z / texel).rounded() * texel)
         let sm = Mat4.ortho(shSize, shSize, near: 1, far: 60) * Mat4.look(from: sc + sunDir * 30, to: sc)
-        let right = normalize(cross(-dir, F3(0, 1, 0))), up = cross(right, -dir)
 
         func near(_ p: Vec2, _ d: Double = 15) -> Bool { abs(p.x - Double(focus.x)) < d && abs(p.y - Double(focus.z)) < d }
         func put(_ mesh: Int, _ m: Affine, _ tint: F4 = F4(1, 1, 1, 0), _ fx: F4 = .zero) { buckets[mesh].append(Instance(m, tint: tint, fx: fx)) }
-        func shadowBlob(_ p: Vec2, _ r: Float, _ a: Float = 0.42) { disc(&blend, w3(p, 0.025), r, F4(0, 0, 0, a)) }
+        func shadowBlob(_ p: Vec2, _ r: Float, _ a: Float = 0.42) { disc(&blend, w3(p, 0.03), r, F4(0, 0, 0.02, a)) }
 
         hero(s, put, &blend, &lights)
         if s.hero.alive { shadowBlob(s.hero.pos, 0.48) }
         for e in s.enemies where near(e.pos) { enemy(e, put, &blend, &add, &lights, right, up); if e.state != .burrowed { shadowBlob(e.pos, Float(e.radius) * 1.35) } }
         for c in corpses where near(c.p) {
-            let m = lib.model(c.model), k = c.t / 0.35
-            let root = Affine.move(w3(c.p + c.dir * Double(k * 0.8), k * 0.5)) * .rotY(c.a) * .rotX(-k * 1.4) * .scale(c.scale * (1 - k * 0.7))
-            for (i, t) in Animator.solve(m, root: root, Pose()).parts.enumerated() { put(m.parts[i].mesh, t, F4(1, 1, 1, 0.2), F4(1 - k * 0.6, k, 0, 0)) }
+            let m = lib.model(c.model), k = c.t / c.dur; var p = Pose(); p.time = c.t; p.phase = c.phase
+            var root = Affine.move(w3(c.p + c.dir * Double(c.boss ? 0 : k * 0.7), 0)) * .rotY(c.a) * .scale(c.scale), dis = smooth(0.15, 1, k)
+            if c.boss { p.windup = 0.6 + 0.4 * sin(c.t * 40); root = root * .move(0.05 * sin(c.t * 63), -0.35 * smooth(0.4, 1, k), 0.05 * sin(c.t * 51)); dis = smooth(0.3, 0.75, k) }
+            else { switch m.gait { // fiecare fel de trup cade altfel
+            case .biped, .still: root = root * .rotX(-1.5 * smooth(0, 0.55, k)) * .move(0, 0.12 * k, 0)
+            case .blob: root = root * .scale(1 + 1.1 * smooth(0, 0.6, k), max(0.06, 1 - smooth(0, 0.6, k)), 1 + 1.1 * smooth(0, 0.6, k))
+            case .flyer: root = root * .move(0, -0.8 * k * k, 0) * .rotZ(k * 7)
+            case .floaty: root = root * .move(0, 0.9 * k, 0) * .scale(1 - 0.5 * k, 1 + 0.6 * k, 1 - 0.5 * k)
+            case .crystal: root = root * .rotY(k * 5) * .scale(1 + 0.6 * k)
+            case .crawler: root = root * .move(0, 0.5 * sin(k * .pi), 0) * .rotZ(3.1 * smooth(0, 0.7, k)) * .move(0, -0.4 * k, 0)
+            } }
+            for (i, t) in Animator.solve(m, root: root, p).parts.enumerated() where m.parts[i].from <= p.phase && p.phase <= m.parts[i].to { put(m.parts[i].mesh, t, F4(1, 1, 1, c.boss ? 0.25 * k : 0), F4(max(0, 0.5 - c.t * 5), dis, 0, 0)) }
         }
         props(s, put, near, &blend, &add, &lights)
+        scenery(put, &blend, &add, &lights, right, up)
+        drawEffects(put, &blend, &add)
         for p in s.pickups where near(p.pos) { pickup(p, put, &add, &lights); shadowBlob(p.pos, 0.2, 0.3) }
         for p in s.projectiles where near(p.pos) {
             let a = yaw(p.vel.angle), c = elementColor(p.element)
@@ -248,16 +279,20 @@ public final class SceneComposer {
 
         lights.sort { l, q in weight(l) > weight(q) }
         if lights.count > quality.lights { lights.removeLast(lights.count - quality.lights) }
-        var u = Uniforms(viewProj: vp, shadow: sm, eye: F4(eye.x, eye.y, eye.z, time), sun: F4(sunDir.x, sunDir.y, sunDir.z, theme.sunPower), sunColor: F4(theme.sun.x, theme.sun.y, theme.sun.z, Float(lights.count)), sky: F4(theme.sky.x, theme.sky.y, theme.sky.z, 0), ground: F4(theme.ground.x, theme.ground.y, theme.ground.z, 0), fog: F4(theme.fog.x, theme.fog.y, theme.fog.z, theme.fogDensity), focus: F4(focus.x, focus.y, focus.z, hurt), params: F4(quality.shadows ? 1 : 0, 0.82, quality.bloom ? 1 : 0, s.hero.alive ? 1.02 : max(0.15, 1 - Float(s.hero.deadT))))
-        u.sky.w = Float(quality.shadowSize)
+        var u = Uniforms(viewProj: vp, shadow: sm, eye: F4(eye.x, eye.y, eye.z, time), sun: F4(sunDir.x, sunDir.y, sunDir.z, theme.sunPower), sunColor: F4(theme.sun.x, theme.sun.y, theme.sun.z, Float(lights.count)), sky: F4(theme.sky.x, theme.sky.y, theme.sky.z, 0), ground: F4(theme.ground.x, theme.ground.y, theme.ground.z, 0), fog: F4(theme.fog.x, theme.fog.y, theme.fog.z, theme.fogDensity), focus: F4(focus.x, focus.y, focus.z, hurt), params: F4(quality.shadows ? 1 : 0, 0.86, quality.bloom ? 1 : 0, s.hero.alive ? 1.02 : max(0.15, 1 - Float(s.hero.deadT))))
+        u.sky.w = Float(quality.shadowSize); u.mist = F4(theme.mist.x, theme.mist.y, theme.mist.z, theme.mistAmount); u.abyss = F4(theme.abyss.x, theme.abyss.y, theme.abyss.z, 0)
+        u.shade = F4(theme.shade.x, theme.shade.y, theme.shade.z, theme.caustics); u.glow = F4(theme.glow.x, theme.glow.y, theme.glow.z, reduceEffects ? 0 : theme.heat)
         var out = RenderFrame(uniforms: u)
         out.lights = lights
         let cap = FXBudget.vertices / 2 / 3 * 3 - 3 // fiecare listă are jumătate din buffer
         out.blended = blend.count > cap ? Array(blend.prefix(cap)) : blend; out.additive = add.count > cap ? Array(add.prefix(cap)) : add
         for (i, c) in chunks.enumerated() {
-            let cx = Float(c.x * WorldMesher.chunk) + 6, cz = Float(c.y * WorldMesher.chunk) + 6
-            if abs(cx - focus.x) < 21 * max(1, zoom) && abs(cz - focus.z) < 21 * max(1, zoom) { out.chunks.append(i) }
+            // se desenează doar bucățile al căror volum atinge ecranul
+            var lo = F3(repeating: 9), hi = F3(repeating: -9)
+            for k in 0..<8 { let q = F3(k & 1 == 0 ? c.mesh.lo.x : c.mesh.hi.x, k & 2 == 0 ? max(-6, c.mesh.lo.y) : c.mesh.hi.y, k & 4 == 0 ? c.mesh.lo.z : c.mesh.hi.z), v = vp * F4(q.x, q.y, q.z, 1), w = max(0.1, v.w), n = F3(v.x / w, v.y / w, 0); lo = pointwiseMin(lo, n); hi = pointwiseMax(hi, n) }
+            if lo.x < 1, hi.x > -1, lo.y < 1, hi.y > -1 { out.chunks.append(i) }
         }
+        out.outlines = outlines.sorted { $0.key < $1.key }.map { Batch(mesh: $0.key, instances: $0.value, castsShadow: false) }
         out.silhouettes = ghosts.sorted { $0.key < $1.key }.map { Batch(mesh: $0.key, instances: $0.value, castsShadow: false) }
         var budget = quality.maxInstances
         for (i, b) in buckets.enumerated().reversed() where !b.isEmpty { // particulele (mesh 0) sunt ultimele la buget
@@ -266,6 +301,31 @@ public final class SceneComposer {
         }
         return out
     }
+    private func contour(_ mesh: Int, _ t: Affine, _ c: F3, _ width: Float = 1) { outlines[mesh, default: []].append(Instance(t, tint: F4(c.x, c.y, c.z, 1), fx: F4(width, 0, 0, 0))) }
+    static func bossRim(_ id: String) -> F3 { switch id { case "mesterul": F3(0.45, 0.8, 1.2); case "matca": F3(1, 0.62, 0.7); case "ocnasul": F3(1, 0.75, 0.4); case "stingatorul": F3(1, 0.5, 1); default: F3(0.75, 1.1, 0.4) } }
+    /// Decorul mișcător: raze, ceață, roți, ciuperci, rune, cioburi.
+    private func scenery(_ put: (Int, Affine, F4, F4) -> Void, _ blend: inout [FXVertex], _ add: inout [FXVertex], _ lights: inout [PointLight], _ right: F3, _ up: F3) {
+        let c = theme.accent, one = F4(1, 1, 1, 0)
+        for f in features where abs(f.p.x - focus.x) < 17 && abs(f.p.z - focus.z) < 17 {
+            switch f.kind {
+            case .shaft:
+                guard quality.shadows else { continue }
+                let out = f.angle == 0 ? F3(0, 0, 1) : F3(1, 0, 0), side = f.angle == 0 ? F3(1, 0, 0) : F3(0, 0, -1), k = mix(theme.sun, c, 0.3)
+                for (w, o, a) in [(Float(0.34), Float(0), Float(0.26)), (0.2, 0.16, 0.2), (0.24, -0.15, 0.18)] { let a0 = f.p + side * o, b0 = f.p + out * 2.5 + side * (o * 2.2) - F3(0, 1.7, 0); quadFX(&add, a0 - side * w * 0.7 + F3(0, 0.25, 0), a0 + side * w * 0.7 + F3(0, 0.25, 0), b0 + side * w * 1.5, b0 - side * w * 1.5, F4(k.x, k.y, k.z, a), FX.shaft, z: f.seed * 9 + o) }
+                disc(&add, F3(f.p.x, 0.05, f.p.z) + out * 2.2, 0.95, F4(k.x, k.y, k.z, 0.16))
+            case .fogBank: guard quality.shadows else { continue }; let r = f.scale, m = theme.mist; quadFX(&blend, f.p + F3(-r, 0, -r), f.p + F3(r, 0, -r), f.p + F3(r, 0, r), f.p + F3(-r, 0, r), F4(m.x, m.y, m.z, 0.42), FX.fog, z: f.seed)
+            case .gear: put(lib.mesh("d_roata"), .move(f.p) * .rotY(f.angle) * .rotZ(time * (f.seed < 0 ? -1.15 : 0.7) + f.seed) * .scale(f.scale), one, .zero)
+            case .mushroom: let q = 0.02 * sin(time * 0.9 + f.angle); put(lib.mesh("d_ciuperca"), .move(f.p) * .rotY(f.angle) * .rotX(q) * .rotZ(q * 0.7) * .scale(f.scale), F4(0.85 + 0.3 * f.seed, 1, 1, 0), .zero); lights.append(PointLight(f.p + F3(0, 1.8 * f.scale, 0), radius: 3.4 * f.scale, color: c, intensity: 0.75))
+            case .crystal: put(lib.mesh("d_cristal"), .move(f.p) * .rotY(f.angle) * .scale(f.scale), one, .zero); if f.scale > 0.6 { lights.append(PointLight(f.p + F3(0, 1.1 * f.scale, 0), radius: 2.6 * f.scale, color: c, intensity: 0.6)) }
+            case .shard: put(lib.mesh("d_ciob"), .move(f.p + F3(0, 0.16 * sin(time * 0.8 + f.seed), 0)) * .rotY(f.angle + time * 0.12) * .rotX(0.12 * sin(time * 0.5 + f.seed)) * .scale(f.scale), one, .zero)
+            case .rune: let p = f.p + F3(0, 0.12 * sin(time * 1.3 + f.seed), 0), w = 0.75 + 0.25 * sin(time * 2 + f.seed); put(lib.mesh("d_runa\(Int(abs(f.seed)) % 4)"), .move(p) * .rotY(0.785 + 0.5 * sin(time * 0.6 + f.seed)) * .scale(f.scale), F4(w, w, w, 0), .zero); disc(&add, p, 0.55 * f.scale, F4(c.x, c.y, c.z, 0.3 * w), billboard: (right, up)); lights.append(PointLight(p, radius: 2.4, color: c, intensity: 0.6 * w))
+            case .spray: if !reduceEffects, abs(f.p.x - focus.x) < 9, abs(f.p.z - focus.z) < 9, rng.chance(0.1) { particles.append(Particle(p: f.p + F3(r(-0.4, 0.4), 0.05, r(-0.4, 0.4)), v: F3(r(-0.3, 0.3), r(0.8, 1.6), r(-0.3, 0.3)), c: F3(0.55, 0.85, 0.95), e: 0.5, size: 0.05, life: 0.6, max: 0.6, gravity: 4, spin: 1, drag: 0.2)) }
+            case .embers: if !reduceEffects, abs(f.p.x - focus.x) < 9, abs(f.p.z - focus.z) < 9, rng.chance(0.05) { mote(f.p + F3(r(-0.5, 0.5), 0.1, r(-0.5, 0.5)), F3(1, 0.5, 0.12), size: 0.05, life: 1.8, up: 1) }
+            case .smoke: if !reduceEffects, rng.chance(0.05) { particles.append(Particle(p: f.p, v: F3(0.1, 0.5, 0), c: F3(repeating: 0.2), e: 0, size: 0.14, life: 2, max: 2, gravity: 0, spin: 1, drag: 0.2)) }
+            }
+        }
+    }
+    private func quadFX(_ o: inout [FXVertex], _ a: F3, _ b: F3, _ c: F3, _ d: F3, _ k: F4, _ kind: Float, z: Float = 0, w: Float = 0) { let v = [FXVertex(a, k, -1, kind == FX.fog || kind == FX.circle || kind == FX.sigil || kind == FX.cone || kind == FX.dome ? -1 : 0, kind: kind, z: z, w: w), FXVertex(b, k, 1, kind == FX.fog || kind == FX.circle || kind == FX.sigil || kind == FX.cone || kind == FX.dome ? -1 : 0, kind: kind, z: z, w: w), FXVertex(c, k, 1, 1, kind: kind, z: z, w: w), FXVertex(d, k, -1, 1, kind: kind, z: z, w: w)]; o += [v[0], v[1], v[2], v[0], v[2], v[3]] }
     private func weight(_ l: PointLight) -> Float { let d = F3(l.p.x, l.p.y, l.p.z) - focus; return l.c.w * l.p.w / (2 + length(d)) }
 
     private func hero(_ s: GameSim, _ put: (Int, Affine, F4, F4) -> Void, _ blend: inout [FXVertex], _ lights: inout [PointLight]) {
@@ -273,24 +333,30 @@ public final class SceneComposer {
         var p = Pose(); p.time = time; p.walk = heroWalk; p.speed = Float(min(1, h.vel.length / 4))
         if h.swinging { p.attack = Float(h.swingT / max(0.01, h.swingDuration)); p.combo = h.combo; p.style = swingInfo.style }
         if h.rolling { p.roll = Float(h.rollT / 0.34) }
-        p.draw = bowT > 0 ? 1 : 0; p.squash = squash * 0.5
+        p.draw = bowT > 0 ? 1 : 0; p.squash = squash * 0.5; if castT > 0, !h.swinging, !h.rolling { p.cast = min(1, 1 - castT / 0.9 + 0.1) }
         var root = Affine.move(w3(h.pos)) * .rotY(yaw(h.facing)) * .scale(1.02)
         if !h.alive { let k = min(1, Float(h.deadT) * 2.2); root = root * .rotX(-k * 1.5) * .move(0, k * 0.1, 0) }
         let pose = Animator.solve(m, root: root, p)
         let blink: Float = h.invulnerable > 0 && !h.rolling && h.lastHurt < 0.5 && Int(time * 24) % 2 == 0 ? 0.55 : 0
         var tint = F4(1, 1, 1, 0), fx = F4(max(blink, Float(h.hurtFlash) * 0.6), 0, 0.55, 0)
         if h.shield > 0 { tint = F4(0.95, 0.95, 1.1, 0.12); fx.z = 1.2 }
-        for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, tint, fx); ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.62, 0.25, 0.6))) }
-        let style = s.loadout.melee.definition().style, glow: Float = s.loadout.melee.rarity == .unic ? 0.25 : 0
-        if bowT > 0 { put(lib.mesh("w_" + s.loadout.ranged.definition().style), pose.offhand * .rotX(1.55), F4(1, 1, 1, glow), .zero) }
-        else {
-            let a: Float = h.swinging ? 2.75 : 1.15
-            put(lib.mesh("w_" + style), pose.hand * .rotX(a), F4(1, 1, 1, glow), fx)
-            if style == "daggers" { put(lib.mesh("w_daggers"), pose.offhand * .rotX(a), F4(1, 1, 1, glow), fx) }
+        for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, tint, fx); ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.62, 0.25, 0.6))); contour(m.parts[i].mesh, t, F3(0.95, 0.62, 0.28)) }
+        let w = s.loadout.melee, style = w.definition().style, idle = s.mode == .camp && !h.swinging
+        func charm(_ r: Rarity) -> Float { r == .unic ? 1 : r == .rar ? -0.8 : 0 } // vene de lumină: jar la unice, albastru la rare
+        func hold(_ id: String, _ t: Affine, _ r: Rarity) { put(lib.mesh(id), t, F4(1, 1, 1, 0), F4(fx.x, 0, 0.55, charm(r))); contour(lib.mesh(id), t, r == .unic ? F3(1, 0.5, 0.12) : r == .rar ? F3(0.3, 0.6, 1) : F3(0.95, 0.62, 0.28), 0.8) }
+        let back = pose.parts[0] * .move(0, 0.34, -0.33)
+        if bowT > 0 { let r = s.loadout.ranged; hold("w_" + r.definition().style, pose.offhand * .rotX(1.55), r.rarity) }
+        else if idle { // în tabără arma stă pe spate, în diagonală
+            hold("w_" + style, back * .rotZ(style == "spear" || style == "scythe" ? 0.5 : 2.45) * .move(0, style == "spear" || style == "scythe" ? 0 : -0.3, 0), w.rarity)
+        } else {
+            let grip: Affine = h.swinging ? .rotX(2.75) : .rotX(0.95) * .rotZ(-0.28)
+            hold("w_" + style, pose.hand * grip, w.rarity)
+            if style == "daggers" { hold("w_daggers", pose.offhand * (h.swinging ? .rotX(2.75) : .rotX(0.95) * .rotZ(0.28)), w.rarity) }
         }
+        if w.rarity != .comun { let c = rarityColor(w.rarity), q = idle ? w3(h.pos, 0.8) : pose.hand.apply(F3(0, 0.3, 0.4)); lights.append(PointLight(q, radius: 2.6, color: c, intensity: w.rarity == .unic ? 1 : 0.7)); if !reduceEffects, rng.chance(0.10) { mote(q + F3(r(-0.25, 0.25), r(-0.3, 0.3), r(-0.25, 0.25)), c, size: 0.045, life: 0.8, up: 0.5) } }
         // jarul din piept luminează în jurul eroului
         let flick = 1 + 0.08 * sin(time * 11) + 0.05 * sin(time * 17)
-        lights.append(PointLight(w3(h.pos, 1.15), radius: 5.5, color: F3(1, 0.62, 0.3), intensity: 1.05 * flick))
+        lights.append(PointLight(w3(h.pos, 1.15), radius: 6.5, color: F3(1, 0.66, 0.36), intensity: 1.25 * flick))
         // săgeți care arată drumul spre obiectiv
         if guideA > 0.05 { let u = Vec2.fromAngle(Double(guideAngle)); for k in 0..<3 { let ph = (time * 1.2 + Float(k) / 3).truncatingRemainder(dividingBy: 1), a = w3(h.pos + u * (1.15 + Double(ph) * 1.1), 0.04), q = w3(u.perpendicular) * 0.17, c = F4(1, 0.72, 0.28, guideA * sin(ph * .pi) * 0.85); tri(&blend, a + q, a - q, a + w3(u) * 0.24, c) } }
         // săgeată de direcție discretă
@@ -305,18 +371,34 @@ public final class SceneComposer {
         p.strike = a.strike
         if e.def.behavior == .dummy { p.strike = Float(max(0, 1 - e.lastHit * 2.5)) }
         var sc = Float(e.scale)
-        var tint = F4(1, 1, 1, 0), fx = F4(Float(e.flash) * (e.boss != nil ? 0.28 : 0.45), 0, 0.25, 0)
-        if e.state == .spawning && e.boss == nil { let k = 1 - Float(e.t) / 0.55; sc *= max(0.05, k); tint.w = 0.4 * (1 - k) }
+        p.phase = e.boss != nil ? e.phase : 0
+        var tint = F4(1, 1, 1, 0), fx = F4(Float(e.flash * e.flash) * (e.boss != nil ? 0.16 : 0.42), 0, e.boss != nil ? -0.45 : -0.35, 0)
+        var rise: Float = 0, drop: Affine = .identity
+        if e.state == .spawning && e.boss == nil { // fiecare fel de trup apare altfel
+            let k = min(1, max(0.02, 1 - Float(e.t) / 0.55)); fx.y = max(0, 0.75 - k)
+            switch m.gait {
+            case .blob: drop = .scale(1.6 - 0.6 * k, max(0.08, k * (1 + 0.3 * sin(k * .pi))), 1.6 - 0.6 * k)
+            case .flyer, .floaty: rise = 2.4 * (1 - k) * (1 - k)
+            case .crystal: drop = .rotY((1 - k) * 6) * .scale(max(0.05, k))
+            case .crawler: rise = -0.7 * (1 - k); drop = .rotX(-0.7 * (1 - k))
+            default: rise = -1.1 * (1 - k); drop = .rotY((1 - k) * 0.9)
+            }
+        }
         if e.def.behavior == .bomber && e.state == .windup { let q = 0.5 + 0.5 * sin(time * 38); sc *= 1 + 0.22 * p.windup; fx.x = max(fx.x, q * 0.7) }
         if e.freezeT > 0 { tint = F4(0.5, 0.85, 1.3, 0.25); p.time = 0 } else if e.frostT > 0 { tint = F4(0.7, 0.9, 1.15, 0.05) }
-        if let el = e.elite { let c = Self.eliteColor(el.id); tint = F4(mix(1, c.x, 0.35), mix(1, c.y, 0.35), mix(1, c.z, 0.35), tint.w + 0.06); fx.z = 1.4; ringFlat(&add, w3(e.pos, 0.05), Float(e.radius) * 1.7, 0.09, F4(c.x, c.y, c.z, 0.7)); lights.append(PointLight(w3(e.pos, 1), radius: 3.2, color: c, intensity: 0.9)) }
+        if let el = e.elite { // elitele: coroană proprie, semn rotitor sub picioare, lumină
+            let c = Self.eliteColor(el.id); fx.z = 1.5; fx.w = c.x > c.z ? 0.45 : -0.45
+            quadUV(&add, w3(e.pos, 0.05) + F3(-1, 0, -1) * Float(e.radius) * 2, w3(e.pos, 0.05) + F3(1, 0, -1) * Float(e.radius) * 2, w3(e.pos, 0.05) + F3(1, 0, 1) * Float(e.radius) * 2, w3(e.pos, 0.05) + F3(-1, 0, 1) * Float(e.radius) * 2, F4(c.x, c.y, c.z, 0.6), FX.sigil, v0: -1, v1: 1, z: 1, w: time * 0.8)
+            put(lib.mesh("e_" + el.id), .move(w3(e.pos, m.height * sc + 0.02 + 0.03 * sin(time * 3))) * .rotY(el.id == "insetat" || el.id == "iute" ? yaw(e.facing) : time * 1.6) * .scale(sc), F4(1, 1, 1, 0), .zero)
+            lights.append(PointLight(w3(e.pos, 1), radius: 3.2, color: c, intensity: 0.9)); if !reduceEffects, rng.chance(0.12) { mote(w3(e.pos, 0.2) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), c, size: 0.06, life: 0.8, up: 1.4) }
+        }
         if e.invulnerable > 0 { fx.x = 0.35 + 0.25 * sin(time * 30) }
-        if e.boss != nil && e.state == .asleep { tint = F4(0.6, 0.6, 0.6, 0) }
+        if e.boss != nil && e.state == .asleep { tint = F4(0.75, 0.75, 0.8, 0) }
         var lift: Float = 0
         if e.boss != nil, e.state == .windup, let b = e.boss, e.attack >= 0, b.phases[e.phase].attacks[e.attack].kind == .leap { let k = 1 - Float(e.t) / a.windMax; lift = k > 0.4 ? sin((k - 0.4) / 0.6 * .pi) * 2.6 : 0 }
-        let root = Affine.move(w3(e.pos, lift)) * .rotY(yaw(e.facing)) * .scale(sc)
+        let root = Affine.move(w3(e.pos, lift + rise)) * .rotY(yaw(e.facing)) * .scale(sc) * drop
         let pose = Animator.solve(m, root: root, p)
-        for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, tint, fx); if e.boss == nil && e.state != .asleep { ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.2, 0.15, 0.32))) } }
+        for (i, t) in pose.parts.enumerated() where m.parts[i].from <= p.phase && p.phase <= m.parts[i].to { put(m.parts[i].mesh, t, tint, fx); contour(m.parts[i].mesh, t, e.elite.map { Self.eliteColor($0.id) } ?? (e.boss != nil ? Self.bossRim(id) : F3(0.42, 0.10, 0.07)), e.elite != nil || e.boss != nil ? 1.5 : 0.8); if e.boss == nil && e.state != .asleep { ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.2, 0.15, 0.32))) } }
         switch id {
         case "pandar": put(lib.mesh("w_bow"), pose.offhand * .rotX(1.4), tint, fx)
         case "scufar": put(lib.mesh("scut"), root * .move(0.1, 0.72, 0.42) * .rotX(-0.35 * p.windup - (e.state == .recover ? 0.6 : 0)), tint, fx); put(lib.mesh("w_spear"), pose.hand * .rotX(1.5) * .scale(0.85), tint, fx)
@@ -329,7 +411,7 @@ public final class SceneComposer {
         case "sporar": if e.state == .windup { lights.append(PointLight(w3(e.pos, 0.8), radius: 3, color: F3(1, 0.4, 0.8), intensity: 1.6 * p.windup)) }
         default: break
         }
-        if e.boss != nil { lights.append(PointLight(w3(e.pos, 2.2), radius: 6, color: elementColor(id == "matca" ? .frost : id == "mesterul" ? .fire : id == "stingatorul" ? .shadow : id == "garbovul" ? .poison : .light), intensity: 1.1)) }
+        if e.boss != nil { lights.append(PointLight(w3(e.pos, 2.2), radius: 6.5, color: Self.bossTone(id), intensity: 0.7 + 0.25 * Float(e.phase))); lights.append(PointLight(w3(e.pos, 2.4) + F3(1.6, 0.6, 1.6), radius: 4.6, color: F3(1, 0.93, 0.85), intensity: 0.45)) }
         // bară de viață
         if e.boss == nil && e.def.behavior != .dummy && (e.hp < e.maxHP * 0.995 || e.elite != nil) {
             let top = w3(e.pos, m.height * sc + 0.28), w: Float = e.elite != nil ? 0.62 : 0.42, f = Float(max(0, e.hp / e.maxHP)), hh: Float = 0.045
@@ -350,9 +432,16 @@ public final class SceneComposer {
                 lights.append(PointLight(w3(p.pos, 0.9), radius: 3, color: p.kind == .chest ? F3(1, 0.75, 0.3) : F3(0.4, 1, 0.9), intensity: p.used ? 0.5 : 0.9))
             case .crate: if !p.used { put(lib.mesh("lada"), at * .rotY(hash(p.id, 3) * 1.5) * .scale(0.95), one, z) }
             case .hearth:
-                put(lib.mesh("vatra"), at, one, z)
-                if p.used || s.mode == .camp { put(lib.mesh("jar"), at * .move(0, 0.17, 0) * .rotY(time * 0.3) * .scale(1 + 0.05 * sin(time * 9)), F4(1, 1, 1, 0.4), z); lights.append(PointLight(w3(p.pos, 1.3), radius: 8.5, color: F3(1, 0.55, 0.2), intensity: 2.3 + 0.25 * sin(time * 13) + 0.2 * sin(time * 7.3))) }
-                else { put(lib.mesh("jar"), at * .move(0, 0.17, 0) * .scale(0.6), F4(0.12, 0.1, 0.12, -1), z); let k = Float(p.t / 0.9); if k > 0 { ringFlat(&add, w3(p.pos, 0.06), 2.3, 0.1, F4(1, 0.6, 0.2, 0.35)); arc(&add, w3(p.pos, 0.07), 1.35, 0.16, 0, k * 6.283, F4(1, 0.7, 0.25, 0.9)) } else { ringFlat(&add, w3(p.pos, 0.06), 1.35, 0.06, F4(1, 0.6, 0.2, 0.25 + 0.15 * sin(time * 3))) } }
+                let lit = p.used || s.mode == .camp, k = Float(p.t / 0.9), hot: Float = lit ? 1 : 0
+                put(lib.mesh("vatra"), at * .rotY(0.785), F4(lit ? 1 : 0.8, lit ? 1 : 0.8, lit ? 1 : 0.9, lit ? 0 : -0.75), z)
+                put(lib.mesh("jar"), at * .move(0, 0.2, 0) * .rotY(0.785), lit ? F4(1, 1, 1, 0.1 * sin(time * 9)) : F4(0.35, 0.3, 0.36, -1), z)
+                if lit {
+                    for q in 0..<(reduceEffects ? 4 : 8) { let a = Float(q) * 0.785 + 0.3, d: Float = q == 0 ? 0 : 0.42, h: Float = (q == 0 ? 1.75 : 1.05) + 0.12 * sin(time * 7 + Float(q)), b = w3(p.pos, 0.34) + F3(cos(a) * d, 0, sin(a) * d), sd = Self.right * (q == 0 ? 0.5 : 0.3); quadUV(&add, b - sd, b + sd, b + sd + F3(0, h, 0), b - sd + F3(0, h, 0), F4(1, 0.36, 0.05, 0.9), FX.flame, v0: 0, v1: 1, z: Float(q) * 3.1) }
+                    if !reduceEffects, rng.chance(0.22) { mote(w3(p.pos, 1.2) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), F3(1, 0.6, 0.18), size: 0.05, life: 1.7, up: 1.2) }
+                    disc(&add, w3(p.pos, 0.04), 3.4, F4(1, 0.42, 0.1, 0.16 * hot)); quadUV(&add, w3(p.pos, 0.045) + F3(-2, 0, -2), w3(p.pos, 0.045) + F3(2, 0, -2), w3(p.pos, 0.045) + F3(2, 0, 2), w3(p.pos, 0.045) + F3(-2, 0, 2), F4(1, 0.5, 0.14, 0.3 + 0.08 * sin(time * 2)), FX.sigil, v0: -1, v1: 1, z: 2, w: time * 0.12)
+                    lights.append(PointLight(w3(p.pos, 1.5), radius: 9, color: F3(1, 0.55, 0.2), intensity: 2.1 + 0.2 * sin(time * 13) + 0.15 * sin(time * 7.3)))
+                } else if k > 0 { ringFlat(&add, w3(p.pos, 0.06), 2.3, 0.1, F4(1, 0.6, 0.2, 0.35)); arc(&add, w3(p.pos, 0.07), 1.55, 0.16, 0, k * 6.283, F4(1, 0.7, 0.25, 0.9)) }
+                else { quadUV(&add, w3(p.pos, 0.05) + F3(-1.8, 0, -1.8), w3(p.pos, 0.05) + F3(1.8, 0, -1.8), w3(p.pos, 0.05) + F3(1.8, 0, 1.8), w3(p.pos, 0.05) + F3(-1.8, 0, 1.8), F4(1, 0.6, 0.2, 0.35 + 0.2 * sin(time * 3)), FX.sigil, v0: -1, v1: 1, z: 2) }
             case .exit:
                 put(lib.mesh("portal"), at * .rotY(0.785), one, z); put(lib.mesh("portal_miez"), at * .rotY(0.785) * .move(0, 0, 0.02 * sin(time * 4)), F4(1, 1, 1, 0.3 + 0.2 * sin(time * 5)), z); lights.append(PointLight(w3(p.pos, 1.3), radius: 6, color: F3(1, 0.6, 0.25), intensity: 2))
             case .blacksmith, .merchant:
@@ -360,20 +449,47 @@ public final class SceneComposer {
                 if smith { q.windup = max(0, sin(time * 2.6)) * 0.8; q.strike = max(0, sin(time * 2.6 + 2)) }
                 let face = p.pos.distance(s.hero.pos) < 4 ? yaw((s.hero.pos - p.pos).angle) : 0.785
                 let pose = Animator.solve(m, root: at * .rotY(face), q); for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, one, F4(0, 0, 0.4, 0)) }
-                if smith { put(lib.mesh("w_hammer"), pose.hand * .rotX(1.2) * .scale(0.8), one, z); put(lib.mesh("nicovala"), .move(w3(p.pos + Vec2(0.95, 0.75))) * .rotY(0.5) * .scale(1.15), one, z); lights.append(PointLight(w3(p.pos + Vec2(0.9, 0.7), 1), radius: 3.5, color: F3(1, 0.5, 0.15), intensity: 1.2)); if sin(time * 2.6 + 2) > 0.97 { burst(w3(p.pos + Vec2(0.95, 0.75), 0.75), F3(1, 0.7, 0.2), 3, speed: 2, size: 0.05, life: 0.4, up: 3, e: 1) } }
+                if smith { put(lib.mesh("w_hammer"), pose.hand * .rotX(1.2) * .scale(0.8), one, z); put(lib.mesh("nicovala"), .move(w3(p.pos + Vec2(0.95, 0.75))) * .rotY(0.5) * .scale(1.15), one, z); lights.append(PointLight(w3(p.pos + Vec2(0.9, 0.7), 1), radius: 3.5, color: F3(1, 0.5, 0.15), intensity: 1.0));
+                    let o = w3(GameSim.campForge); put(lib.mesh("cuptor"), .move(o) * .rotY(0.4), one, z); lights.append(PointLight(o + F3(0.6, 0.6, 1.1), radius: 4.2, color: F3(1, 0.45, 0.12), intensity: 1.7 + 0.2 * sin(time * 11)))
+                    if rng.chance(0.3) { particles.append(Particle(p: o + F3(r(-0.1, 0.1), 2.6, r(-0.1, 0.1)), v: F3(r(0, 0.25), r(0.5, 0.8), r(-0.1, 0.1)), c: F3(repeating: r(0.18, 0.3)), e: 0, size: 0.17, life: 2.2, max: 2.2, gravity: 0, spin: 1, drag: 0.2)) }
+                    if sin(time * 2.6 + 2) > 0.97 { burst(w3(p.pos + Vec2(0.95, 0.75), 0.75), F3(1, 0.7, 0.2), 3, speed: 2, size: 0.05, life: 0.4, up: 3, e: 1) } }
                 else { put(lib.mesh("taraba"), .move(w3(p.pos + Vec2(-0.2, -1.15))) * .scale(0.95), one, z) }
             case .map: put(lib.mesh("harta"), at * .rotY(0.785), one, z); lights.append(PointLight(w3(p.pos, 1.3), radius: 3, color: F3(1, 0.8, 0.5), intensity: 0.9))
             default: break
             }
             if s.nearby?.id == p.id { ringFlat(&add, w3(p.pos, 0.06), 0.95, 0.07, F4(1, 0.85, 0.4, 0.6 + 0.3 * sin(time * 6))) }
         }
-        if s.mode == .camp { put(lib.mesh("cort"), .move(w3(GameSim.campTent)) * .rotY(0.785), one, z) }
+        if s.mode == .camp { camp(s, put, &add, &lights) }
         // porți închise
         let fx = Int(focus.x), fz = Int(focus.z)
         for y in max(0, fz - 14)...max(0, min(s.dungeon.height - 1, fz + 14)) { for x in max(0, fx - 14)...max(0, min(s.dungeon.width - 1, fx + 14)) where s.dungeon[x, y] == .gate {
             let along = s.dungeon[x - 1, y] == .gate || s.dungeon[x + 1, y] == .gate, c = F3(Float(x) + 0.5, 0, Float(y) + 0.5)
             put(lib.mesh("bariera"), .move(c) * .rotY(along ? 0 : .pi / 2) * .scale(1, 0.9 + 0.03 * sin(time * 6), 1), F4(1, 1, 1, 0.15 + 0.15 * sin(time * 5 + Float(x))), z); lights.append(PointLight(c + F3(0, 1, 0), radius: 3.5, color: F3(1, 0.5, 0.2), intensity: 1.1))
         } }
+    }
+    /// Tabăra crește: la fiecare zonă terminată apare un trofeu pe soclul lui, un felinar în plus și focuri mai vii.
+    private func camp(_ s: GameSim, _ put: (Int, Affine, F4, F4) -> Void, _ add: inout [FXVertex], _ lights: inout [PointLight]) {
+        let one = F4(1, 1, 1, 0), z = F4.zero, n = campStage
+        put(lib.mesh("cort"), .move(w3(GameSim.campTent)) * .rotY(0.785), one, z); lights.append(PointLight(w3(GameSim.campTent, 0.8) + F3(0.7, 0, 0.7), radius: 2.8, color: F3(1, 0.7, 0.35), intensity: 0.9))
+        for (k, d) in GameSim.campDecor.enumerated() {
+            let p = w3(d.pos), done = k < n, t = Affine.move(p)
+            switch d.kind {
+            case .trophy(let i):
+                put(lib.mesh("soclu"), t, i < n ? one : F4(0.8, 0.8, 0.85, 0), z); guard i < n else { continue }
+                let top = p + F3(0, 0.68, 0), c = Theme.of(["galerii", "cisterne", "ocna", "forja", "bolta"][i]).accent, bob: Float = 0.05 * sin(time * 1.5 + Float(i))
+                switch i {
+                case 0: put(lib.mesh("d_ciuperca"), .move(top) * .scale(0.3), one, z)
+                case 1: put(lib.mesh("cupa_apa"), .move(top), one, z); if rng.chance(0.25) { mote(top + F3(r(-0.25, 0.25), 0.6, r(-0.25, 0.25)), F3(0.5, 0.9, 1), size: 0.05, life: 0.9, up: 0.9) }
+                case 2: put(lib.mesh("d_cristal"), .move(top) * .rotY(0.4) * .scale(0.42), one, z)
+                case 3: put(lib.mesh("d_roata"), .move(top + F3(0, 0.52, 0)) * .rotY(0.785) * .rotZ(time * 0.6) * .scale(0.6), one, z)
+                default: put(lib.mesh("d_runa1"), .move(top + F3(0, 0.6 + bob, 0)) * .rotY(0.785 + 0.4 * sin(time * 0.7)) * .scale(1.2), one, z)
+                }
+                lights.append(PointLight(top + F3(0.3, 0.6, 0.3), radius: 2.8, color: c, intensity: 0.9)); disc(&add, p + F3(0, 0.03, 0), 0.9, F4(c.x, c.y, c.z, 0.2))
+            case .lantern(let need): guard n >= need else { continue }; put(lib.mesh("felinar"), t * .rotY(0.785), one, z); lights.append(PointLight(p + F3(0.1, 1.3, 0.1), radius: 3.6, color: F3(1, 0.72, 0.34), intensity: 1.0 + 0.08 * sin(time * 9 + Float(k)))); disc(&add, p + F3(0.12, 1.34, -0.12), 0.35, F4(1, 0.7, 0.3, 0.4), billboard: (Self.right, Self.up))
+            case .barrel: put(lib.mesh("butoi"), t * .rotY(Float(k)), one, z); if n >= 2 { put(lib.mesh("butoi"), t * .move(0.05, 0.86, 0.02) * .rotY(Float(k) + 1) * .scale(0.8), one, z) }
+            case .crate: put(lib.mesh("lada"), t * .rotY(0.2 * Float(k)), one, z); if n >= 1 { put(lib.mesh(done ? "lada" : "butoi"), t * .move(0.04, 0.72, 0) * .rotY(0.5) * .scale(0.72), one, z) }
+            }
+        }
     }
     private func pickup(_ p: Pickup, _ put: (Int, Affine, F4, F4) -> Void, _ add: inout [FXVertex], _ lights: inout [PointLight]) {
         let hop = Float(max(0, 0.45 - p.age)) * 2 * Float(p.age) * 4, y = 0.32 + 0.07 * sin(time * 3 + Float(p.id)) + hop, m = Affine.move(w3(p.pos, y)) * .rotY(time * 2.4 + Float(p.id))
@@ -382,8 +498,8 @@ public final class SceneComposer {
         case .arrows: put(lib.mesh("sageti"), m, F4(1, 1, 1, 0.15), .zero)
         case .heart: put(lib.mesh("inima"), m, F4(1, 1, 1, 0.2), .zero)
         case .essence: put(lib.mesh("esenta"), m, F4(1, 1, 1, 0.2), .zero)
-        case .relic: put(lib.mesh("relicva"), m * .move(0, 0.2, 0) * .scale(1.2), F4(1, 1, 1, 0.2), .zero); ray(&add, p.pos, F3(0.35, 1, 0.9), 3.4); lights.append(PointLight(w3(p.pos, 1), radius: 4, color: F3(0.35, 1, 0.9), intensity: 1.6))
-        case .item(let i): put(lib.mesh("prada_" + i.rarity.rawValue), m * .move(0, 0.12, 0) * .scale(1.15), F4(1, 1, 1, 0.15), .zero); let c = rarityColor(i.rarity); if i.rarity != .comun { ray(&add, p.pos, c, i.rarity == .unic ? 4.2 : 2.8); lights.append(PointLight(w3(p.pos, 1), radius: 4, color: c, intensity: i.rarity == .unic ? 2 : 1.3)) } else { ringFlat(&add, w3(p.pos, 0.05), 0.35, 0.05, F4(c.x, c.y, c.z, 0.5)) }
+        case .relic: put(lib.mesh("relicva"), m * .move(0, 0.2, 0) * .scale(1.2), F4(1, 1, 1, 0.2), .zero); ray(&add, p.pos, F3(0.35, 1, 0.9), 3.4); lootSign(&add, p.pos, F3(0.35, 1, 0.9), 2); lights.append(PointLight(w3(p.pos, 1), radius: 4, color: F3(0.35, 1, 0.9), intensity: 1.6))
+        case .item(let i): put(lib.mesh("prada_" + i.rarity.rawValue), m * .move(0, 0.12, 0) * .scale(1.15), F4(1, 1, 1, 0.15), .zero); let c = rarityColor(i.rarity); if i.rarity != .comun { ray(&add, p.pos, c, i.rarity == .unic ? 4.4 : 3); lootSign(&add, p.pos, c, i.rarity == .unic ? 2 : 1); lights.append(PointLight(w3(p.pos, 1), radius: 4, color: c, intensity: i.rarity == .unic ? 2 : 1.3)) } else { ringFlat(&add, w3(p.pos, 0.05), 0.35, 0.05, F4(c.x, c.y, c.z, 0.5)) }
         }
     }
 
@@ -392,20 +508,26 @@ public final class SceneComposer {
         for z in s.zones {
             let c: F3 = switch z.kind { case .fire: F3(1, 0.32, 0.05); case .frost: F3(0.35, 0.8, 1); case .poison: F3(0.45, 0.9, 0.15); case .heal: F3(0.3, 1, 0.45) }
             let f = Float(min(1, min(z.life * 1.5, (z.maxLife - z.life) * 5 + 0.2))), p = w3(z.pos, 0.035), r = Float(z.radius)
-            disc(&blend, p, r * 1.08, F4(c.x * 0.5, c.y * 0.5, c.z * 0.5, 0.5 * f), hard: 1); disc(&add, p, r, F4(c.x, c.y, c.z, 0.35 * f * (0.85 + 0.15 * sin(time * 9 + Float(z.id))))); ringFlat(&add, p, r, 0.07, F4(c.x, c.y, c.z, 0.7 * f))
+            switch z.kind { // fiecare zonă are altă formă, nu doar altă culoare
+            case .fire:
+                disc(&blend, p, r * 1.08, F4(0.05, 0.02, 0.01, 0.6 * f), hard: 1); disc(&add, p, r, F4(c.x, c.y, c.z, 0.45 * f * (0.85 + 0.15 * sin(time * 9 + Float(z.id)))))
+                let n = min(reduceEffects ? 4 : 12, 3 + Int(r * 5)); for k in 0..<n { let a = Float(k) * 2.4 + Float(z.id), q = r * 0.9 * (Float(k) / Float(n)).squareRoot(), h = (0.55 + 0.35 * hash(k, z.id)) * f, b = p + F3(cos(a) * q, 0, sin(a) * q); quadUV(&add, b - Self.right * 0.24, b + Self.right * 0.24, b + F3(0, h, 0) + Self.right * 0.24, b + F3(0, h, 0) - Self.right * 0.24, F4(1, 0.36, 0.05, 0.85 * f), FX.flame, v0: 0, v1: 1, z: Float(k) * 3.7) }
+            case .frost: disc(&blend, p, r * 1.05, F4(0.55, 0.85, 1, 0.42 * f), hard: 1); quadUV(&add, p + F3(-r, 0.01, -r), p + F3(r, 0.01, -r), p + F3(r, 0.01, r), p + F3(-r, 0.01, r), F4(c.x, c.y, c.z, 0.7 * f), FX.sigil, v0: -1, v1: 1, z: 1, w: 0.3)
+            case .poison: quadUV(&blend, p + F3(-r, 0, -r) * 1.25, p + F3(r, 0, -r) * 1.25, p + F3(r, 0, r) * 1.25, p + F3(-r, 0, r) * 1.25, F4(0.22, 0.42, 0.04, f), FX.fog, v0: -1, v1: 1, z: Float(z.id)); disc(&blend, p, r, F4(0.25, 0.5, 0.05, 0.5 * f), hard: 1); ringFlat(&add, p, r * (0.97 + 0.03 * sin(time * 3)), 0.05, F4(c.x, c.y, c.z, 0.7 * f)); for k in 0..<5 { let ph = Shade.fract(time * 0.7 + hash(k, z.id)), a = Float(k) * 2.4 + Float(z.id), b = p + F3(cos(a), 0, sin(a)) * r * 0.65 + F3(0, 0.05 + 0.3 * ph, 0), s = 0.05 + 0.15 * ph; quadUV(&add, b - Self.right * s - Self.up * s, b + Self.right * s - Self.up * s, b + Self.right * s + Self.up * s, b - Self.right * s + Self.up * s, F4(0.6, 1, 0.25, (1 - ph) * f), FX.dome, v0: -1, v1: 1) }
+            case .heal: disc(&add, p, r, F4(c.x, c.y, c.z, 0.3 * f)); quadUV(&add, p + F3(-r, 0.01, -r), p + F3(r, 0.01, -r), p + F3(r, 0.01, r), p + F3(-r, 0.01, r), F4(c.x, c.y, c.z, 0.75 * f), FX.sigil, v0: -1, v1: 1, z: 2, w: time * 0.4)
+            }
             if z.radius > 1 { lights.append(PointLight(w3(z.pos, 0.6), radius: r * 1.8, color: c, intensity: 1.1 * f)) }
         }
         for t in s.telegraphs {
             let k = Float(min(1, t.t / t.duration)), mine = t.hitsEnemies
             let base = mine ? F3(0.4, 0.8, 1) : t.harmless ? F3(1, 0.62, 0.15) : F3(1, 0.16, 0.08)
-            let a: Float = (t.harmless && !mine ? 0.55 : 0.85) * min(1, Float(t.t) * 8), c = F4(base.x, base.y, base.z, a), p = w3(t.pos, 0.045)
-            func v(_ q: F3, _ u: Float, _ w: Float) -> FXVertex { FXVertex(q, c, u, w, kind: 3, z: k) }
+            let a: Float = (t.harmless && !mine ? 0.55 : 0.85) * min(1, Float(t.t) * 8), c = F4(base.x, base.y, base.z, a), p = w3(t.pos, 0.05)
             switch t.shape {
-            case .circle(let r): fan(&blend, p, Float(r), 0, 6.2832, 36, v, edge: false)
-            case .cone(let r, let an): fan(&blend, p, Float(r), Float(t.angle - an / 2), Float(an), 20, v, edge: true)
+            case .circle(let r): let q = Float(r) * 1.0; quadFX(&blend, p + F3(-q, 0, -q), p + F3(q, 0, -q), p + F3(q, 0, q), p + F3(-q, 0, q), c, FX.circle, z: k, w: q)
+            case .cone(let r, let an): let q = Float(r), u = w3(Vec2.fromAngle(t.angle)) * q, n = w3(Vec2.fromAngle(t.angle).perpendicular) * q; quadFX(&blend, p - u - n, p + u - n, p + u + n, p - u + n, c, FX.cone, z: k, w: (Float(an) * 50).rounded() * 32 + min(31, q))
             case .rect(let l, let w):
-                let u = w3(Vec2.fromAngle(t.angle)), n = w3(Vec2.fromAngle(t.angle).perpendicular) * Float(w / 2), e = u * Float(l), m0 = v(p, 0, 0), m1 = v(p + e, 1, 0)
-                for g: Float in [-1, 1] { let q0 = v(p + n * g, 0, 1), q1 = v(p + e + n * g, 1, 1); blend += [m0, m1, q1, m0, q1, q0] }
+                let u = w3(Vec2.fromAngle(t.angle)) * Float(l), n = w3(Vec2.fromAngle(t.angle).perpendicular) * Float(w / 2), pw = (Float(l) * 10).rounded() * 64 + min(63, Float(w) * 10), v = [FXVertex(p - n, c, 0, -1, kind: FX.rect, z: k, w: pw), FXVertex(p + u - n, c, 1, -1, kind: FX.rect, z: k, w: pw), FXVertex(p + u + n, c, 1, 1, kind: FX.rect, z: k, w: pw), FXVertex(p + n, c, 0, 1, kind: FX.rect, z: k, w: pw)]
+                blend += [v[0], v[1], v[2], v[0], v[2], v[3]]
             }
         }
         for b in s.beams {
@@ -415,30 +537,12 @@ public final class SceneComposer {
         }
         if s.hero.whirlT > 0 { for k in 0..<3 { arc(&add, w3(s.hero.pos, 0.3 + 0.35 * Float(k)), 1.5 + 0.45 * Float(k), 0.35, time * (9 - Float(k)) + Float(k) * 2, 2.4, F4(0.65, 0.45, 0.85, 0.45)) } }
         if let v = s.stats.all[.aura], v > 0, s.hero.alive { ringFlat(&add, w3(s.hero.pos, 0.05), 2.2, 0.12, F4(1, 0.4, 0.08, 0.35 + 0.1 * sin(time * 6))); disc(&add, w3(s.hero.pos, 0.04), 2.2, F4(1, 0.3, 0.05, 0.16)) }
-        if s.hero.shield > 0 { for k in 0..<3 { ringFlat(&add, w3(s.hero.pos, 0.2 + 0.45 * Float(k)), 0.62 - 0.05 * abs(Float(k) - 1), 0.07, F4(0.9, 0.82, 0.65, 0.6)) } }
+        if s.hero.shield > 0 { let b = w3(s.hero.pos, 0.72), x = Self.right * 0.95, y = Self.up * 1.0; quadUV(&add, b - x - y, b + x - y, b + x + y, b - x + y, F4(0.62, 0.8, 1, 0.8), FX.dome, v0: -1, v1: 1); ringFlat(&add, w3(s.hero.pos, 0.05), 0.85, 0.06, F4(0.62, 0.8, 1, 0.8)) }
     }
 
     // MARK: Efecte
     private func effects(_ s: GameSim, _ add: inout [FXVertex], _ blend: inout [FXVertex], _ eye: F3) {
-        for l in slashes {
-            let k = l.t / l.dur, h = Animator.ease(k), fade = 1 - smooth(0.5, 0.95, k), p = w3(l.pos), rev: Float = l.combo == 1 ? 1 : -1
-            if k < 0.1 { continue }
-            if l.style == "spear" {
-                let u = F3(cos(l.angle), 0, sin(l.angle)), n = F3(-u.z, 0, u.x) * 0.22, tip = p + u * (l.range * min(1, h * 1.15)) + F3(0, 0.62, 0), b = p + u * 0.3 + F3(0, 0.62, 0)
-                tri(&add, b + n, b - n, tip, F4(l.c.x, l.c.y, l.c.z, 0.8 * fade)); tri(&add, b + n * 0.4, b - n * 0.4, tip + u * 0.3, F4(1, 1, 1, 0.8 * fade)); continue
-            }
-            let big: Float = l.combo == 2 ? 1.15 : 1, arcA = l.arc * big, n = 18
-            let start = l.angle - rev * arcA / 2, sweep = rev * arcA * h, tail = max(0, h - 0.75)
-            for q in 0..<n {
-                let f0 = tail + (1 - tail) * Float(q) / Float(n), f1 = tail + (1 - tail) * Float(q + 1) / Float(n)
-                func at(_ f: Float, _ rr: Float) -> F3 { let a = start + sweep * f; return p + F3(cos(a) * rr, 0.55 + (l.combo == 2 ? 0.35 * (1 - f) : 0.12 * rev * (f - 0.5)), sin(a) * rr) }
-                let ro = l.range * big, ri = l.range * 0.45, a0 = f0 * f0 * fade, a1 = f1 * f1 * fade
-                let c0 = F4(l.c.x, l.c.y, l.c.z, a0 * 0.85), c1 = F4(l.c.x, l.c.y, l.c.z, a1 * 0.85), z0 = F4(l.c.x, l.c.y, l.c.z, 0)
-                add += [FXVertex(at(f0, ri), z0), FXVertex(at(f1, ri), z0), FXVertex(at(f1, ro), c1), FXVertex(at(f0, ri), z0), FXVertex(at(f1, ro), c1), FXVertex(at(f0, ro), c0)]
-                let w0 = F4(1, 1, 1, a0), w1 = F4(1, 1, 1, a1), rm = ro * 0.9
-                add += [FXVertex(at(f0, rm), w0), FXVertex(at(f1, rm), w1), FXVertex(at(f1, ro), w1), FXVertex(at(f0, rm), w0), FXVertex(at(f1, ro), w1), FXVertex(at(f0, ro), w0)]
-            }
-        }
+        drawSlashes(&add, &blend)
         for g in rings { let k = g.t / g.dur, e = 1 - (1 - k) * (1 - k); ringFlat(&add, g.p, g.r * e, 0.32 * (1 - k) + 0.04, F4(g.c.x, g.c.y, g.c.z, 1 - k)); if g.r > 1.5 { disc(&add, g.p, g.r * e, F4(g.c.x, g.c.y, g.c.z, 0.3 * (1 - k))) } }
         for b in bolts {
             let f = 1 - b.t / b.dur
@@ -455,18 +559,26 @@ public final class SceneComposer {
     }
     private func numbers(_ o: inout [FXVertex], _ right: F3, _ up: F3, _ dir: F3) {
         for p in popups {
-            let k = p.t / 0.85, pop = 1 + 0.7 * max(0, 1 - p.t * 9), px: Float = 0.062 * p.size * pop * 0.8, a = 1 - smooth(0.6, 1, k)
-            let c = PixelFont.pixels(p.text), base = p.p + dir * 4 + up * (1.1 * (1 - (1 - k) * (1 - k))) + right * (p.vx * k) - right * (c.width * px / 2)
-            for (pad, col, off) in [(px * 0.55, F4(0.04, 0.02, 0.06, a * 0.9), Float(-0.02)), (0, F4(p.c.x, p.c.y, p.c.z, a), 0)] { for (x, y) in c.cells { let q = base + right * (x * px) + up * (y * px) + dir * off; quad(&o, q - (right + up) * pad, q + right * (px + pad) - up * pad, q + (right + up) * (px + pad), q + up * (px + pad) - right * pad, col) } }
+            let life: Float = p.crit ? 1.1 : 0.85, k = p.t / life, pop = 1 + (p.crit ? 1.1 : 0.6) * max(0, 1 - p.t * 8), px: Float = 0.050 * p.size * pop, a = 1 - smooth(0.62, 1, k), slot = Self.slots[p.slot]
+            let c = PixelFont.pixels(p.text), wob: Float = p.crit ? 0.04 * sin(p.t * 38) * max(0, 1 - p.t * 3) : 0
+            let base = p.p + dir * 4 + up * (slot.y + 0.75 * (1 - (1 - k) * (1 - k))) + right * (slot.x + wob) - right * (c.width * px / 2)
+            if p.crit { // criticul stă pe o stea runică și are două culori
+                let m = base + right * (c.width * px / 2) + up * (px * 2.5) - dir * 0.05, s = px * 7.5; quadUV(&o, m - right * s - up * s, m + right * s - up * s, m + right * s + up * s, m - right * s + up * s, F4(1, 0.36, 0.08, 0.95 * a), FX.sigil, v0: -1, v1: 1, z: 1, w: p.t * 2.5)
+                disc(&o, m, s * 0.75, F4(0.28, 0.03, 0.02, 0.85 * a), hard: 1, billboard: (right, up))
+            }
+            for (pad, dark, off) in [(px * 0.6, true, Float(-0.02)), (0, false, 0)] { for (x, y) in c.cells {
+                let q = base + right * (x * px) + up * (y * px) + dir * off, t = y / 4, v = dark ? F3(0.05, 0.02, 0.05) : p.crit ? mix(F3(1, 0.42, 0.06), F3(1, 0.93, 0.5), t) : p.c * (0.82 + 0.18 * t)
+                quad(&o, q - (right + up) * pad, q + right * (px + pad) - up * pad, q + (right + up) * (px + pad), q + up * (px + pad) - right * pad, F4(v.x, v.y, v.z, dark ? a * 0.92 : a))
+            } }
         }
     }
 
     // MARK: Primitive
-    private func tri(_ o: inout [FXVertex], _ a: F3, _ b: F3, _ c: F3, _ k: F4) { o += [FXVertex(a, k), FXVertex(b, k), FXVertex(c, k)] }
+    func tri(_ o: inout [FXVertex], _ a: F3, _ b: F3, _ c: F3, _ k: F4) { o += [FXVertex(a, k), FXVertex(b, k), FXVertex(c, k)] }
     private func quad(_ o: inout [FXVertex], _ a: F3, _ b: F3, _ c: F3, _ d: F3, _ k: F4) { o += [FXVertex(a, k), FXVertex(b, k), FXVertex(c, k), FXVertex(a, k), FXVertex(c, k), FXVertex(d, k)] }
-    private func band(_ o: inout [FXVertex], _ a: F3, _ b: F3, _ n: F3, _ k: F4) { let v = [FXVertex(a - n, k, 0, -1, kind: 2), FXVertex(b - n, k, 1, -1, kind: 2), FXVertex(b + n, k, 1, 1, kind: 2), FXVertex(a + n, k, 0, 1, kind: 2)]; o += [v[0], v[1], v[2], v[0], v[2], v[3]] }
+    func band(_ o: inout [FXVertex], _ a: F3, _ b: F3, _ n: F3, _ k: F4) { let v = [FXVertex(a - n, k, 0, -1, kind: 2), FXVertex(b - n, k, 1, -1, kind: 2), FXVertex(b + n, k, 1, 1, kind: 2), FXVertex(a + n, k, 0, 1, kind: 2)]; o += [v[0], v[1], v[2], v[0], v[2], v[3]] }
     private func disc(_ o: inout [FXVertex], _ p: F3, _ r: Float, _ k: F4, hard: Float = 0, billboard: (F3, F3)? = nil) { let x = (billboard?.0 ?? F3(1, 0, 0)) * r, z = (billboard?.1 ?? F3(0, 0, 1)) * r; let v = [FXVertex(p - x - z, k, -1, -1, kind: 1, z: hard), FXVertex(p + x - z, k, 1, -1, kind: 1, z: hard), FXVertex(p + x + z, k, 1, 1, kind: 1, z: hard), FXVertex(p - x + z, k, -1, 1, kind: 1, z: hard)]; o += [v[0], v[1], v[2], v[0], v[2], v[3]] }
-    private func ringFlat(_ o: inout [FXVertex], _ p: F3, _ r: Float, _ w: Float, _ k: F4) { arc(&o, p, r, w, 0, 6.2832, k) }
+    func ringFlat(_ o: inout [FXVertex], _ p: F3, _ r: Float, _ w: Float, _ k: F4) { arc(&o, p, r, w, 0, 6.2832, k) }
     private func arc(_ o: inout [FXVertex], _ p: F3, _ r: Float, _ w: Float, _ a0: Float, _ sweep: Float, _ k: F4) {
         let n = max(6, Int(abs(sweep) / 6.2832 * 32))
         for i in 0..<n {
@@ -475,14 +587,12 @@ public final class SceneComposer {
             o += [q[0], q[1], q[2], q[0], q[2], q[3]]
         }
     }
-    private func fan(_ o: inout [FXVertex], _ p: F3, _ r: Float, _ a0: Float, _ sweep: Float, _ n: Int, _ v: (F3, Float, Float) -> FXVertex, edge: Bool) {
-        for i in 0..<n { let f0 = Float(i) / Float(n), f1 = Float(i + 1) / Float(n), a = a0 + sweep * f0, b = a0 + sweep * f1; o += [v(p, 0, edge ? abs(f0 + f1 - 1) : 0), v(p + F3(cos(a), 0, sin(a)) * r, 1, edge ? abs(f0 * 2 - 1) : 0), v(p + F3(cos(b), 0, sin(b)) * r, 1, edge ? abs(f1 * 2 - 1) : 0)] }
-    }
     private func ray(_ o: inout [FXVertex], _ p: Vec2, _ c: F3, _ h: Float) {
-        let b = w3(p, 0.05), t = b + F3(0, h, 0), n = normalize(F3(1, 0, -1)), k: Float = 0.75 + 0.15 * sin(time * 4)
-        for (w, a, q) in [(Float(0.26), Float(0.55), c), (0.08, 0.9, mix(c, F3(1, 1, 1), 0.6))] { let c0 = F4(q.x, q.y, q.z, a * k), c1 = F4(q.x, q.y, q.z, 0); let v = [FXVertex(b - n * w, c0, 0, -1, kind: 2), FXVertex(t - n * w, c1, 1, -1, kind: 2), FXVertex(t + n * w, c1, 1, 1, kind: 2), FXVertex(b + n * w, c0, 0, 1, kind: 2)]; o += [v[0], v[1], v[2], v[0], v[2], v[3]] }
-        disc(&o, b, 0.7, F4(c.x, c.y, c.z, 0.5 * k))
+        let b = w3(p, 0.05), k: Float = 0.8 + 0.2 * sin(time * 4), u = F3(0, h, 0)
+        for (w, a, q) in [(Float(0.5), Float(0.75), c), (0.2, 0.95, mix(c, F3(1, 1, 1), 0.5))] { quadUV(&o, b - Self.right * w * 0.6, b + Self.right * w * 0.6, b + u + Self.right * w, b + u - Self.right * w, F4(q.x, q.y, q.z, a * k), FX.shaft, v0: 0, v1: 1, z: Float(p.x)) }
     }
+    /// Semnul rarității pe podea: stea la rare, coroană la unice și relicve.
+    private func lootSign(_ o: inout [FXVertex], _ p: Vec2, _ c: F3, _ design: Float) { let r: Float = design > 1.5 ? 0.95 : 0.75, b = w3(p, 0.05); quadUV(&o, b + F3(-r, 0, -r), b + F3(r, 0, -r), b + F3(r, 0, r), b + F3(-r, 0, r), F4(c.x, c.y, c.z, 0.9), FX.sigil, v0: -1, v1: 1, z: design, w: time * 0.7) }
     private func streak(_ o: inout [FXVertex], _ p: Projectile, _ c: F3, _ w: Float) { let u = p.vel.normalized, a = w3(p.pos, 0.7), b = w3(p.pos - u * 0.9, 0.7), n = w3(u.perpendicular) * w * 1.4 + F3(0, w * 0.6, 0); let c0 = F4(c.x, c.y, c.z, 0.7), c1 = F4(c.x, c.y, c.z, 0); let v = [FXVertex(b - n, c1, 0, -1, kind: 2), FXVertex(a - n, c0, 1, -1, kind: 2), FXVertex(a + n, c0, 1, 1, kind: 2), FXVertex(b + n, c1, 0, 1, kind: 2)]; o += [v[0], v[1], v[2], v[0], v[2], v[3]] }
 }
 extension F3 { func lerp3(_ b: F3, _ t: Float) -> F3 { mix(self, b, t) } }

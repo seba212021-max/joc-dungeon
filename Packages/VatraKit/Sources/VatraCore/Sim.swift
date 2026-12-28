@@ -263,11 +263,17 @@ public final class GameSim {
     // MARK: Mișcare cu coliziuni
     func open(_ p: Vec2, _ flying: Bool) -> Bool { let t = dungeon[p.tile]; return t.walkable || (flying && t == .liquid) }
     /// Locul cortului din tabără (folosit și la desenare).
-    public static let campTent = Vec2(13.6, 3.3)
+    public static let campTent = Vec2(13.6, 3.3), campForge = Vec2(7.1, 2.35)
+    /// Decorul fix al taberei. Aplicația îl desenează după câte zone sunt terminate; coliziunea rămâne aceeași.
+    public enum CampDecor: Sendable { case trophy(Int), lantern(Int), barrel, crate }
+    public static let campDecor: [(kind: CampDecor, pos: Vec2, radius: Double)] = [
+        (.trophy(0), Vec2(4.6, 1.8), 0.55), (.trophy(1), Vec2(1.8, 4.6), 0.55), (.trophy(2), Vec2(1.8, 7.4), 0.55), (.trophy(3), Vec2(10.6, 1.8), 0.55), (.trophy(4), Vec2(1.8, 11.6), 0.55),
+        (.lantern(0), Vec2(9.6, 4.9), 0.12), (.lantern(0), Vec2(15.8, 4.8), 0.12), (.lantern(1), Vec2(5.6, 7.4), 0.12), (.lantern(2), Vec2(14.6, 9.4), 0.12), (.lantern(3), Vec2(7.4, 11.2), 0.12), (.lantern(4), Vec2(18.4, 9.8), 0.12),
+        (.barrel, Vec2(5.9, 3.5), 0.38), (.crate, Vec2(15.5, 1.6), 0.45), (.barrel, Vec2(20.2, 8.4), 0.38), (.crate, Vec2(3.0, 2.0), 0.45)]
     /// În tabără, oamenii și mobilierul nu pot fi traversați.
     func pushOutOfCamp() {
         guard mode == .camp else { return }
-        var solids: [(Vec2, Double)] = [(Self.campTent, 1.35)]
+        var solids: [(Vec2, Double)] = [(Self.campTent, 1.35), (Self.campForge, 0.85)] + Self.campDecor.map { ($0.pos, $0.radius) }
         for p in props {
             switch p.kind {
             case .hearth: solids.append((p.pos, 1.0))

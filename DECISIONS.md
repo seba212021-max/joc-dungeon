@@ -26,3 +26,10 @@
 | **Copia de rezervă încărcată primește o revizie mult mai mare** | Altfel ceasul ar respinge-o ca fiind mai veche |
 | **Salvare făcută de o versiune mai nouă = mod fără salvare** | Mai bine nu se salvează nimic decât să se strice progresul |
 | **Meniurile iPhone au propriul `Button`** care se înscrie pentru controller | iOS nu dă navigare cu controllerul în meniurile SwiftUI; așa niciun ecran nu trebuie modificat |
+| **Texturi 32×32 color**, 35 de materiale × 3 variante, cu relief și luciu, generate la pornire | Cerința redesignului; două rețele de texturi în loc de una, circa 1,1 MB cu tot cu mipmap-uri |
+| **Bugete mărite**: 60 000 de vârfuri de efecte (cercuri runice, dâre în straturi), 210 000 de triunghiuri pe harta unei zone | Relief și decor real în locul cuburilor goale; doar bucățile din cadru se desenează. De măsurat pe telefon |
+| **Contur prin fețe din spate umflate**, numai la personaje | Le separă de fundal și pe ceas, fără un post-proces pe tot ecranul |
+| **Decorul taberei ocupă loc** (cort, atelier) | Altfel eroul ar trece prin el; misiunile nu se schimbă |
+| **Interfața e desenată din cod** (`UIArt`, `Symbols`): 1 pixel = 1 punct, aceeași piatră și bronz ca în lume | Un singur stil pe telefon și ceas, fără simboluri Apple și fără fișiere imagine |
+| **Așezarea butoanelor stă în pachet** (`HUDLayout`) | Un test verifică pe Linux că nu se ating și au minimum 44 pt, inclusiv pe iPhone SE |
+| **Shaderele se verifică pe Linux** cu `scripts/check-shaders.sh` | Prinde greșelile de tip în secunde, nu după o oră de CI |

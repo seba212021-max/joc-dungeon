@@ -29,7 +29,7 @@ struct ItemInfo: View {
     private func stat(_ n: String, _ v: Double, _ old: Double, _ f: String = "%.0f") -> some View {
         let up = v > old + 0.04, down = v < old - 0.04
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 3) { Text(String(format: f, v)).font(.chunky(18, .black)); if up || down { Image(systemName: up ? "arrow.up" : "arrow.down").font(.system(size: 11, weight: .black)) } }.foregroundStyle(up ? Color.leaf : down ? .blood : .white)
+            HStack(spacing: 3) { Text(String(format: f, v)).font(.chunky(18, .black)); if up || down { Symbol(up ? "sus" : "jos", 15) } }.foregroundStyle(up ? Color.leaf : down ? .blood : .white)
             Text(n).font(.chunky(11, .semibold)).foregroundStyle(.white.opacity(0.6))
         }
     }
@@ -85,7 +85,7 @@ struct InventoryView: View {
                 .overlay(alignment: .topLeading) { VStack(alignment: .leading, spacing: 1) { Text("Nivel \(s.level)").font(.chunky(15)).foregroundStyle(Color.ember); Text("Putere \(Int(l.power.rounded()))").font(.chunky(12, .semibold)) } }
             HStack(spacing: 5) { ForEach([l.melee, l.ranged, l.armor]) { i in Button { tab = .all; pick = i.id } label: { ItemCell(item: i, size: 47) }.buttonStyle(.plain) } }
             HStack(spacing: 5) { ForEach(0..<3) { k in Button { tab = .relics; relic = s.relicSlots[k] ?? relic } label: { RelicCell(id: s.relicSlots[k], size: 47) }.buttonStyle(.plain) } }
-            HStack(spacing: 4) { Image(systemName: "diamond.fill").font(.caption2).foregroundStyle(Color.ember); Text("Puncte de rune: \(s.runePointsFree)").font(.chunky(12)) }
+            HStack(spacing: 4) { Symbol("putere", 18); Text("Puncte de rune: \(s.runePointsFree)").font(.chunky(12)) }
         }.slab(9)
     }
     // MARK: Detalii
@@ -104,7 +104,7 @@ struct InventoryView: View {
             } else {
                 // un singur rând de butoane, ca să rămână loc pentru rune
                 HStack(spacing: 8) {
-                    if eq { Label("Echipat", systemImage: "checkmark").font(.chunky(14)).foregroundStyle(Color.leaf).frame(maxWidth: .infinity, minHeight: 30) } else {
+                    if eq { HStack(spacing: 5) { Symbol("bifa", 20); Text("Echipat") }.font(.chunky(14)).foregroundStyle(Color.leaf).frame(maxWidth: .infinity, minHeight: 30) } else {
                         if confirm != i.id { Button("Echipează") { game.edit { $0.equip(i.id) }; game.sound.play(.item) }.buttonStyle(BlockButton(wide: true)) }
                         if game.sim.mode == .camp { recycle(i) }
                     }

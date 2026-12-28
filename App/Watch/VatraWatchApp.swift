@@ -115,7 +115,7 @@ struct ArenaView: View {
                 HStack(spacing: 5) {
                     Button { game.leaving = true } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .black)).frame(width: 30, height: 30).background(Circle().fill(.black.opacity(0.5))) }.buttonStyle(.plain).accessibilityLabel("Ieși din arenă")
                     VStack(alignment: .leading, spacing: 3) {
-                        Meter(value: h.hp, color: h.shield ? .sky : h.hp < 0.3 ? .blood : .leaf, height: 11)
+                        Meter(value: h.hp, accent: h.shield ? .sky : h.hp < 0.3 ? .blood : .leaf, height: 13)
                         HStack(spacing: 3) { ForEach(0..<h.waves, id: \.self) { k in Rectangle().fill(k < h.wave ? Color.ember : .white.opacity(0.3)).frame(height: 3) } }
                     }.frame(width: g.size.width * 0.4)
                 }.padding(.leading, 6).padding(.top, 4)

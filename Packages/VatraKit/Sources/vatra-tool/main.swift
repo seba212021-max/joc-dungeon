@@ -78,6 +78,29 @@ case "watch":
     for (p, b) in list.sorted(by: { Iso.depth($0.0) < Iso.depth($1.0) }) { put(b, p) }
     let r = Iso.unproject(Iso.project(Vec2(3, 5)).x, Iso.project(Vec2(3, 5)).y); print("invers", r.x, r.y, "fundal \(bg.width)x\(bg.height) în", t1.timeIntervalSince(t0), "s; sprite", Date().timeIntervalSince(t1) / Double(list.count))
     try! o.png().write(to: URL(fileURLWithPath: args[2]))
+case "models":
+    // planșă cu personajele: models <fișier> [eroi|inamici|bosi|arme|obiecte]
+    let S = 240, what = args.count > 3 ? args[3] : "eroi", list = Icons.gallery(what)
+    var cells: [Bitmap] = Array(repeating: Bitmap(S, S), count: list.count); let lock = NSLock()
+    DispatchQueue.concurrentPerform(iterations: list.count) { k in let b = Icons.sheet(list[k].0, phase: list[k].1, size: S); lock.lock(); cells[k] = b; lock.unlock() }
+    let cols = min(6, list.count), rowsN = (cells.count + cols - 1) / cols
+    var o = Bitmap(cols * S, rowsN * S)
+    for i in stride(from: 0, to: o.data.count, by: 4) { o.data[i] = 62; o.data[i + 1] = 58; o.data[i + 2] = 70; o.data[i + 3] = 255 }
+    for (i, b) in cells.enumerated() { for y in 0..<S { for x in 0..<S { let s = (y * S + x) * 4, t = ((i / cols * S + y) * o.width + i % cols * S + x) * 4, a = Int(b.data[s + 3]); for c in 0..<3 { o.data[t + c] = UInt8((Int(b.data[s + c]) * a + Int(o.data[t + c]) * (255 - a)) / 255) } } } }
+    try! o.png().write(to: URL(fileURLWithPath: args[2]))
+case "ui":
+    // piesele interfeței, ca fișiere separate, plus așezarea butoanelor (pentru previzualizare)
+    let dir = URL(fileURLWithPath: args[2]); try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    var jobs: [(String, () -> Bitmap)] = UIArt.Frame.allCases.map { f in ("f-\(f.rawValue)-\(UIArt.cap(f))", { UIArt.frame(f) }) }
+    for a in UIArt.Accent.allCases { jobs.append(("fill-\(a.rawValue)", { UIArt.fill(a.rgb) })); for s in UIArt.DiscState.allCases { for r in [44, 30, 26] { jobs.append(("d-\(a.rawValue)-\(s.rawValue)-\(r)", { UIArt.disc(radius: r, a, s) })) }; jobs.append(("d-\(a.rawValue)-\(s.rawValue)-24", { UIArt.disc(radius: 24, a, s, facets: 8) })) } }
+    jobs += [("stick", { UIArt.stickBase() }), ("aim", { UIArt.stickAim() }), ("thumb", { UIArt.stickThumb() }), ("divider", { UIArt.divider() })]
+    for s in Icons.symbolIDs { jobs.append(("s-" + s, { Icons.symbol(s) })) }
+    for i in GameData.shared.items { jobs.append(("i-" + i.id, { Icons.item(i) })) }
+    for r in GameData.shared.relics { jobs.append(("r-" + r.id, { Icons.relic(r.id) })) }
+    jobs.append(("r-potiune", { Icons.relic("potiune") }))
+    for b in GameData.shared.bosses { jobs.append(("p-" + b.id, { Icons.portrait(b.id) })) }
+    DispatchQueue.concurrentPerform(iterations: jobs.count) { k in try! jobs[k].1().png().write(to: dir.appendingPathComponent(jobs[k].0 + ".png")) }
+    print(HUDLayout.buttons(width: Double(args[3])!, height: Double(args[4])!, right: Double(args[5])!, bottom: Double(args[6])!).map { "\($0.key) \($0.x) \($0.y) \($0.r)" }.joined(separator: "\n"))
 case "icons":
     // planșă cu toate iconițele, pentru verificare vizuală
     let S = 96, d = GameData.shared
