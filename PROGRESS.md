@@ -20,14 +20,14 @@
 - [x] E5. Ceasul
 - [x] E6. Auditul subagentului reparat și confirmat pe cele 42 de capturi din CI (rularea 18); build-ul 18 publicat, testul pe Windows trece
 
-Extinderea de conținut (renaștere, 10 zone, secrete) se lucrează pe ramura `extindere` și intră în `main` după build-ul de redesign.
+Extinderea de conținut (renaștere, 10 zone, secrete) a intrat în `main` și e în build-urile de după 18.
 
 Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-tool ui <dosar> <lățime> <înălțime> <dreapta> <jos>`. Scenele din meniuri: `vatra-tool vitrina <dosar>`; harta: `vatra-tool harta <fișier> <lățime> <înălțime>`; arena de ceas: `vatra-tool watch <fișier> <zonă>`.
 
 ## Proba jucată
-`scripts/ci-play.sh` (jobul `proba` din CI) pornește aplicațiile reale în simulator: o salvare veche, atingeri adevărate, prima oră a unui jucător nou, un tur prin toate zonele și tipurile de misiuni, renașterea și întoarcerea la copie, închiderea forțată, sincronizarea cu ceasul (și cu telefonul oprit) și toate arenele de pe ceasul mic. Doar proba: workflow-ul CI pornit manual cu `doar_proba`.
+`scripts/ci-play.sh` (jobul `proba` din CI) pornește aplicațiile reale în simulator: o salvare veche, atingeri adevărate, prima oră a unui jucător nou, un tur prin toate zonele și tipurile de misiuni, renașterea și întoarcerea la copie, închiderea forțată, sincronizarea cu ceasul (și o renaștere făcută cât ceasul joacă departe de telefon) și toate arenele de pe ceasul mic. Doar proba: workflow-ul CI pornit manual cu `doar_proba`; `pasi` alege pașii (5 = legătura cu ceasul). Jurnalele și capturile ajung pe ramura `proba`.
 
-## Extinderea progresului (ramura `extindere`, criteriile I-M din SPEC.md)
+## Extinderea progresului (criteriile I-M din SPEC.md)
 - [x] X1. Renașterea Jarului: logică, salvare v5, arbore cu 36 de noduri, regula pentru ceas, ecrane, aspectul eroului și al vetrei; teste în `RebirthTests`. Ecranele sunt confirmate pe capturi (29-32)
 - [x] X2. 51 de obiecte, 28 de relicve, 13 obiecte Mitice, 10 seturi, 53 de rune cu 5 trepte, 16 combinații, rune cu preț; teste în `GearTests`. Ecranele sunt confirmate pe capturi (33-34)
 - [x] X3. 10 zone cu mecanici proprii, 10 boși, peste 100 de camere, 5 tipuri noi de misiuni, Adâncul, 2 dificultăți, riscuri; teste în `DepthTests`. Ecranele sunt confirmate pe capturi (35-52, ceas 8-10)

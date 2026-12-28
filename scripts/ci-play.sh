@@ -56,15 +56,14 @@ sim terminate "$P" $ID; xcrun simctl shutdown "$P"; xcrun simctl pair "$W" "$P" 
 boot "$P" iPhone; boot "$W" ceas; LIM=200 sim install "$P" "$PAPP"; LIM=200 sim install "$W" "$WAPP"; sleep 15
 same() { local a b k; for k in $(seq 24); do a=$(last "$P" $ID); b=$(last "$W" $WID); [ -n "$a" ] && [ "$a" = "$b" ] && { say "$1: telefonul și ceasul arată la fel: $a"; return; }; sleep 5; done; bad "$1: telefon „${a}”, ceas „${b}”"; }
 linked() { for k in $(seq 36); do xcrun simctl list pairs | grep -B1 "$W" | head -1 | grep -q ', connected' && return 0; sleep 5; done; return 1; }
-# legătura dintre simulatoare nu pornește mereu; dacă nu s-au văzut deloc, ceasul simulat se repornește și se încearcă din nou
-for n in 1 2 3; do
-  linked && say "simulatoarele sunt conectate" || say "simulatoarele nu se văd încă"; xcrun simctl list pairs
-  cp "$OUT/probleme.txt" "$OUT/inainte.tmp" 2>/dev/null || : > "$OUT/inainte.tmp"; R0=$R; OK=0
-  run "$P" $ID legatura; run "$W" $WID legatura && finish "$W" $WID legatura 700; echo "--- telefon"; cat "$(file "$P" $ID)"; same "sincronizare"
-  grep -q '^telefonul a confirmat tot' "$OUT/legatura.txt" 2>/dev/null && OK=1; grep '^sesiune' "$OUT/legatura.txt" | tail -1 | grep -q 'instalat true' && grep -q '^primit de la telefon' "$OUT/legatura.txt" && OK=1
-  { [ $OK = 1 ] || [ $n = 3 ]; } && break
-  say "legătura simulatoarelor nu a pornit, încercarea $n"; mv "$OUT/inainte.tmp" "$OUT/probleme.txt"; R=$R0; rm -f "$OUT/legatura.txt"
-  xcrun simctl shutdown "$W"; sleep 5; boot "$W" ceas
+# simulatorul află târziu că aplicația pereche e instalată, iar un proces pornit înainte nu mai vede schimbarea: atunci se pornește din nou
+for n in 1 2 3 4; do
+  linked && say "simulatoarele sunt conectate" || say "simulatoarele nu se văd încă"
+  cp "$OUT/probleme.txt" "$OUT/inainte.tmp" 2>/dev/null || : > "$OUT/inainte.tmp"; R0=$R
+  run "$P" $ID legatura; run "$W" $WID legatura && finish "$W" $WID legatura 700; echo "--- telefon"; cat "$(file "$P" $ID)"
+  if grep '^sesiune' "$OUT/legatura.txt" 2>/dev/null | tail -1 | grep -q 'instalat true' || [ $n = 4 ]; then same "sincronizare"; break; fi
+  say "simulatorul nu vede aplicația pereche, încercarea $n"; mv "$OUT/inainte.tmp" "$OUT/probleme.txt"; R=$R0
+  grep -q '^primit de la telefon' "$OUT/legatura.txt" 2>/dev/null || { xcrun simctl shutdown "$W"; sleep 5; boot "$W" ceas; }; rm -f "$OUT/legatura.txt"
 done
 rm -f "$OUT/inainte.tmp"
 # ceasul joacă departe de telefon, iar telefonul renaște înainte să afle ce a făcut ceasul

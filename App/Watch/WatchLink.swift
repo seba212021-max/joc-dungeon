@@ -27,8 +27,6 @@ final class WatchLink: NSObject, WCSessionDelegate {
     /// Cât ecranul e aprins și ceva așteaptă, telefonul e întrebat din nou.
     private func remind() {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated, let e = pending?(), !e.isEmpty else { return }
-        // sistemul poate crede încă de la instalare că telefonul nu are jocul; o nouă activare îl face să verifice
-        if !WCSession.default.isCompanionAppInstalled { WCSession.default.activate() }
         mirror(); nudge(e)
     }
     func sessionCompanionAppInstalledDidChange(_ s: WCSession) { resend() }
