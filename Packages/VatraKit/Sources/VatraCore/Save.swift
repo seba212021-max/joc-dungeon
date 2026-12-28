@@ -1,0 +1,186 @@
+import Foundation
+
+/// Marcaj de sincronizare per dispozitiv: tot ce are seq <= upTo e aplicat, plus excepțiile din `extra`.
+public struct SyncMark: Codable, Equatable, Sendable {
+    public var upTo = 0
+    public var extra: Set<Int> = []
+    public init() {}
+    public func contains(_ s: Int) -> Bool { s <= upTo || extra.contains(s) }
+    public mutating func insert(_ s: Int) { guard !contains(s) else { return }; extra.insert(s); while extra.remove(upTo + 1) != nil { upTo += 1 } }
+}
+
+public struct MerchantStock: Codable, Equatable, Sendable {
+    public var items: [Item] = [], relic: String?, sold: Set<String> = [], rerolls = 0
+    public init() {}
+}
+
+/// Starea completă a progresului. Telefonul deține copia oficială; ceasul primește instantanee.
+public struct SaveGame: Codable, Equatable, Sendable {
+    public static let currentVersion = 3
+    public var version = SaveGame.currentVersion
+    public var saveID = UUID().uuidString, revision = 0
+    public var xp = 0, coins = 0
+    public var inventory: [Item] = []
+    public var relics: [String] = ["corn"]
+    public var equipped: [Slot: String] = [:]
+    public var equippedAt: [Slot: Double] = [:]
+    public var relicSlots: [String?] = ["corn", nil, nil]
+    public var completed: [String: Int] = [:] // cheia misiunii -> de câte ori
+    public var missionsDone = 0, campChestAt = 0, arenaWins = 0, kills = 0
+    public var tutorialDone = false
+    public var merchant = MerchantStock()
+    public var marks: [String: SyncMark] = [:]
+    public var recycled: [String] = [] // ultimele obiecte reciclate, ca o echipare întârziată de pe ceas să poată fi confirmată
+
+    public init() {
+        let s = Loadout.starter
+        inventory = [s.melee, s.ranged, s.armor]
+        equipped = [.melee: s.melee.id, .ranged: s.ranged.id, .armor: s.armor.id]
+    }
+
+    public var level: Int { Formula.level(xp: xp).level }
+    public var runePointsTotal: Int { (level - 1) * GameData.shared.progression.runePointsPerLevel }
+    public var runePointsSpent: Int { inventory.reduce(0) { $0 + $1.investedPoints() } }
+    /// Punctele libere sunt derivate, nu stocate: reciclarea le returnează automat și integral.
+    public var runePointsFree: Int { max(0, runePointsTotal - runePointsSpent) }
+    public func item(_ id: String) -> Item? { inventory.first { $0.id == id } }
+    public func equippedItem(_ s: Slot) -> Item {
+        if let id = equipped[s], let i = item(id) { return i }
+        let st = Loadout.starter
+        return inventory.first { $0.definition().slot == s } ?? (s == .melee ? st.melee : s == .ranged ? st.ranged : st.armor)
+    }
+    public var loadout: Loadout {
+        var r = relicSlots.map { $0.flatMap { relics.contains($0) ? $0 : nil } }
+        while r.count < 3 { r.append(nil) }
+        return Loadout(melee: equippedItem(.melee), ranged: equippedItem(.ranged), armor: equippedItem(.armor), relics: r)
+    }
+    public func isEquipped(_ i: Item) -> Bool { equipped.values.contains(i.id) }
+
+    // MARK: Modificări
+    @discardableResult
+    public mutating func apply(_ r: Reward) -> Bool {
+        switch r {
+        case .xp(let v): xp += max(0, v)
+        case .coins(let v): coins += v
+        case .item(let i): if item(i.id) != nil || recycled.contains(i.id) { return false }; inventory.append(i)
+        case .relic(let id): if relics.contains(id) { coins += GameData.shared.progression.economy.duplicateRelicCoins } else { relics.append(id); if let k = relicSlots.firstIndex(where: { $0 == nil }) { relicSlots[k] = id } }
+        }
+        return true
+    }
+    @discardableResult
+    public mutating func equip(_ id: String, at time: Double = Date().timeIntervalSince1970) -> Bool {
+        guard let i = item(id) else { return false }
+        let s = i.definition().slot
+        guard time >= (equippedAt[s] ?? 0) else { return false } // ultima alegere câștigă
+        equipped[s] = id; equippedAt[s] = time; markSeen(id)
+        return true
+    }
+    public mutating func markSeen(_ id: String) { if let k = inventory.firstIndex(where: { $0.id == id }) { inventory[k].isNew = false } }
+    public mutating func setRelic(_ id: String?, slot: Int) {
+        guard slot >= 0, slot < 3 else { return }
+        if let id { guard relics.contains(id) else { return }; for k in relicSlots.indices where relicSlots[k] == id { relicSlots[k] = relicSlots[slot] } }
+        relicSlots[slot] = id
+    }
+    /// Investește în runa aleasă; schimbarea runei cere mai întâi resetarea locului.
+    @discardableResult
+    public mutating func investRune(item id: String, slot: Int, rune: String) -> Bool {
+        guard let k = inventory.firstIndex(where: { $0.id == id }), slot >= 0, slot < inventory[k].slots.count, let r = GameData.shared.rune(rune), inventory[k].slots[slot].options.contains(rune) else { return false }
+        var s = inventory[k].slots[slot]
+        if let c = s.chosen, c != rune, s.tier > 0 { return false }
+        guard s.tier < r.values.count else { return false }
+        guard runePointsFree >= r.cost * (s.tier + 1) else { return false }
+        s.chosen = rune; s.tier += 1; inventory[k].slots[slot] = s
+        return true
+    }
+    public mutating func resetRunes(item id: String) { if let k = inventory.firstIndex(where: { $0.id == id }) { for s in inventory[k].slots.indices { inventory[k].slots[s].chosen = nil; inventory[k].slots[s].tier = 0 } } }
+}
+
+public enum SaveError: Error { case corrupt, tooNew, missing }
+
+/// Citire și scriere sigure: sumă de control, scriere atomică, copie de rezervă, migrare.
+public struct SaveStore: Sendable {
+    public let main: URL, backup: URL
+    public init(directory: URL, name: String = "vatra") {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        main = directory.appendingPathComponent(name + ".json"); backup = directory.appendingPathComponent(name + ".backup.json")
+    }
+    struct Envelope: Codable { var format = 1; var checksum: String; var payload: String }
+
+    static func checksum(_ s: String) -> String {
+        var h: UInt64 = 0xcbf2_9ce4_8422_2325
+        for b in s.utf8 { h = (h ^ UInt64(b)) &* 0x100_0000_01b3 }
+        return String(h, radix: 16)
+    }
+    public static func encode<T: Encodable>(_ v: T) throws -> Data {
+        let e = JSONEncoder(); e.outputFormatting = [.sortedKeys]
+        let p = String(decoding: try e.encode(v), as: UTF8.self)
+        return try JSONEncoder().encode(Envelope(checksum: checksum(p), payload: p))
+    }
+    static func payload(_ d: Data) throws -> Data {
+        guard let e = try? JSONDecoder().decode(Envelope.self, from: d), checksum(e.payload) == e.checksum else { throw SaveError.corrupt }
+        return Data(e.payload.utf8)
+    }
+    /// Copia bună anterioară devine backup, apoi fișierul nou îl înlocuiește atomic pe cel vechi.
+    public func write<T: Encodable>(_ v: T) throws {
+        let d = try Self.encode(v)
+        if let old = try? Data(contentsOf: main), (try? Self.payload(old)) != nil { try old.write(to: backup, options: .atomic) }
+        try d.write(to: main, options: .atomic)
+    }
+    public func readPayload() throws -> Data {
+        var found = false
+        for u in [main, backup] { if let d = try? Data(contentsOf: u) { found = true; if let p = try? Self.payload(d) { return p } } }
+        throw found ? SaveError.corrupt : SaveError.missing
+    }
+    public func load() throws -> SaveGame { try Migration.decode(try readPayload()) }
+    /// Încarcă progresul. Un fișier ilizibil e păstrat deoparte, niciodată șters.
+    public func loadOrNew() -> SaveGame {
+        do { return try load() } catch SaveError.missing { return SaveGame() } catch {
+            let q = main.deletingLastPathComponent().appendingPathComponent("deteriorat-\(Int(Date().timeIntervalSince1970)).json")
+            try? FileManager.default.copyItem(at: main, to: q)
+            return SaveGame()
+        }
+    }
+}
+
+/// Migrări pe JSON brut, câte una pentru fiecare versiune.
+public enum Migration {
+    public static func decode(_ data: Data) throws -> SaveGame {
+        guard var o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw SaveError.corrupt }
+        var v = o["version"] as? Int ?? 1
+        if v > SaveGame.currentVersion { throw SaveError.tooNew }
+        while v < SaveGame.currentVersion { o = steps[v]!(o); v += 1; o["version"] = v }
+        // Câmpurile lipsă primesc valorile unei salvări noi.
+        let def = try JSONSerialization.jsonObject(with: JSONEncoder().encode(SaveGame())) as! [String: Any]
+        for (k, x) in def where o[k] == nil { o[k] = x }
+        return try JSONDecoder().decode(SaveGame.self, from: JSONSerialization.data(withJSONObject: o))
+    }
+    static let steps: [Int: ([String: Any]) -> [String: Any]] = [
+        // v1: "gold" și "level"/"xpInto"; obiectele aveau câmpuri cu nume lungi și o singură rună.
+        1: { o in
+            var o = o
+            o["coins"] = o["gold"] ?? 0; o["gold"] = nil
+            let lvl = o["level"] as? Int ?? 1
+            o["xp"] = Formula.totalXP(toReach: lvl) + (o["xpInto"] as? Int ?? 0); o["level"] = nil; o["xpInto"] = nil
+            if let inv = o["inventory"] as? [[String: Any]] {
+                o["inventory"] = inv.map { i -> [String: Any] in
+                    var s: [[String: Any]] = []
+                    if let r = i["rune"] as? String { s = [["o": [r], "c": r, "t": i["runeTier"] as? Int ?? 1]] }
+                    return ["i": i["id"] ?? UUID().uuidString, "d": i["def"] ?? "sabia", "r": i["rarity"] ?? "comun", "p": i["power"] ?? 1, "s": s, "n": false]
+                }
+            }
+            return o
+        },
+        // v2: ID-urile evenimentelor aplicate stăteau într-o listă; acum există marcaje per dispozitiv.
+        2: { o in
+            var o = o
+            var marks: [String: [String: Any]] = [:]
+            for s in o["appliedEvents"] as? [String] ?? [] {
+                let p = s.split(separator: "#"); guard p.count == 2, let n = Int(p[1]) else { continue }
+                var m = marks[String(p[0])] ?? ["upTo": 0, "extra": [Int]()]
+                m["extra"] = (m["extra"] as! [Int]) + [n]; marks[String(p[0])] = m
+            }
+            o["marks"] = marks; o["appliedEvents"] = nil
+            return o
+        },
+    ]
+}

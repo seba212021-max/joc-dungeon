@@ -1,0 +1,7 @@
+[
+  { "id": "galerii", "name": "Galeriile Mușchiului", "desc": "Mine vechi, înghițite de mușchi și ciuperci care luminează.", "enemies": { "muced": 5, "sporar": 2, "pandar": 2.5, "ciotar": 1.2, "licurig": 2 }, "boss": "garbovul" },
+  { "id": "cisterne", "name": "Cisternele Albastre", "desc": "Rezervoare inundate, unde picură lumina.", "enemies": { "mazga": 3, "clontar": 3, "scufar": 2, "meduz": 2, "pandar": 1.5 }, "boss": "matca" },
+  { "id": "ocna", "name": "Ocna Palidă", "desc": "O salină uriașă, roz și tăcută.", "enemies": { "cartita": 3, "cioplitor": 2.5, "vraci": 1.4, "muced": 2, "scufar": 1.5, "sporar": 1 }, "boss": "ocnasul" },
+  { "id": "forja", "name": "Forja Stinsă", "desc": "Lava încă ține minte ciocanul.", "enemies": { "taciunar": 2.5, "cioplitor": 1.8, "clopotar": 1.2, "ciotar": 1.6, "sporar": 1.5, "licurig": 2 }, "boss": "mesterul" },
+  { "id": "bolta", "name": "Bolta Nopții", "desc": "Cristale violet cresc din întuneric.", "enemies": { "umbrar": 3, "prisma": 1.8, "taciunar": 1.5, "vraci": 1.2, "cartita": 1.5, "clontar": 1.5, "scufar": 1.2 }, "boss": "stingatorul" }
+]

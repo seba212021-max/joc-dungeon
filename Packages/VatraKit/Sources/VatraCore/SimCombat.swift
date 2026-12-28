@@ -1,0 +1,387 @@
+import Foundation
+
+extension GameSim {
+    // MARK: Damage către inamici
+    func hurt(_ e: Int, _ base: Double, _ src: HitSource, element: Element = .physical, knock: Vec2 = .zero, heavy: Bool = false) {
+        guard enemies[e].alive, enemies[e].invulnerable <= 0, enemies[e].state != .burrowed else { return }
+        let fx = src == .melee ? stats.meleeFX : src == .ranged ? stats.rangedFX : [:]
+        let h = data.progression.hero
+        // Scutul oprește loviturile din față, în afara atacurilor proprii
+        if enemies[e].def.behavior == .shielded, src == .melee || src == .ranged, enemies[e].state == .chase, !heavy {
+            let from = (hero.pos - enemies[e].pos).angle
+            if abs(angleDelta(enemies[e].facing, from)) < 1.0 { emit(.blocked(pos: enemies[e].pos)); enemies[e].hp -= base * 0.12; enemies[e].flash = 0.4; if enemies[e].hp <= 0 { kill(e, knock) }; return }
+        }
+        var bonus = 0.0, crit = 1.0
+        let frac = enemies[e].hp / enemies[e].maxHP
+        if frac < 1.0 / 3 { bonus += fx[.execute] ?? 0 }
+        if frac > 0.98 { bonus += fx[.opener] ?? 0 }
+        if hero.hp < stats.maxHP * 0.5 { bonus += stats.all[.fury] ?? 0 }
+        if src == .melee || src == .ranged, rng.chance(h.critChance + (fx[.crit] ?? 0)) { crit = h.critDamage + (fx[.critDamage] ?? 0) }
+        let dmg = Formula.damage(base: base, scale: 1, bonus: bonus, crit: crit)
+        enemies[e].hp -= dmg; enemies[e].flash = 1; enemies[e].lastHit = 0
+        let kr = (enemies[e].boss != nil ? 0.05 : enemies[e].def.knock) * (enemies[e].elite != nil ? 0.6 : 1)
+        enemies[e].knock += knock * (kr * 2.2)
+        wake(e)
+        if enemies[e].def.behavior == .dummy { dummyDamage += dmg; if dummyTime <= 0 { dummyTime = 0.001 } }
+        emit(.hit(id: enemies[e].id, pos: enemies[e].pos, amount: dmg, crit: crit > 1, element: element, heavy: heavy))
+        if src == .melee || src == .ranged {
+            if let v = fx[.burn] { enemies[e].burnT = 3; enemies[e].burnDPS = max(enemies[e].burnDPS, base * v / 3) }
+            if let v = fx[.poison] { enemies[e].poisonT = 4; enemies[e].poisonDPS = max(enemies[e].poisonDPS, base * v / 4) }
+            if let v = fx[.frost], rng.chance(v) { enemies[e].frostT = 2.5 }
+            if let v = fx[.weaken] { enemies[e].weakT = 4; enemies[e].weak = min(0.5, v) }
+            if let v = fx[.lifesteal], hero.alive { hero.hp = min(stats.maxHP, hero.hp + min(dmg * v, stats.maxHP * 0.04)) }
+            if let v = fx[.chain], rng.chance(v) { chain(from: e, damage: base * 0.55, count: 3) }
+        }
+        // o lovitură grea întrerupe dușmanii mici
+        if heavy, enemies[e].boss == nil, enemies[e].def.knock >= 0.75, enemies[e].state == .windup { cancel(e); enemies[e].state = .recover; enemies[e].t = 0.5 }
+        if enemies[e].hp <= 0 { kill(e, knock) }
+    }
+    private func chain(from e: Int, damage: Double, count: Int) {
+        var pts = [enemies[e].pos], hit = Set([enemies[e].id])
+        for _ in 0..<count {
+            guard let n = enemies.indices.filter({ enemies[$0].targetable && !hit.contains(enemies[$0].id) && enemies[$0].pos.distance(pts.last!) < 4 }).min(by: { enemies[$0].pos.distance(pts.last!) < enemies[$1].pos.distance(pts.last!) }) else { break }
+            hit.insert(enemies[n].id); pts.append(enemies[n].pos)
+            hurt(n, damage, .relic, element: .lightning)
+        }
+        if pts.count > 1 { emit(.lightning(pts)) }
+    }
+    func wake(_ e: Int) {
+        guard enemies[e].state == .asleep, enemies[e].boss == nil else { return }
+        let room = enemies[e].room
+        for k in enemies.indices where enemies[k].room == room && enemies[k].state == .asleep && enemies[k].boss == nil && (mode != .tutorial || enemies[k].pos.distance(enemies[e].pos) < 4) { enemies[k].state = .chase; enemies[k].cooldown = rng.range(0.2, 1.0) }
+    }
+
+    func kill(_ e: Int, _ knock: Vec2) {
+        let x = enemies[e]
+        enemies[e].hp = 0; kills += 1
+        cancel(e)
+        emit(.enemyDied(pos: x.pos, def: x.boss?.id ?? x.def.id, scale: x.scale, elite: x.elite != nil, boss: x.boss != nil, angle: knock.angle))
+        if let v = stats.all[.killHeal], hero.alive { hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * v) }
+        let share = x.mini || x.summonedBy != nil ? 0.3 : 1.0, em = x.elite != nil ? 3.0 : 1.0
+        let l = data.progression.loot, th = Double(mission.threat - 1)
+        reward(.xp(Int((x.def.xp * share * em * diff.xp * (1 + data.threat.xpPerThreat * th) * tuning.xp).rounded(.up))))
+        gainEssence(x.def.essence * share * em)
+        let coins = x.def.coins * share * em * diff.coins * (1 + data.threat.coinsPerThreat * th) * tuning.coins
+        if mode != .tutorial, coins >= 1 { dropCoins(x.pos, coins) }
+        if let v = stats.meleeFX[.explode] { emit(.explosion(pos: x.pos, radius: 2.0, element: .fire)); for k in enemies.indices where k != e && enemies[k].targetable && enemies[k].pos.distance(x.pos) < 2.0 + enemies[k].radius { hurt(k, stats.meleeDamage * v, .relic, element: .fire, knock: (enemies[k].pos - x.pos).normalized * 2) } }
+        if let b = x.elite?.blast { telegraph(.circle(b), at: x.pos, windup: 0.9 * tuning.windup, damage: x.damage, owner: nil, element: .fire) }
+        if x.def.behavior == .splitter && !x.mini {
+            for k in 0..<(x.def.count ?? 2) {
+                let p = slide(x.pos, Vec2.fromAngle(Double(k) * .pi + rng.range(0, 1)) * 0.5, 0.3, flying: false)
+                spawn(x.def.id, at: p, room: x.room, elite: nil, asleep: false, mini: true)
+            }
+        }
+        if mode == .mission || mode == .camp, x.boss == nil, share == 1 {
+            if rng.chance(l.arrowChance) { drop(.arrows(3 + rng.int(4)), x.pos) }
+            if rng.chance(l.heartChance * (hero.hp < stats.maxHP * 0.5 ? 2 : 1)) { drop(.heart, x.pos) }
+            if rng.chance(x.elite != nil ? l.eliteItemChance : l.enemyItemChance) { drop(.item(loot.item(minRarity: x.elite != nil && rng.chance(0.4) ? .rar : .comun)), x.pos) }
+        }
+        if let b = x.boss { bossDied(b, x.pos) }
+    }
+    func gainEssence(_ v: Double) { hero.essence = min(data.progression.hero.essenceMax, hero.essence + v * (1 + (stats.all[.essence] ?? 0))) }
+    func reward(_ r: Reward) {
+        switch r {
+        case .xp(let v): if v <= 0 { return }; earned.xp += v
+        case .coins(let v): earned.coins += v
+        case .item(let i): earned.items.append(i)
+        case .relic(let id): earned.relics.append(id); ownedRelics.insert(id)
+        }
+        // comasează XP și monede, ca să fie puține evenimente
+        for k in rewards.indices {
+            switch (rewards[k], r) {
+            case (.xp(let a), .xp(let b)): rewards[k] = .xp(a + b); return
+            case (.coins(let a), .coins(let b)): rewards[k] = .coins(a + b); return
+            default: continue
+            }
+        }
+        rewards.append(r)
+    }
+
+    // MARK: Pradă
+    func drop(_ k: PickupKind, _ p: Vec2) {
+        let v = Vec2.fromAngle(rng.range(0, 6.283)) * rng.range(1.2, 2.8)
+        pickups.append(Pickup(id: newID(), kind: k, pos: p, vel: v))
+    }
+    func dropCoins(_ p: Vec2, _ total: Double) {
+        let t = loot.coins(total), n = min(5, max(1, t / 3))
+        for k in 0..<n { drop(.coin(t / n + (k < t % n ? 1 : 0)), p) }
+    }
+    func updatePickups(_ dt: Double) {
+        var i = 0
+        while i < pickups.count {
+            pickups[i].age += dt
+            let d = hero.pos - pickups[i].pos, dist = d.length
+            let isLoot: Bool = { switch pickups[i].kind { case .item, .relic: true; default: false } }()
+            var wanted = hero.alive && pickups[i].age > 0.45
+            if case .arrows = pickups[i].kind { wanted = wanted && hero.arrows < stats.maxArrows }
+            if case .heart = pickups[i].kind { wanted = wanted && hero.hp < stats.maxHP }
+            // la final de misiune totul vine la erou, ca să nu se piardă nimic
+            let reach = outcomePending ? 40.0 : isLoot ? 1.1 : 2.6
+            if wanted && dist < reach { pickups[i].magnet = true }
+            if pickups[i].magnet && wanted {
+                pickups[i].pos += d.normalized * min(dist, 13 * dt)
+                if dist < 0.5 { collect(pickups[i]); pickups.remove(at: i); continue }
+            } else {
+                pickups[i].pos = slide(pickups[i].pos, pickups[i].vel * dt, 0.1, flying: false); pickups[i].vel = pickups[i].vel * max(0, 1 - 5 * dt)
+            }
+            i += 1
+        }
+    }
+    var outcomePending: Bool { finishT > 0 || outcome != .running }
+    func collect(_ p: Pickup) {
+        switch p.kind {
+        case .coin(let v): reward(.coins(v))
+        case .arrows(let n): hero.arrows = min(stats.maxArrows, hero.arrows + n)
+        case .heart: hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * 0.2); emit(.heal(pos: hero.pos, amount: stats.maxHP * 0.2, hero: true))
+        case .essence(let v): gainEssence(v)
+        case .item(let it): reward(.item(it))
+        case .relic(let id): reward(.relic(id))
+        }
+        emit(.pickup(kind: p.kind, pos: p.pos))
+    }
+    /// Colectează tot ce a rămas pe jos (abandon sau final).
+    public func collectRemaining() { for p in pickups { switch p.kind { case .coin, .item, .relic: collect(p); default: break } }; pickups.removeAll() }
+
+    // MARK: Relicve
+    public func canUseRelic(_ k: Int) -> Bool {
+        guard k < loadout.relics.count, let id = loadout.relics[k], let r = data.relic(id) else { return false }
+        return hero.relicCD[k] <= 0 && hero.essence >= r.essence
+    }
+    func useRelic(_ k: Int) {
+        guard k < loadout.relics.count, let id = loadout.relics[k], let r = data.relic(id) else { return }
+        guard canUseRelic(k), hero.alive else { emit(.notReady); return }
+        let cd = r.cooldown * (1 - min(0.6, stats.all[.relicCooldown] ?? 0))
+        hero.relicCD[k] = cd; hero.relicMax[k] = cd; hero.essence -= r.essence
+        let p = r.power * stats.relicScale
+        func near(_ rad: Double) -> [Int] { enemies.indices.filter { enemies[$0].targetable && enemies[$0].pos.distance(hero.pos) < rad + enemies[$0].radius } }
+        emit(.relic(id: r.id, pos: hero.pos, radius: r.radius))
+        if tutorial == .relic { tutorialT = 1 }
+        switch r.kind {
+        case .push: for e in near(r.radius) { let d = (enemies[e].pos - hero.pos).normalized; hurt(e, p, .relic, element: .light, knock: d * 9); if enemies[e].alive && enemies[e].boss == nil { cancel(e); enemies[e].state = .stunned; enemies[e].t = 0.9 } }
+        case .lightning:
+            for e in near(r.radius).sorted(by: { enemies[$0].pos.distance(hero.pos) < enemies[$1].pos.distance(hero.pos) }).prefix(r.count ?? 4) { emit(.lightning([hero.pos, enemies[e].pos])); hurt(e, p, .relic, element: .lightning) }
+        case .haste: hero.hasteT = r.duration; hero.haste = r.power
+        case .shield: hero.shield = stats.maxHP * r.power; hero.shieldT = r.duration
+        case .bomb:
+            let t = aimTarget(hero.facing, range: 7, cone: 1.4) ?? aimTarget(nil, range: 6, cone: 9)
+            let c = t.map { enemies[$0].pos } ?? slide(hero.pos, Vec2.fromAngle(hero.facing) * 3, 0.2, flying: true)
+            telegraphs.append(Telegraph(id: newID(), owner: nil, shape: .circle(r.radius), pos: c, angle: 0, duration: 0.45, damage: p, hazard: .fire, element: .fire, harmless: true, hitsEnemies: true))
+        case .freeze: for e in near(r.radius) { hurt(e, p, .relic, element: .frost); enemies[e].freezeT = enemies[e].boss != nil ? r.duration * 0.25 : r.duration; if enemies[e].boss == nil { cancel(e) } }
+        case .heal: addZone(hero.pos, radius: r.radius, life: r.duration, dps: r.power, hostile: false, kind: .heal)
+        case .wisp: wisps.append(Wisp(id: newID(), pos: hero.pos, life: r.duration))
+        case .quiver: hero.arrows = min(stats.maxArrows, hero.arrows + (r.count ?? 10)); hero.quiverT = r.duration
+        case .dash:
+            hero.dashT = r.duration; hero.dashHit = []; hero.dashPower = p; hero.swingT = -1; hero.rollT = -1
+            let t = aimTarget(hero.facing, range: r.radius, cone: 1.2)
+            hero.dashDir = t.map { (enemies[$0].pos - hero.pos).normalized } ?? Vec2.fromAngle(hero.facing); hero.facing = hero.dashDir.angle; hero.invulnerable = 0.4
+        case .whirl: hero.whirlT = r.duration; hero.whirlTick = 0
+        case .beam:
+            let t = aimTarget(hero.facing, range: r.radius, cone: 1.4) ?? aimTarget(nil, range: r.radius, cone: 9)
+            if let t { hero.facing = (enemies[t].pos - hero.pos).angle }
+            let u = Vec2.fromAngle(hero.facing)
+            var len = 0.5; while len < r.radius, !dungeon[(hero.pos + u * len).tile].blocksShots { len += 0.25 }
+            emit(.beam(from: hero.pos, to: hero.pos + u * len, element: .shadow))
+            for e in enemies.indices where enemies[e].targetable { let d = enemies[e].pos - hero.pos, f = d.dot(u); if f > 0 && f < len + enemies[e].radius && abs(d.dot(u.perpendicular)) < 0.7 + enemies[e].radius { hurt(e, p, .relic, element: .shadow, knock: u * 3, heavy: true) } }
+        }
+    }
+
+    // MARK: Zone de avertizare
+    @discardableResult
+    func telegraph(_ s: TelegraphShape, at p: Vec2, angle: Double = 0, windup: Double, damage: Double, owner: Int?, hazard: HazardKind? = nil, element: Element = .physical, big: Bool = false, harmless: Bool = false) -> Int {
+        let id = newID()
+        telegraphs.append(Telegraph(id: id, owner: owner, shape: s, pos: p, angle: angle, duration: windup, damage: damage, hazard: hazard, element: element, big: big, harmless: harmless))
+        emit(.telegraph(id: id, big: big))
+        return id
+    }
+    func cancel(_ e: Int) { let id = enemies[e].id; telegraphs.removeAll { $0.owner == id && !$0.big }; beams.removeAll { $0.owner == id } }
+
+    func updateTelegraphs(_ dt: Double) {
+        var i = 0
+        while i < telegraphs.count {
+            telegraphs[i].t += dt
+            let t = telegraphs[i]
+            if !t.warned && !t.harmless && t.duration - t.t < tuning.hapticLead && t.contains(hero.pos, radius: 0.3) { telegraphs[i].warned = true; emit(.warn) }
+            guard t.t >= t.duration else { i += 1; continue }
+            telegraphs.remove(at: i)
+            let src = t.owner.flatMap { o in enemies.first { $0.id == o } }
+            if !t.harmless {
+                if t.contains(hero.pos, radius: data.progression.hero.radius) { damageHero(t.damage * (1 - ((src?.weakT ?? 0) > 0 ? src!.weak : 0)), from: t.pos, source: t.owner) }
+                switch t.shape {
+                case .circle(let r): emit(.explosion(pos: t.pos, radius: r, element: t.element))
+                case .cone(let r, let a): emit(.shockwave(pos: t.pos + Vec2.fromAngle(t.angle) * (r * 0.5), radius: r * a * 0.3, element: t.element))
+                case .rect(let l, _): emit(.beam(from: t.pos, to: t.pos + Vec2.fromAngle(t.angle) * l, element: t.element))
+                }
+            }
+            if t.hitsEnemies, case .circle(let r) = t.shape {
+                emit(.explosion(pos: t.pos, radius: r, element: t.element))
+                for e in enemies.indices where enemies[e].targetable && enemies[e].pos.distance(t.pos) < r + enemies[e].radius { hurt(e, t.damage, .relic, element: t.element, knock: (enemies[e].pos - t.pos).normalized * 3) }
+                breakThings(around: t.pos, radius: r)
+            }
+            if let h = t.hazard, case .circle(let r) = t.shape {
+                if t.hitsEnemies { addZone(t.pos, radius: r * 0.9, life: data.relic("samanta")?.duration ?? 4, dps: t.damage * 0.35, hostile: false, kind: h) }
+                else { addZone(t.pos, radius: r, life: 3.5, dps: t.damage * 0.45, hostile: true, kind: h) }
+            }
+        }
+    }
+    func updateBeams(_ dt: Double) {
+        for i in beams.indices.reversed() {
+            guard let o = enemies.first(where: { $0.id == beams[i].owner }), o.alive else { beams.remove(at: i); continue }
+            beams[i].t -= dt; beams[i].angle += beams[i].rate * dt; beams[i].pos = o.pos; beams[i].tick -= dt
+            let d = hero.pos - o.pos, u = Vec2.fromAngle(beams[i].angle), f = d.dot(u)
+            if beams[i].tick <= 0, f > 0, f < beams[i].length, abs(d.dot(u.perpendicular)) < beams[i].width / 2 + 0.2, dungeon.clear(o.pos, hero.pos, shots: true) { beams[i].tick = 0.4; damageHero(beams[i].damage, from: o.pos, source: o.id) }
+            if i < beams.count, beams[i].t <= 0 { beams.remove(at: i) }
+        }
+    }
+
+    // MARK: Proiectile, zone, licurici aliați
+    func fire(from p: Vec2, angle: Double, speed: Double, damage: Double, owner: Int?, element: Element = .physical, homing: Double = 0, radius: Double = 0.2) {
+        let u = Vec2.fromAngle(angle)
+        projectiles.append(Projectile(id: newID(), pos: p + u * 0.4, vel: u * (speed * tuning.projectileSpeed), radius: radius, damage: damage, hostile: true, life: 3.2 / tuning.projectileSpeed, pierce: 0, element: element, homing: homing, owner: owner))
+    }
+    func updateProjectiles(_ dt: Double) {
+        var i = 0
+        outer: while i < projectiles.count {
+            projectiles[i].life -= dt
+            if projectiles[i].homing > 0 {
+                let want = projectiles[i].hostile ? (hero.pos - projectiles[i].pos).angle : projectiles[i].vel.angle
+                let a = projectiles[i].vel.angle, k = angleDelta(a, want)
+                projectiles[i].vel = projectiles[i].vel.rotated(clamp(k, -projectiles[i].homing * dt, projectiles[i].homing * dt))
+            }
+            projectiles[i].pos += projectiles[i].vel * dt
+            let p = projectiles[i]
+            if p.life <= 0 || dungeon[p.pos.tile].blocksShots {
+                if !p.hostile { breakThings(around: p.pos, radius: 0.45); if let b = stats.rangedFX[.blastArrow], !p.wisp { arrowBlast(p, b) } }
+                projectiles.remove(at: i); continue
+            }
+            if p.hostile {
+                if hero.alive, p.pos.distance(hero.pos) < p.radius + 0.32 { if hero.invulnerable <= 0 { let w = enemies.first { $0.id == p.owner }; damageHero(p.damage * (1 - ((w?.weakT ?? 0) > 0 ? w!.weak : 0)), from: p.pos, source: p.owner); if p.element == .frost { hero.slowT = 1.2 }; projectiles.remove(at: i); continue } }
+            } else {
+                for e in enemies.indices where enemies[e].targetable && !p.hits.contains(enemies[e].id) && enemies[e].pos.distance(p.pos) < p.radius + enemies[e].radius {
+                    hurt(e, p.damage, p.wisp ? .relic : .ranged, element: p.element, knock: p.vel.normalized * (p.wisp ? 0.5 : loadout.ranged.definition(data).knock ?? 2))
+                    projectiles[i].hits.insert(enemies[e].id)
+                    if !p.wisp, let b = stats.rangedFX[.blastArrow] { arrowBlast(p, b) }
+                    if projectiles[i].hits.count > p.pierce { projectiles.remove(at: i); continue outer }
+                }
+                if let c = props.firstIndex(where: { $0.kind == .crate && !$0.used && $0.pos.distance(p.pos) < 0.55 }) { breakCrate(c); projectiles.remove(at: i); continue }
+            }
+            i += 1
+        }
+    }
+    private func arrowBlast(_ p: Projectile, _ k: Double) {
+        emit(.explosion(pos: p.pos, radius: 1.5, element: .fire))
+        for e in enemies.indices where enemies[e].targetable && !p.hits.contains(enemies[e].id) && enemies[e].pos.distance(p.pos) < 1.5 + enemies[e].radius { hurt(e, p.damage * k, .relic, element: .fire) }
+    }
+    func addZone(_ p: Vec2, radius: Double, life: Double, dps: Double, hostile: Bool, kind: HazardKind) {
+        if zones.count > 48 { zones.removeFirst() }
+        zones.append(GroundZone(id: newID(), pos: p, radius: radius, life: life, maxLife: life, dps: dps, hostile: hostile, kind: kind))
+    }
+    func updateZones(_ dt: Double) {
+        for i in zones.indices.reversed() {
+            zones[i].life -= dt; zones[i].tick -= dt
+            if zones[i].tick <= 0 {
+                zones[i].tick = 0.5
+                let z = zones[i]
+                if z.kind == .heal { if hero.alive, hero.pos.distance(z.pos) < z.radius, hero.hp < stats.maxHP { let a = stats.maxHP * z.dps * 0.5; hero.hp = min(stats.maxHP, hero.hp + a); emit(.heal(pos: hero.pos, amount: a, hero: true)) } }
+                else if z.hostile { if hero.pos.distance(z.pos) < z.radius { if z.kind == .frost { hero.slowT = 0.8 }; damageHero(z.dps * 0.5, from: z.pos) } }
+                else { for e in enemies.indices where enemies[e].targetable && enemies[e].pos.distance(z.pos) < z.radius + enemies[e].radius { hurt(e, z.dps * 0.5, .dot, element: z.kind == .frost ? .frost : z.kind == .poison ? .poison : .fire) } }
+            }
+            if zones[i].life <= 0 { zones.remove(at: i) }
+        }
+    }
+    func updateWisps(_ dt: Double) {
+        let r = data.relic("felinar")!
+        for i in wisps.indices.reversed() {
+            wisps[i].life -= dt; wisps[i].cd -= dt
+            let want = hero.pos + Vec2.fromAngle(time * 1.6 + Double(i) * 2) * 1.2
+            wisps[i].pos = wisps[i].pos.lerp(want, min(1, dt * 5))
+            if wisps[i].cd <= 0, let t = enemies.indices.filter({ enemies[$0].targetable && enemies[$0].pos.distance(wisps[i].pos) < r.radius && enemies[$0].state != .asleep }).min(by: { enemies[$0].pos.distance(wisps[i].pos) < enemies[$1].pos.distance(wisps[i].pos) }), dungeon.clear(wisps[i].pos, enemies[t].pos, shots: true) {
+                wisps[i].cd = 0.65
+                let u = (enemies[t].pos - wisps[i].pos).normalized
+                projectiles.append(Projectile(id: newID(), pos: wisps[i].pos, vel: u * 12, radius: 0.18, damage: r.power * stats.relicScale, hostile: false, life: 1, pierce: 0, element: .light, owner: nil, wisp: true))
+            }
+            if wisps[i].life <= 0 { wisps.remove(at: i) }
+        }
+    }
+
+    // MARK: Obiecte din nivel
+    func breakThings(around p: Vec2, radius: Double) {
+        for c in props.indices where props[c].kind == .crate && !props[c].used && props[c].pos.distance(p) < radius + 0.4 { breakCrate(c) }
+        let r = Int(radius.rounded(.up)) + 1, t = p.tile
+        for y in (t.y - r)...(t.y + r) { for x in (t.x - r)...(t.x + r) where dungeon[x, y] == .cracked && IPoint(x, y).center.distance(p) < radius + 0.75 { breakWall(IPoint(x, y)) } }
+    }
+    private func breakWall(_ p: IPoint) {
+        guard dungeon[p] == .cracked else { return }
+        dungeon[p] = .floor; emit(.wallBroken(pos: p.center)); flow = []
+        for v in IPoint.dirs { breakWall(p + v) }
+    }
+    func breakCrate(_ c: Int) {
+        props[c].used = true; emit(.crateBroken(pos: props[c].pos))
+        if rng.chance(0.55) { drop(.coin(loot.coins(2 * diff.coins)), props[c].pos) }
+        if rng.chance(0.35) { drop(.arrows(2 + rng.int(3)), props[c].pos) }
+        if rng.chance(0.08) { drop(.heart, props[c].pos) }
+    }
+    func openChest(_ c: Int) {
+        props[c].used = true
+        let secret = props[c].kind == .secretChest, camp = props[c].kind == .campChest, p = props[c].pos
+        dropCoins(p, (secret ? 26 : 16) * diff.coins * (1 + data.threat.coinsPerThreat * Double(mission.threat - 1)))
+        var best: Rarity?
+        if !camp || rng.chance(0.5) { let it = loot.item(minRarity: secret ? .rar : .comun); best = it.rarity; drop(.item(it), p) }
+        if rng.chance(data.progression.loot.relicChance * (secret ? 2 : 1)) { dropRelic(p) }
+        drop(.arrows(6), p)
+        emit(.chestOpened(pos: p, rarity: best))
+    }
+    func dropRelic(_ p: Vec2) {
+        let missing = data.relics.map(\.id).filter { !ownedRelics.contains($0) && !earned.relics.contains($0) }
+        if missing.isEmpty { dropCoins(p, Double(data.progression.economy.duplicateRelicCoins)) } else { drop(.relic(rng.pick(missing)), p) }
+    }
+    func setGate(open: Bool) {
+        guard let b = dungeon.rooms.first(where: { $0.kind == "boss" }) else { return }
+        for y in (b.y - 1)...(b.y + b.h) { for x in (b.x - 1)...(b.x + b.w) {
+            let p = IPoint(x, y)
+            if open && dungeon[p] == .gate { dungeon[p] = .floor; gateTiles.insert(p) }
+            if !open && gateTiles.contains(p) { dungeon[p] = .gate }
+        } }
+        flow = []
+        if let g = gateTiles.first { emit(open ? .gateOpened(pos: g.center) : .gateClosed(pos: g.center)) }
+    }
+    func updateProps(_ dt: Double, _ input: Input) {
+        nearby = nil
+        var bd = 1.9
+        for i in props.indices {
+            let d = props[i].pos.distance(hero.pos)
+            switch props[i].kind {
+            case .chest, .secretChest, .campChest:
+                if props[i].used { props[i].t += dt } else if d < 1.15 && hero.alive { openChest(i) }
+            case .hearth:
+                guard mode != .camp else { props[i].used = true; continue }
+                if props[i].used { props[i].t += dt; continue }
+                let room = props[i].room
+                let guarded = mode == .mission && enemies.contains { $0.room == room && $0.alive && $0.boss == nil }
+                if d < 2.3 && !guarded && hero.alive && (mode != .tutorial || tutorial == .hearth) {
+                    props[i].t += dt
+                    if props[i].t >= 0.9 {
+                        props[i].used = true; props[i].t = 0; hearthsLit += 1; checkpoint = hero.pos
+                        hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * 0.35); hero.arrows = min(stats.maxArrows, hero.arrows + 8)
+                        emit(.hearthLit(pos: props[i].pos, count: hearthsLit))
+                        if mode == .mission, hearthsLit == props.filter({ $0.kind == .hearth }).count { setGate(open: true) }
+                    }
+                } else { props[i].t = max(0, props[i].t - dt) }
+            case .blacksmith, .merchant, .map, .exit:
+                if d < bd && hero.alive { bd = d; nearby = props[i] }
+            default: break
+            }
+        }
+        if input.interact, let n = nearby {
+            emit(.interact(n.kind))
+            if n.kind == .exit && outcome == .running { finishMission() }
+        }
+    }
+    func finishMission() { collectRemaining(); outcome = .victory; emit(.missionComplete) }
+    /// Încheie misiunea prin abandon: prada adunată rămâne.
+    public func abandon() { guard outcome == .running else { return }; collectRemaining(); outcome = .defeat }
+
+    func removeDead() {
+        enemies.removeAll { !$0.alive }
+        if clearHostiles { clearHostiles = false; telegraphs.removeAll(); beams.removeAll(); projectiles.removeAll { $0.hostile }; zones.removeAll { $0.hostile } }
+    }
+}

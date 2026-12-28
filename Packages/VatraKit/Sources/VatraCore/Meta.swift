@@ -1,0 +1,78 @@
+import Foundation
+
+/// Serviciile din tabără și regulile de deblocare.
+public extension SaveGame {
+    private static var eco: EconomyDef { GameData.shared.progression.economy }
+
+    // Fierar
+    static func recycleValue(_ i: Item) -> Int { Int((eco.recycleCoins[i.rarity] ?? 5) * pow(eco.priceGrowth, Double(i.power - 1))) }
+    /// Reciclează un obiect neechipat. Punctele din rune redevin libere, integral.
+    @discardableResult
+    mutating func recycle(_ id: String) -> Int? {
+        guard let i = item(id), !isEquipped(i) else { return nil }
+        inventory.removeAll { $0.id == id }; recycled = Array((recycled + [id]).suffix(200))
+        let v = Self.recycleValue(i); coins += v
+        return v
+    }
+    static func upgradeCost(_ i: Item) -> Int { Int(eco.upgradeBase * pow(eco.upgradeGrowth, Double(i.power - 1)) * (eco.upgradeRarity[i.rarity] ?? 1)) }
+    /// Întărirea nu poate depăși cel mai puternic obiect găsit vreodată (plus unu).
+    var upgradeCap: Int { (inventory.map(\.power).max() ?? 1) + (level >= 3 ? 1 : 0) }
+    func canUpgrade(_ i: Item) -> Bool { i.power < upgradeCap && coins >= Self.upgradeCost(i) }
+    @discardableResult
+    mutating func upgrade(_ id: String) -> Bool {
+        guard let k = inventory.firstIndex(where: { $0.id == id }), canUpgrade(inventory[k]) else { return false }
+        coins -= Self.upgradeCost(inventory[k]); inventory[k].power += 1
+        return true
+    }
+
+    // Negustor
+    static func price(_ i: Item) -> Int { Int((eco.merchantPrice[i.rarity] ?? 50) * pow(eco.priceGrowth, Double(i.power - 1))) }
+    static var relicPrice: Int { Int(eco.relicPrice) }
+    static var rerollPrice: Int { eco.merchantReroll }
+    mutating func refreshMerchant(seed: UInt64) {
+        let d = GameData.shared
+        var l = LootRoller(power: max(1, loadout.power), rarity: [.comun: 0.5, .rar: 0.4, .unic: 0.1], seed: seed)
+        merchant = MerchantStock()
+        merchant.items = (0..<Self.eco.merchantSlots).map { k in l.item(slot: k < 3 ? Slot.allCases[k] : nil) }
+        let missing = d.relics.map(\.id).filter { !relics.contains($0) }
+        merchant.relic = missing.isEmpty ? nil : l.rng.pick(missing)
+    }
+    @discardableResult
+    mutating func buy(_ id: String) -> Bool {
+        guard let i = merchant.items.first(where: { $0.id == id }), !merchant.sold.contains(id), coins >= Self.price(i) else { return false }
+        coins -= Self.price(i); merchant.sold.insert(id); inventory.append(i)
+        return true
+    }
+    @discardableResult
+    mutating func buyRelic() -> Bool {
+        guard let r = merchant.relic, coins >= Self.relicPrice else { return false }
+        coins -= Self.relicPrice; merchant.relic = nil; apply(Reward.relic(r))
+        return true
+    }
+    @discardableResult
+    mutating func rerollMerchant(seed: UInt64) -> Bool {
+        guard coins >= Self.rerollPrice else { return false }
+        coins -= Self.rerollPrice; let n = merchant.rerolls + 1; refreshMerchant(seed: seed); merchant.rerolls = n
+        return true
+    }
+
+    // Hartă
+    func isUnlocked(zone: String, difficulty: String) -> Bool {
+        let d = GameData.shared, z = d.zoneIndex(zone), k = d.difficulties.firstIndex { $0.id == difficulty } ?? 0
+        if k > 0, !(1...6).contains(where: { completed["\(d.zones.last!.id)-\(d.difficulties[k - 1].id)-\($0)"] != nil }) { return false }
+        if z == 0 { return true }
+        return (1...6).contains { completed["\(d.zones[z - 1].id)-\(difficulty)-\($0)"] != nil }
+    }
+    var campChestReady: Bool { missionsDone >= campChestAt }
+    mutating func missionCompleted(_ m: MissionConfig, seed: UInt64) {
+        completed[m.key, default: 0] += 1; missionsDone += 1
+        refreshMerchant(seed: seed)
+    }
+    mutating func campChestOpened() { campChestAt = missionsDone + Self.eco.campChestEvery }
+
+    // Magazinul ceasului
+    static func arenaChest(power: Double, seed: UInt64) -> Item {
+        var l = LootRoller(power: max(1, power), rarity: [.comun: 0.55, .rar: 0.37, .unic: 0.08], seed: seed)
+        return l.item()
+    }
+}

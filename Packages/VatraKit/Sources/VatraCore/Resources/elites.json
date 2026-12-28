@@ -1,0 +1,8 @@
+[
+  { "id": "iute", "name": "Iute", "hp": 1.8, "damage": 1.1, "speed": 1.45, "windup": 0.8 },
+  { "id": "blindat", "name": "Blindat", "hp": 3.4, "damage": 1.15, "speed": 0.9, "windup": 1.0 },
+  { "id": "arzator", "name": "Arzător", "hp": 2.2, "damage": 1.2, "speed": 1.05, "windup": 1.0, "trail": "fire" },
+  { "id": "insetat", "name": "Însetat", "hp": 2.2, "damage": 1.2, "speed": 1.1, "windup": 1.0, "leech": 0.5 },
+  { "id": "fulgerator", "name": "Fulgerător", "hp": 2.0, "damage": 1.1, "speed": 1.15, "windup": 1.0, "storm": 3.2 },
+  { "id": "exploziv", "name": "Exploziv", "hp": 2.0, "damage": 1.1, "speed": 1.1, "windup": 1.0, "blast": 2.4 }
+]

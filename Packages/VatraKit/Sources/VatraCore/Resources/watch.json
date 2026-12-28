@@ -1,0 +1,2 @@
+{ "enemySpeed": 0.72, "enemyDamage": 0.4, "windup": 1.75, "enemyCooldown": 1.35, "projectileSpeed": 0.65, "enemyHP": 0.75, "heroSpeed": 1.0, "maxEnemies": 4, "coins": 0.8, "xp": 0.8,
+  "minDuration": 60, "maxDuration": 180, "waves": [3, 3, 4, 4, 5], "restBetweenWaves": 2.0, "rewardItemChance": 0.6, "hapticLead": 0.35, "chestPrice": 90, "autoShootMin": 2.6 }

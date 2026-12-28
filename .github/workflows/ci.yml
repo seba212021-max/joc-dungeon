@@ -15,7 +15,7 @@ jobs:
     container: swift:6.2-noble
     steps:
       - uses: actions/checkout@v4
-      - run: swift build --build-tests && swift test --skip-build --parallel
+      - run: swift test -c release -Xswiftc -enable-testing --parallel
         working-directory: Packages/VatraKit
   aplicatii:
     needs: logica

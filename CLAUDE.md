@@ -3,7 +3,7 @@
 Citește PROGRESS.md întâi, apoi SPEC.md. Deciziile stau în DECISIONS.md. Textele din joc sunt în română.
 
 ## Comenzi (Linux, prin Docker)
-- Teste: `scripts/swift.sh test` (un singur test: `scripts/swift.sh test --filter NumeTest`)
+- Teste (rapid, optimizat): `scripts/swift.sh test -c release -Xswiftc -enable-testing --parallel` (un singur test: adaugă `--filter NumeTest`)
 - Previzualizare imagini: `scripts/swift.sh run -c release vatra-tool preview out/`
 - Simulare echilibru: `scripts/swift.sh run -c release vatra-tool balance`
 

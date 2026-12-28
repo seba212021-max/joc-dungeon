@@ -1,0 +1,135 @@
+import XCTest
+@testable import VatraCore
+
+final class SaveTests: XCTestCase {
+    var dir: URL!
+    override func setUp() { dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) }
+    override func tearDown() { try? FileManager.default.removeItem(at: dir) }
+    func full() -> SaveGame {
+        var s = SaveGame(); s.xp = 5000; s.coins = 321; s.refreshMerchant(seed: 3); s.apply(Reward.relic("ochi"))
+        var l = LootRoller(power: 5, rarity: [.unic: 1], seed: 1); for _ in 0..<20 { s.apply(Reward.item(l.item())) }
+        s.investRune(item: s.inventory[5].id, slot: 0, rune: s.inventory[5].slots[0].options[0]); s.apply(SyncEvent(device: "c", seq: 3, action: .reward(.coins(1)))); return s
+    }
+    /// G5
+    func testRoundTrip() throws { let st = SaveStore(directory: dir), s = full(); try st.write(s); XCTAssertEqual(try st.load(), s) }
+    func testCorruptMainFallsBackToBackup() throws {
+        let st = SaveStore(directory: dir); var s = full(); try st.write(s); let old = s; s.coins = 999; try st.write(s)
+        XCTAssertEqual(try st.load().coins, 999)
+        var d = try Data(contentsOf: st.main); d[d.count / 2] ^= 0x01; try d.write(to: st.main)
+        XCTAssertEqual(try st.load(), old)
+        try Data("tăiat".utf8).write(to: st.main); XCTAssertEqual(try st.load(), old)
+        // o scriere nouă peste un fișier stricat nu distruge copia bună
+        try st.write(s); XCTAssertEqual(try st.load(), s); try Data().write(to: st.main); XCTAssertEqual(try st.load(), old)
+    }
+    func testUnreadableSaveIsKeptAside() throws {
+        let st = SaveStore(directory: dir); try Data("x".utf8).write(to: st.main)
+        XCTAssertEqual(st.loadOrNew().coins, 0)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: dir.path).contains { $0.hasPrefix("deteriorat") })
+    }
+    func testNewerVersionIsRefused() { XCTAssertThrowsError(try Migration.decode(Data(#"{"version":99}"#.utf8))) }
+    func testMigrationFromV1() throws {
+        let j = #"{"version":1,"gold":250,"level":4,"xpInto":17,"tutorialDone":true,"relics":["corn","ochi"],"inventory":[{"id":"a","def":"barda","rarity":"rar","power":6,"rune":"arsura","runeTier":2},{"id":"b","def":"arc","rarity":"comun","power":2}],"equipped":{"melee":"a"}}"#
+        let s = try Migration.decode(Data(j.utf8))
+        XCTAssertEqual(s.version, SaveGame.currentVersion); XCTAssertEqual(s.coins, 250); XCTAssertEqual(s.level, 4)
+        XCTAssertEqual(s.xp, Formula.totalXP(toReach: 4) + 17); XCTAssertTrue(s.tutorialDone); XCTAssertEqual(s.relics, ["corn", "ochi"])
+        XCTAssertEqual(s.item("a")?.slots.first?.tier, 2); XCTAssertEqual(s.runePointsSpent, 3); XCTAssertEqual(s.equippedItem(.melee).id, "a"); XCTAssertEqual(s.equippedItem(.armor).def, "straie")
+    }
+    func testMigrationFromV2KeepsAppliedEvents() throws {
+        let j = #"{"version":2,"coins":40,"xp":100,"inventory":[{"i":"a","d":"arc","r":"unic","p":3,"s":[],"n":false}],"appliedEvents":["ceas#1","ceas#2","ceas#5"]}"#
+        var s = try Migration.decode(Data(j.utf8))
+        for k in [1, 2, 5] { XCTAssertFalse(s.apply(SyncEvent(device: "ceas", seq: k, action: .reward(.coins(100))))) }
+        XCTAssertTrue(s.apply(SyncEvent(device: "ceas", seq: 3, action: .reward(.coins(1))))); XCTAssertEqual(s.coins, 41)
+        s.marks["ceas"]!.insert(4); XCTAssertEqual(s.marks["ceas"]!.upTo, 5); XCTAssertTrue(s.marks["ceas"]!.extra.isEmpty)
+    }
+}
+
+final class SyncTests: XCTestCase {
+    func item(_ id: String, _ def: String = "barda", _ p: Int = 4) -> Item { Item(id: id, def: def, rarity: .rar, power: p) }
+    /// G1, F5: offline mult timp, repornire, apoi sincronizare.
+    func testOfflineThenSync() throws {
+        var w = WatchState(device: "c"), p = SaveGame(); p.coins = 10; w.receive(p)
+        for k in 0..<50 { w.record([.xp(10), .coins(3)]); if k % 10 == 0 { w.record(.reward(.item(item("i\(k)")))) } }
+        w = try JSONDecoder().decode(WatchState.self, from: JSONEncoder().encode(w)) // repornire
+        XCTAssertEqual(w.pending.count, 105); XCTAssertEqual(w.view.coins, 160); XCTAssertEqual(w.view.xp, 500)
+        XCTAssertEqual(p.apply(batch: w.pending), 105); w.receive(p)
+        XCTAssertTrue(w.pending.isEmpty); XCTAssertEqual(w.view, p); XCTAssertEqual(p.coins, 160); XCTAssertEqual(p.inventory.count, 8)
+    }
+    /// G2: duplicate, ordine greșită, loturi suprapuse, cu mii de combinații.
+    func testDuplicatesAndAnyOrderGiveSameResult() {
+        var rng = SeededRNG(seed: 11)
+        for round in 0..<200 {
+            var w = WatchState(device: "c"), l = LootRoller(power: 3, rarity: [.comun: 1], seed: UInt64(round))
+            for _ in 0..<30 {
+                switch rng.int(4) {
+                case 0: w.record(.reward(.xp(1 + rng.int(50))))
+                case 1: w.record(.reward(.coins(1 + rng.int(50))))
+                case 2: w.record(.reward(.item(l.item())))
+                default: w.record(.purchase(cost: 90, item: l.item()))
+                }
+            }
+            var a = SaveGame(); a.saveID = "s"; var b = a
+            a.apply(batch: w.pending)
+            var q = w.pending + w.pending.shuffled(using: &rng).prefix(20); q.shuffle(using: &rng)
+            while !q.isEmpty { let n = min(q.count, 1 + rng.int(6)); b.apply(batch: Array(q.prefix(n))); q.removeFirst(n) }
+            XCTAssertEqual(a.xp, b.xp); XCTAssertEqual(a.coins, b.coins); XCTAssertEqual(Set(a.inventory.map(\.id)), Set(b.inventory.map(\.id))); XCTAssertEqual(a.marks, b.marks)
+            XCTAssertEqual(b.apply(batch: w.pending), 0)
+        }
+    }
+    /// G2: joc simultan pe ambele dispozitive, cu mesaje pierdute, întârziate și dublate.
+    func testSimultaneousPlayConservesEverything() {
+        var rng = SeededRNG(seed: 3)
+        for _ in 0..<100 {
+            var phone = SaveGame(), watch = WatchState(device: "c"); watch.receive(phone)
+            var xp = 0, coins = 0, items = Set(phone.inventory.map(\.id)), up: [[SyncEvent]] = [], down: [SaveGame] = [], n = 0
+            for _ in 0..<120 {
+                switch rng.int(7) {
+                case 0: let v = 1 + rng.int(20); phone.apply(Reward.xp(v)); phone.revision += 1; xp += v
+                case 1: let v = rng.int(30) - 12; phone.coins += v; phone.revision += 1; coins += v
+                case 2: let v = 1 + rng.int(20); watch.record([.xp(v), .coins(v)]); xp += v; coins += v
+                case 3: n += 1; watch.record(.purchase(cost: 25, item: item("w\(n)"))); coins -= 25; items.insert("w\(n)")
+                case 4: up.append(watch.pending)
+                case 5: down.append(phone)
+                default:
+                    if !up.isEmpty { let k = rng.int(up.count); phone.apply(batch: up[k]); if rng.chance(0.6) { up.remove(at: k) } }
+                    if !down.isEmpty { let k = rng.int(down.count); watch.receive(down[k]); if rng.chance(0.6) { down.remove(at: k) } }
+                }
+            }
+            phone.apply(batch: watch.pending); watch.receive(phone)
+            XCTAssertEqual(phone.xp, xp); XCTAssertEqual(phone.coins, coins); XCTAssertEqual(Set(phone.inventory.map(\.id)), items)
+            XCTAssertEqual(phone.inventory.count, items.count); XCTAssertTrue(watch.pending.isEmpty); XCTAssertEqual(watch.view, phone)
+        }
+    }
+    /// G3
+    func testDeathOrAbandonOnWatchNeverReducesProgress() {
+        var w = WatchState(device: "c"); w.base.coins = 500; w.base.xp = 900
+        let before = w.view
+        let s = GameSim(mode: .arena, mission: MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 2), loadout: w.view.loadout, tuning: .watch())
+        for _ in 0..<900 { s.step(1.0 / 30, Input()); w.record(s.drainRewards()) }
+        s.hero.invulnerable = 0; s.damageHero(1e9, from: .zero); for _ in 0..<90 { s.step(1.0 / 30, Input()) }
+        XCTAssertEqual(s.outcome, .defeat); w.record(s.drainRewards()); w.record(.arena(won: false, kills: s.kills))
+        XCTAssertGreaterThanOrEqual(w.view.coins, before.coins); XCTAssertGreaterThanOrEqual(w.view.xp, before.xp); XCTAssertGreaterThanOrEqual(w.view.inventory.count, before.inventory.count)
+        let t = GameSim(mode: .arena, mission: s.mission, loadout: w.view.loadout, tuning: .watch()); t.reward(.coins(5)); t.abandon(); XCTAssertEqual(t.drainRewards(), [.coins(5)])
+    }
+    /// G4
+    func testOldSnapshotNeverOverwritesNew() {
+        var p = SaveGame(); let old = p; p.coins = 50; p.revision = 5
+        var w = WatchState(device: "c"); w.receive(p); XCTAssertFalse(w.receive(old)); XCTAssertEqual(w.view.coins, 50)
+    }
+    func testSpendingTheSameCoinsOnBothDevices() {
+        var p = SaveGame(); p.coins = 100; p.revision = 1; var w = WatchState(device: "c"); w.receive(p)
+        w.record(.purchase(cost: 90, item: item("w"))); p.coins -= 80; p.inventory.append(item("p")); p.revision += 1
+        p.apply(batch: w.pending); w.receive(p)
+        XCTAssertNotNil(p.item("w")); XCTAssertNotNil(p.item("p")); XCTAssertEqual(p.coins, -70, "datoria se acoperă din câștigurile următoare")
+    }
+    func testEquipIsLastWriterWinsAndWaitsForItsItem() {
+        var p = SaveGame(); let d = "c"
+        let get = SyncEvent(device: d, seq: 1, action: .reward(.item(item("n")))), eq = SyncEvent(device: d, seq: 2, action: .equip(itemID: "n", at: 100))
+        p.apply(batch: [eq]); XCTAssertFalse(p.hasApplied(eq), "obiectul nu a ajuns încă")
+        p.apply(batch: [eq, get]); XCTAssertEqual(p.equippedItem(.melee).id, "n")
+        p.equip("start-melee", at: 200); p.apply(SyncEvent(device: d, seq: 3, action: .equip(itemID: "n", at: 150))); XCTAssertEqual(p.equippedItem(.melee).id, "start-melee")
+        p.recycle("n"); p.apply(batch: [SyncEvent(device: d, seq: 4, action: .equip(itemID: "n", at: 300))]); XCTAssertEqual(p.marks[d]!.upTo, 4); XCTAssertEqual(p.equippedItem(.melee).id, "start-melee")
+    }
+    func testTwoWatchesDoNotCollide() {
+        var p = SaveGame(); p.apply(batch: [SyncEvent(device: "a", seq: 1, action: .reward(.coins(5))), SyncEvent(device: "b", seq: 1, action: .reward(.coins(7)))]); XCTAssertEqual(p.coins, 12)
+    }
+}

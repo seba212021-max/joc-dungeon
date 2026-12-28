@@ -1,0 +1,18 @@
+# Decizii
+
+| Decizie | De ce |
+|---|---|
+| **Numele**: VATRA, eroul Iscar, 5 zone subterane cu nume și creaturi inventate | Originalitate; limba jocului e româna |
+| **iPhone: Metal scris de mână**, prin MTKView | SceneKit e deprecat pe toate platformele din iOS 26 (documentația Apple). RealityKit ar limita controlul asupra luminilor și al instancing-ului. Un singur format de vârf și un singur tip de instanță acoperă tot jocul |
+| **Shaderele se compilează la pornire**, din text | Xcode 26 cere descărcarea separată a uneltelor Metal pentru fișiere `.metal`; așa proiectul se deschide direct |
+| **Ceas: SpriteKit + sprite-uri redate din aceleași modele voxel** | Metal și RealityKit nu există pe watchOS, SceneKit e deprecat. Sprite-urile gata redate consumă puțin |
+| **Rasterizor software în pachetul comun** | Produce sprite-urile ceasului, iconițele obiectelor și previzualizări pe Linux, fără Mac |
+| **Xcode 26.6 pe `macos-26`**, minimum iOS 17 și watchOS 10 | Versiunea stabilă implicită a runnerului; SpriteKit are `introducedAt` watchOS 10 în documentația actuală |
+| **Simulare deterministă, separată de prezentare** | Se testează pe Linux; un bot joacă sute de misiuni pentru verificare și echilibrare |
+| **Formula de damage**: `bază × 1,07^(putere-1) × raritate × combo × (1 + bonusuri) × critic` | O singură scară pentru obiecte și inamici |
+| **Punctele de rune libere nu se salvează**, ci se calculează: câștigate − investite | Reciclarea le returnează integral prin construcție; nu se pot pierde sau dubla la sincronizare |
+| **Sincronizare prin adunări** cu ID `dispozitiv#număr` | Ordinea și duplicatele nu contează |
+| **Cheltuieli simultane pe ambele**: soldul poate coborî sub zero | Alternativa ar fi pierderea unui obiect sau monede gratuite. Datoria se acoperă din câștigurile următoare |
+| **3 reveniri pe misiune** pe telefon; prada rămâne și la eșec | Presiune fără pedeapsă |
+| **Ușurința pe ceas** vine din `watch.json`, nu din cod separat | Aceeași simulare, alte valori |
+| **Repo public** | Minute macOS gratuite și descărcare fără autentificare |

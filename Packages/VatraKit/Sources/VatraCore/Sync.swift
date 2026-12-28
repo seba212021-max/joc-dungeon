@@ -1,0 +1,79 @@
+import Foundation
+
+/// Ce s-a întâmplat pe ceas. Toate operațiile sunt adunări sau „ultima alegere câștigă”, deci ordinea nu contează.
+public enum SyncAction: Codable, Equatable, Sendable {
+    case reward(Reward)
+    case purchase(cost: Int, item: Item)
+    case equip(itemID: String, at: Double)
+    case arena(won: Bool, kills: Int)
+}
+
+/// Eveniment cu ID unic: dispozitiv + număr de ordine.
+public struct SyncEvent: Codable, Equatable, Identifiable, Sendable {
+    public var device: String, seq: Int, action: SyncAction
+    public var id: String { "\(device)#\(seq)" }
+    public init(device: String, seq: Int, action: SyncAction) { self.device = device; self.seq = seq; self.action = action }
+}
+
+public extension SaveGame {
+    func hasApplied(_ e: SyncEvent) -> Bool { marks[e.device]?.contains(e.seq) ?? false }
+
+    /// Aplică evenimentul o singură dată. Efectul și marcajul se salvează împreună, atomic.
+    @discardableResult
+    mutating func apply(_ e: SyncEvent) -> Bool {
+        guard !hasApplied(e) else { return false }
+        switch e.action {
+        case .reward(let r): apply(r)
+        case .purchase(let cost, let item):
+            // Fără refuz: dacă monedele au fost cheltuite între timp și pe telefon, soldul scade sub zero
+            // și se acoperă din câștigurile următoare. Nimic nu se pierde și nimic nu devine gratuit.
+            coins -= max(0, cost); apply(Reward.item(item))
+        case .equip(let id, let at): equip(id, at: at)
+        case .arena(let won, let k): if won { arenaWins += 1 }; kills += k
+        }
+        marks[e.device, default: SyncMark()].insert(e.seq)
+        return true
+    }
+    /// Aplică un lot de la ceas. Întoarce câte evenimente au fost noi.
+    @discardableResult
+    mutating func apply(batch: [SyncEvent]) -> Int {
+        // echipările vin după obiecte, ca o ordine greșită să nu piardă alegerea
+        var n = 0
+        for e in batch { if case .equip = e.action { continue }; if apply(e) { n += 1 } }
+        for e in batch { if case .equip(let id, _) = e.action { if item(id) == nil && !hasApplied(e) && recentlyMissing(id) { continue }; if apply(e) { n += 1 } } }
+        if n > 0 { revision += 1 }
+        return n
+    }
+    /// Obiect necunoscut încă: evenimentul lui poate fi pe drum, deci echiparea rămâne neconfirmată și va fi retrimisă.
+    private func recentlyMissing(_ id: String) -> Bool { !id.hasPrefix("start-") && !recycled.contains(id) }
+}
+
+/// Starea ceasului: ultimul instantaneu de la telefon + evenimente neconfirmate, ambele pe disc.
+public struct WatchState: Codable, Equatable, Sendable {
+    public var device: String, nextSeq = 1
+    public var base = SaveGame(), pending: [SyncEvent] = []
+    public init(device: String = UUID().uuidString) { self.device = device }
+
+    /// Ce vede jucătorul: starea telefonului plus tot ce nu a fost încă confirmat.
+    public var view: SaveGame { var s = base; s.apply(batch: pending); return s }
+
+    @discardableResult
+    public mutating func record(_ a: SyncAction) -> SyncEvent {
+        let e = SyncEvent(device: device, seq: nextSeq, action: a)
+        nextSeq += 1; pending.append(e)
+        return e
+    }
+    public mutating func record(_ rewards: [Reward]) { rewards.forEach { record(.reward($0)) } }
+
+    /// Primește starea telefonului. Una mai veche e ignorată; evenimentele confirmate dispar din coadă.
+    @discardableResult
+    public mutating func receive(_ s: SaveGame) -> Bool {
+        guard s.version <= SaveGame.currentVersion else { return false }
+        if s.saveID == base.saveID && s.revision < base.revision { return false }
+        base = s
+        pending.removeAll { s.hasApplied($0) }
+        // dacă ceasul a fost restaurat dintr-o copie veche, numerotarea continuă după ce știe telefonul
+        if let m = s.marks[device] { nextSeq = max(nextSeq, m.upTo + 1, (m.extra.max() ?? 0) + 1) }
+        return true
+    }
+}

@@ -1,0 +1,82 @@
+import Foundation
+
+extension GameSim {
+    // MARK: Arena ceasului
+    /// Pe ceas eroul țintește și atacă singur; jucătorul se mișcă și alege momentul acțiunii.
+    func automatic(_ i: Input) -> Input {
+        var i = i
+        i.attack = false; i.shoot = false
+        guard let t = aimTarget(nil, range: 9, cone: 9) else { return i }
+        let d = enemies[t].pos.distance(hero.pos) - enemies[t].radius
+        if d < (loadout.melee.definition(data).range ?? 1.7) { i.attack = true }
+        else if d > data.watch.autoShootMin && hero.arrows > 0 && i.move.length < 0.95 { i.shoot = true }
+        return i
+    }
+    public var arenaProgress: Double { Double(wave) / Double(max(1, data.watch.waves.count)) }
+    public var arenaTimeLeft: Double { max(0, data.watch.maxDuration - time) }
+
+    func updateArena(_ dt: Double) {
+        guard outcome == .running, hero.alive else { return }
+        let w = data.watch
+        arrowRegen += dt
+        if arrowRegen > 2 { arrowRegen = 0; hero.arrows = min(stats.maxArrows, hero.arrows + 1) }
+        let living = enemies.filter(\.alive).count
+        if waveLeft > 0 && living < w.maxEnemies && time > w.maxDuration - 12 { waveLeft = 0 }
+        if waveLeft > 0 {
+            waveRest -= dt
+            if waveRest <= 0 && living < w.maxEnemies { spawnArenaEnemy(); waveLeft -= 1; waveRest = 0.7 }
+        } else if living == 0 {
+            if wave >= w.waves.count || time > w.maxDuration - 12 {
+                if finishT == 0 { finishT = 1.6; if rng.chance(w.rewardItemChance) { drop(.item(loot.item()), hero.pos + Vec2(0.8, 0)) }; if rng.chance(0.08) { dropRelic(hero.pos + Vec2(0, 0.8)) } }
+                finishT -= dt
+                if finishT <= 0 { finishMission() }
+            } else {
+                waveRest -= dt
+                if waveRest <= 0 { waveLeft = w.waves[wave]; wave += 1; waveRest = 0.2; emit(.wave(wave)); hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * 0.12) } 
+            }
+            if waveLeft == 0 && waveRest < -0.5 { waveRest = w.restBetweenWaves }
+        }
+        // limita de timp: arena se încheie cu bine, prada rămâne
+        if time >= w.maxDuration && outcome == .running { finishMission() }
+    }
+    private func spawnArenaEnemy() {
+        var best = dungeon.start, score = -1.0
+        for _ in 0..<12 {
+            let p = Vec2(rng.range(2, Double(dungeon.width) - 2), rng.range(2, Double(dungeon.height) - 2))
+            if dungeon.walkable(p), dungeon[p.tile] != .light { let s = min(p.distance(hero.pos), 6) + rng.unit(); if s > score { score = s; best = p.tile.center } }
+        }
+        let last = wave == data.watch.waves.count && waveLeft == 1
+        spawn(rng.pick(weighted: data.zone(mission.zone).enemies), at: best, room: 0, elite: last ? rng.pick(data.elites) : nil, asleep: false)
+    }
+
+    // MARK: Tutorial
+    func updateTutorial(_ dt: Double) {
+        let was = tutorial
+        switch tutorial {
+        case .move: if hero.pos.x > 9.5 { tutorial = .attack; for i in enemies.indices where enemies[i].pos.x < 20 { enemies[i].state = .chase; enemies[i].cooldown = 2.5 } }
+        case .attack: if !enemies.contains(where: { $0.pos.x < 25 && $0.room == 0 && $0.alive }) { tutorial = .roll; tutorialT = 0 }
+        case .roll:
+            waveRest -= dt
+            if waveRest <= 0 && hero.pos.x > 16 { waveRest = 1.6; telegraph(.rect(length: 6, width: 1.6), at: Vec2(21.5, 1.5), angle: .pi / 2, windup: 1.0, damage: 12, owner: nil, element: .fire) }
+            if tutorialT > 0 && hero.pos.x > 18 { tutorial = .bow; tutorialT = 0; hero.arrows = max(hero.arrows, 12) }
+        case .bow:
+            if !enemies.contains(where: { $0.pos.x > 30 && $0.alive }) {
+                tutorial = .potion; tutorialT = 0
+                for y in 0..<dungeon.height { for x in 0..<dungeon.width where dungeon[x, y] == .liquid && (y == 4 || y == 5) { dungeon[x, y] = .plank } }
+                hero.hp = min(hero.hp, stats.maxHP * 0.45); hero.potionCD = 0; hero.healLeft = 0; hero.lastHurt = 0
+                emit(.gateOpened(pos: Vec2(27.5, 4.5)))
+            }
+        case .potion: if tutorialT > 0 { tutorial = .relic; tutorialT = 0
+            loadout.relics = ["samanta", loadout.relics.count > 1 ? loadout.relics[1] : nil, nil]; hero.relicCD[0] = 0
+            for k in 0..<3 { let e = spawn("muced", at: Vec2(38.5, 2.5 + Double(k) * 1.4), room: 1, elite: nil, asleep: true); enemies[e].hp = 26; enemies[e].maxHP = 26 } }
+        case .relic:
+            if hero.pos.x > 32 { for i in enemies.indices where enemies[i].state == .asleep { enemies[i].state = .chase; enemies[i].cooldown = 1.5 } }
+            if tutorialT > 0 && !enemies.contains(where: \.alive) { tutorial = .hearth; tutorialT = 0 }
+            else if tutorialT == 0 && !enemies.contains(where: \.alive) { // i-a învins fără relicvă: mai vine un val
+                for k in 0..<2 { let e = spawn("muced", at: Vec2(40.5, 3 + Double(k) * 1.6), room: 1, elite: nil, asleep: false); enemies[e].hp = 26; enemies[e].maxHP = 26 } }
+        case .hearth: if hearthsLit > 0 { tutorial = .done; finishT = 2.2; reward(.coins(40)) }
+        case .done: finishT -= dt; if finishT <= 0 && outcome == .running { finishMission() }
+        }
+        if tutorial != was { emit(.tutorial(tutorial)) }
+    }
+}
