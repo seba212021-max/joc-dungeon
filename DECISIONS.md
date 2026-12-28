@@ -22,3 +22,7 @@
 | **XP-ul și monedele de pe ceas se trimit în pachete** (cel mult la 15 s), obiectele imediat | Mai puține mesaje și baterie, fără pierderi la închidere |
 | **Build-ul se publică în GitHub Releases** numai după teste și capturi | Scripturile iau mereu ultimul build reușit, cu sumă SHA-256 |
 | **`VATRA_ID`** într-un singur loc în proiect | Cine semnează cu alt Apple ID schimbă un singur câmp |
+| **Ceasul primește o stare nouă doar după ce telefonul a scris-o pe disc**, iar evenimentele pleacă de pe ceas doar după ce sunt salvate | O închidere bruscă nu poate pierde câștiguri deja „confirmate” și nu poate refolosi un număr de eveniment |
+| **Copia de rezervă încărcată primește o revizie mult mai mare** | Altfel ceasul ar respinge-o ca fiind mai veche |
+| **Salvare făcută de o versiune mai nouă = mod fără salvare** | Mai bine nu se salvează nimic decât să se strice progresul |
+| **Meniurile iPhone au propriul `Button`** care se înscrie pentru controller | iOS nu dă navigare cu controllerul în meniurile SwiftUI; așa niciun ecran nu trebuie modificat |
