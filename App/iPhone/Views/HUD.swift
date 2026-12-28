@@ -21,7 +21,7 @@ struct HUDView: View {
             }
             VStack(spacing: 6) {
                 Spacer().frame(height: 48) // sub rândul de sus, ca să nu acopere viețile și monedele
-                if let b = h.boss { BossBar(b: b) } else if !h.objective.isEmpty { Text(h.objective).font(.chunky(13)).framed(.plate, h: 16, v: 7).bump(h.objective, 1.08) }
+                if h.boss == nil, !h.objective.isEmpty { Text(h.objective).font(.chunky(13)).framed(.plate, h: 16, v: 7).bump(h.objective, 1.08) }
                 if let t = h.tutorial { TutorialCard(text: t) }
                 if let d = h.dps { Text("\(d) daune pe secundă").font(.chunky(16)).foregroundStyle(Color.gold).framed(.plate, h: 14, v: 8) }
                 if let b = game.banner {
@@ -29,6 +29,7 @@ struct HUDView: View {
                         .padding(.top, 6).transition(.scale(scale: 0.8).combined(with: .opacity))
                 }
                 Spacer()
+                if let b = h.boss { BossBar(b: b).padding(.bottom, 4).transition(.move(edge: .bottom).combined(with: .opacity)) } // jos, între joystick și butoane: capul bossului rămâne vizibil
             }.allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 5) {
                 Spacer().frame(height: 84)
@@ -73,7 +74,7 @@ private struct BossBar: View {
             Disc(radius: 27, accent: .blood).overlay(Image(uiImage: IconCache.portrait(b.id)).resizable().scaledToFit().frame(width: 38, height: 38).clipShape(Circle())).bump(b.phase, 1.3).zIndex(1)
             VStack(spacing: 1) {
                 Text(b.name).font(.carved(16)).foregroundStyle(.white).shadow(color: .black, radius: 1).shadow(color: .black, radius: 2)
-                Meter(value: b.hp, accent: .blood, height: 20).frame(width: 268)
+                Meter(value: b.hp, accent: .blood, height: 20).frame(width: Style.wide ? 268 : 212)
                     // cele două praguri de fază: rombul se aprinde când a fost trecut
                     .overlay { GeometryReader { g in ForEach(1..<3) { k in Rectangle().fill(b.phase >= k ? Color.ember : Color.ink).frame(width: 9, height: 9).overlay(Rectangle().stroke(Color.gold, lineWidth: 1.5)).rotationEffect(.degrees(45)).position(x: g.size.width * (1 - CGFloat(k) / 3), y: g.size.height / 2) } } }
             }

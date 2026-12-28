@@ -228,21 +228,21 @@ struct MerchantView: View {
     private static let relic = "relicva"
     private var sel: Item? { let s = game.save; if pick == Self.relic, s.merchant.relic != nil { return nil }; return s.merchant.items.first { $0.id == pick } ?? s.merchant.items.first }
     var body: some View {
-        let s = game.save, item = sel, side: CGFloat = Style.wide ? 62 : 56
+        let s = game.save, item = sel, side: CGFloat = Style.wide ? 62 : 48, row: CGFloat = Style.wide ? 19 : 16, gap: CGFloat = Style.wide ? 6 : 4
         VStack(spacing: 8) {
             PanelHeader(title: "Negustor")
             HStack(alignment: .top, spacing: 10) {
                 Stage().frame(width: Game.stageWidth(.merchant))
                 VStack(spacing: 6) {
                     ScrollView {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: side), spacing: 6)], spacing: 6) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: side), spacing: 6)], spacing: gap) {
                             ForEach(s.merchant.items) { i in
                                 let sold = s.merchant.sold.contains(i.id)
-                                Button { pick = i.id } label: { VStack(spacing: 1) { ItemCell(item: i, size: side, selected: item?.id == i.id, fresh: false); if sold { Text("Vândut").font(.chunky(12)).foregroundStyle(.white.opacity(0.75)).frame(height: 19) } else { CoinLabel(SaveGame.price(i), size: 12).frame(height: 19) } } }.buttonStyle(CellButton()).opacity(sold ? 0.5 : 1)
+                                Button { pick = i.id } label: { VStack(spacing: 1) { ItemCell(item: i, size: side, selected: item?.id == i.id, fresh: false); if sold { Text("Vândut").font(.chunky(12)).foregroundStyle(.white.opacity(0.75)).frame(height: row) } else { CoinLabel(SaveGame.price(i), size: 12).frame(height: 19) } } }.buttonStyle(CellButton()).opacity(sold ? 0.5 : 1)
                             }
-                            if let r = s.merchant.relic { Button { pick = Self.relic } label: { VStack(spacing: 1) { RelicCell(id: r, size: side, selected: item == nil); CoinLabel(SaveGame.relicPrice, size: 12).frame(height: 19) } }.buttonStyle(CellButton()).accessibilityLabel(GameData.shared.relic(r)?.name ?? "Relicvă") }
-                        }.padding(.horizontal, 2).padding(.top, 4).padding(.bottom, 12)
-                    }.softEdges(12)
+                            if let r = s.merchant.relic { Button { pick = Self.relic } label: { VStack(spacing: 1) { RelicCell(id: r, size: side, selected: item == nil); CoinLabel(SaveGame.relicPrice, size: 12).frame(height: row) } }.buttonStyle(CellButton()).accessibilityLabel(GameData.shared.relic(r)?.name ?? "Relicvă") }
+                        }.padding(.horizontal, 2).padding(.top, 4).padding(.bottom, Style.wide ? 12 : 6)
+                    }.softEdges(Style.wide ? 12 : 6)
                     Button { let ok = game.save.coins >= SaveGame.rerollPrice; game.edit { $0.rerollMerchant(seed: UInt64.random(in: 1 ... .max)) }; game.sound.play(ok ? .buy : .denied); pick = nil } label: { HStack(spacing: 6) { Text("Marfă nouă"); CoinLabel(SaveGame.rerollPrice, size: 13) } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)).disabled(s.coins < SaveGame.rerollPrice)
                 }.frame(maxWidth: .infinity).slab(9)
                 Group {

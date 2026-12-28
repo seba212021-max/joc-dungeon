@@ -36,3 +36,5 @@
 | **Scena din meniuri** (`Showcase`) trece prin același motor ca jocul | Eroul de pe piedestal, fierarul și negustorul au aceeași lumină și aceleași materiale; lumea nu se mai desenează cât e deschis meniul |
 | **Avertizările de pe ceas** se desenează cu funcția shaderului de pe telefon (`Sprites.telegraph`), în 8 trepte de umplere păstrate în memorie | Același simbol pe ambele ecrane; fiecare treaptă se calculează o singură dată |
 | **Podeaua arenei de pe ceas are contrast redus**, iar camera nu iese din fundal | Personajele ies în față; nu mai apare banda goală de jos |
+- Bara bossului stă jos, între joystick și butoane: sus acoperea capul bossului pe iPhone SE.
+- Capturile din CI folosesc un singur simulator o dată: trei deodată blocau lansările.

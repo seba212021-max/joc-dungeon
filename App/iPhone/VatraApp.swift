@@ -64,17 +64,17 @@ struct RootView: View {
         }
         if let p = game.panel {
             ZStack {
-                if [.inventory, .smith, .merchant].contains(p) { LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .leading, endPoint: .trailing).ignoresSafeArea().allowsHitTesting(false) }
+                if [.inventory, .smith, .merchant].contains(p) { ZStack(alignment: .top) { LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .leading, endPoint: .trailing); LinearGradient(colors: [.black.opacity(0.82), .black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).frame(height: 96) }.ignoresSafeArea().allowsHitTesting(false) }
                 else { Color.black.opacity(p == .pause ? 0.5 : 0.66).ignoresSafeArea() }
-                switch p {
+                Group { switch p {
                 case .inventory: InventoryView(smith: false)
                 case .smith: InventoryView(smith: true)
                 case .merchant: MerchantView()
                 case .map: MapView()
                 case .settings: SettingsView()
                 case .pause: PauseView()
-                }
-            }.padding(.horizontal, Style.side).environment(\.padLayer, 1).transition(.opacity.combined(with: .scale(scale: 0.985)))
+                } }.padding(.horizontal, Style.side)
+            }.environment(\.padLayer, 1).transition(.opacity.combined(with: .scale(scale: 0.985)))
         }
     }
 }

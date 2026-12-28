@@ -4,7 +4,7 @@ import VatraCore
 /// Progres fictiv pentru capturi, ținut separat de salvarea reală.
 enum DemoSave {
     static func make() -> SaveGame {
-        var s = SaveGame(); s.tutorialDone = true; s.xp = Formula.totalXP(toReach: 14) + 700; s.coins = 860; s.missionsDone = 6
+        var s = SaveGame(); s.tutorialDone = true; s.xp = Formula.totalXP(toReach: 14) + 700; s.coins = 860; s.missionsDone = 6; s.bestPower = 13
         var l = LootRoller(power: 9, rarity: [.comun: 0.4, .rar: 0.4, .unic: 0.2], seed: 77)
         for k in 0..<17 { s.inventory.append(l.item(slot: Slot.allCases[k % 3])) }
         for sl in Slot.allCases { if let b = s.inventory.filter({ $0.definition().slot == sl }).max(by: { ($0.rarity, $0.slots.count) < ($1.rarity, $1.slots.count) }) { s.equip(b.id, at: 1) } }
