@@ -18,7 +18,6 @@ jobs:
       - run: swift test -c release -Xswiftc -enable-testing --parallel
         working-directory: Packages/VatraKit
   aplicatii:
-    needs: logica
     runs-on: macos-26
     timeout-minutes: 40
     env:
@@ -32,6 +31,14 @@ jobs:
           xcodebuild -project App/Vatra.xcodeproj -scheme Vatra -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build-sim.log | grep -E 'error:|warning: unre|BUILD|\*\*' || { tail -60 build-sim.log; exit 1; }
       - name: Capturi
         run: scripts/ci-screenshots.sh build/sim capturi
+      - name: Publică capturile pe ramura „capturi”
+        if: always()
+        run: |
+          [ -d capturi ] || exit 0
+          cd capturi && git init -q -b capturi && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Capturi pentru $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" capturi
+          rm -rf .git
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturi, path: capturi }

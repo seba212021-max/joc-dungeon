@@ -36,6 +36,7 @@ public struct RenderFrame: Sendable {
     public var uniforms: Uniforms
     public var chunks: [Int] = []           // indecși în lista de bucăți a lumii
     public var batches: [Batch] = []
+    public var silhouettes: [Batch] = []    // eroul și dușmanii, vizibili ca siluetă prin pereți
     public var lights: [PointLight] = []
     public var blended: [FXVertex] = [], additive: [FXVertex] = [] // triunghiuri
     public var instanceCount: Int { batches.reduce(0) { $0 + $1.instances.count } }
@@ -49,3 +50,6 @@ public struct Quality: Sendable, Equatable {
     public static let high = Quality(name: "Ridicată", scale: 1.0, lights: 20, particles: 1100, shadowSize: 2048, shadows: true, bloom: true, maxInstances: 4000)
     public static let all = [low, medium, high]
 }
+
+/// Limita bufferului de efecte de pe GPU.
+public enum FXBudget { public static let vertices = 60_000 }

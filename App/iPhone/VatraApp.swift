@@ -1,43 +1,78 @@
-import SwiftUI
 import MetalKit
+import SwiftUI
 import VatraCore
+import VatraVoxel
 
 @main struct VatraApp: App {
-    var body: some Scene { WindowGroup { SmokeView().ignoresSafeArea().overlay(Text(VatraCoreInfo.name).font(.largeTitle)) } }
+    @StateObject private var game = Game()
+    var body: some Scene { WindowGroup { RootView().environmentObject(game).preferredColorScheme(.dark).persistentSystemOverlays(.hidden).statusBarHidden() } }
 }
 
-/// Schelet: dovedește că Metal cu shader compilat la rulare merge în simulator.
-struct SmokeView: UIViewRepresentable {
-    final class C: NSObject, MTKViewDelegate {
-        let q: MTLCommandQueue, p: MTLRenderPipelineState
-        init(_ v: MTKView) {
-            let d = v.device!; q = d.makeCommandQueue()!
-            let src = """
-            #include <metal_stdlib>
-            using namespace metal;
-            struct V { float4 p [[position]]; float3 c; };
-            vertex V vs(uint i [[vertex_id]]) { float2 q[3] = {{0,0.6},{-0.6,-0.6},{0.6,-0.6}}; V o; o.p = float4(q[i],0,1); o.c = float3(1,0.4*i,0.1); return o; }
-            fragment float4 fs(V v [[stage_in]]) { return float4(v.c,1); }
-            """
-            let l = try! d.makeLibrary(source: src, options: nil)
-            let r = MTLRenderPipelineDescriptor()
-            r.vertexFunction = l.makeFunction(name: "vs"); r.fragmentFunction = l.makeFunction(name: "fs")
-            r.colorAttachments[0].pixelFormat = v.colorPixelFormat
-            p = try! d.makeRenderPipelineState(descriptor: r)
+/// Suprafața de joc: Metal dedesubt, controalele deasupra.
+struct GameSurface: UIViewRepresentable {
+    let game: Game
+    func makeCoordinator() -> Loop { Loop(game) }
+    func makeUIView(context: Context) -> UIView {
+        let root = UIView(), v = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice()), c = ControlsView()
+        v.colorPixelFormat = .bgra8Unorm; v.preferredFramesPerSecond = 60; v.framebufferOnly = true; v.isUserInteractionEnabled = false
+        root.isMultipleTouchEnabled = true
+        for s in [v, c] as [UIView] { s.frame = root.bounds; s.autoresizingMask = [.flexibleWidth, .flexibleHeight]; root.addSubview(s) }
+        context.coordinator.attach(v); game.controls = c
+        return root
+    }
+    func updateUIView(_ v: UIView, context: Context) { game.controls?.isHidden = game.screen != .playing || game.panel != nil }
+
+    @MainActor final class Loop: NSObject, MTKViewDelegate {
+        private let game: Game
+        private var renderer: Renderer?, last = 0.0
+        init(_ g: Game) { game = g }
+        func attach(_ v: MTKView) {
+            guard let d = v.device else { fail("Acest dispozitiv nu are Metal."); return }
+            do { renderer = try Renderer(device: d, pixelFormat: v.colorPixelFormat) } catch { fail("\(error)") }
+            v.delegate = self
         }
+        private func fail(_ m: String) { NSLog("VATRA renderer: %@", m); DispatchQueue.main.async { self.game.rendererError = m } }
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
-        func draw(in v: MTKView) {
-            guard let b = q.makeCommandBuffer(), let rp = v.currentRenderPassDescriptor, let dr = v.currentDrawable,
-                  let e = b.makeRenderCommandEncoder(descriptor: rp) else { return }
-            e.setRenderPipelineState(p); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            e.endEncoding(); b.present(dr); b.commit()
+        func draw(in view: MTKView) {
+            let now = CACurrentMediaTime(), dt = last == 0 ? 1.0 / 60 : now - last
+            last = now
+            game.tick(max(0.001, dt))
+            guard let renderer, view.drawableSize.height > 0 else { return }
+            let f = game.composer.frame(game.sim, aspect: Float(view.drawableSize.width / view.drawableSize.height))
+            renderer.draw(f, composer: game.composer, in: view)
         }
     }
-    func makeCoordinator() -> Box { Box() }
-    final class Box { var c: C? }
-    func makeUIView(context: Context) -> MTKView {
-        let v = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
-        let c = C(v); context.coordinator.c = c; v.delegate = c; return v
+}
+
+struct RootView: View {
+    @EnvironmentObject var game: Game
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            GameSurface(game: game).ignoresSafeArea()
+            content
+            if let e = game.rendererError { Text(e).font(.caption2.monospaced()).padding().background(.red).padding() }
+        }
     }
-    func updateUIView(_ uiView: MTKView, context: Context) {}
+    @ViewBuilder private var content: some View {
+        switch game.screen {
+        case .title: TitleView().transition(.opacity)
+        case .loading: LoadingView().transition(.opacity)
+        case .result: ResultView().transition(.opacity)
+        case .playing: if game.panel == nil { HUDView() }
+        }
+        if let p = game.panel {
+            ZStack {
+                Color.black.opacity(p == .pause ? 0.55 : 0.72).ignoresSafeArea()
+                switch p {
+                case .inventory: InventoryView(smith: false)
+                case .smith: InventoryView(smith: true)
+                case .merchant: MerchantView()
+                case .map: MapView()
+                case .settings: SettingsView()
+                case .pause: PauseView()
+                }
+            }.transition(.opacity)
+        }
+    }
 }

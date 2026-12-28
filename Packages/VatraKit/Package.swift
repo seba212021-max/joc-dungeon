@@ -12,7 +12,7 @@ let package = Package(
     targets: [
         .target(name: "VatraCore", resources: [.process("Resources")]),
         .target(name: "VatraVoxel", dependencies: ["VatraCore"]),
-        .target(name: "VatraAudio"),
+        .target(name: "VatraAudio", dependencies: ["VatraCore"]),
         .executableTarget(name: "vatra-tool", dependencies: ["VatraCore", "VatraVoxel", "VatraAudio"]),
         .testTarget(name: "VatraCoreTests", dependencies: ["VatraCore", "VatraVoxel", "VatraAudio"]),
     ]

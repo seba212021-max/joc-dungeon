@@ -1,0 +1,28 @@
+import Foundation
+import WatchConnectivity
+import VatraCore
+
+/// Legătura cu ceasul. Telefonul trimite starea oficială; ceasul trimite evenimente cu ID unic.
+final class PhoneLink: NSObject, WCSessionDelegate {
+    var onEvents: (([SyncEvent]) -> Void)?, currentSave: (() -> SaveGame?)?
+    func activate() { guard WCSession.isSupported() else { return }; WCSession.default.delegate = self; WCSession.default.activate() }
+    func push(_ s: SaveGame) {
+        guard WCSession.isSupported() else { return }
+        let w = WCSession.default
+        guard w.activationState == .activated, w.isPaired, w.isWatchAppInstalled, let d = Wire.pack(s) else { return }
+        try? w.updateApplicationContext([Wire.save: d]) // doar ultima stare contează
+        if w.isReachable { w.sendMessage([Wire.save: d], replyHandler: nil, errorHandler: nil) }
+    }
+    private func pushCurrent() { DispatchQueue.main.async { if let s = self.currentSave?() { self.push(s) } } }
+    private func take(_ m: [String: Any]) {
+        guard let d = m[Wire.events] as? Data, let e = Wire.unpackEvents(d), !e.isEmpty else { return }
+        DispatchQueue.main.async { self.onEvents?(e) }
+    }
+    func session(_ s: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) { pushCurrent() }
+    func sessionDidBecomeInactive(_ s: WCSession) {}
+    func sessionDidDeactivate(_ s: WCSession) { s.activate() }
+    func sessionWatchStateDidChange(_ s: WCSession) { pushCurrent() }
+    func sessionReachabilityDidChange(_ s: WCSession) { if s.isReachable { pushCurrent() } }
+    func session(_ s: WCSession, didReceiveUserInfo m: [String: Any] = [:]) { take(m) }
+    func session(_ s: WCSession, didReceiveMessage m: [String: Any]) { take(m) }
+}

@@ -22,17 +22,28 @@ public final class SceneComposer {
     struct Corpse { var model: String, p: Vec2, a: Float, scale: Float, t: Float, dir: Vec2 }
 
     public let lib = ModelLibrary.shared
-    public private(set) var theme: Theme, chunks: [WorldChunk] = [], worldVersion = -1, chunkVersion = 0
+    public private(set) var theme: Theme, chunks: [WorldChunk] = [], worldVersion = -1
     public var quality = Quality.high, reduceEffects = false, showNumbers = true, shakeScale: Float = 1
     public private(set) var hitStop = 0.0
     public private(set) var time: Float = 0
     var particles: [Particle] = [], slashes: [Slash] = [], rings: [Ring] = [], bolts: [Bolt] = [], popups: [Popup] = [], flashes: [Flash] = [], corpses: [Corpse] = []
-    var anims: [Int: Anim] = [:], heroWalk: Float = 0, heroPrev = Vec2.zero, bowT: Float = 0, swingInfo = (combo: 0, style: "sword"), focus = F3.zero, shake: Float = 0, zoom: Float = 1, emitters: [(pos: F3, color: F3)] = [], buckets: [[Instance]] = [], hurt: Float = 0, squash: Float = 0, landed = false
+    var anims: [Int: Anim] = [:], heroWalk: Float = 0, heroPrev = Vec2.zero, bowT: Float = 0, ghosts: [Int: [Instance]] = [:], swingInfo = (combo: 0, style: "sword"), focus = F3.zero, shake: Float = 0, zoom: Float = 1, emitters: [(pos: F3, color: F3)] = [], buckets: [[Instance]] = [], hurt: Float = 0, squash: Float = 0, landed = false, guide: Vec2?, guideT: Float = 0, guideA: Float = 0, guideAngle: Float = 0
     var rng = SeededRNG(seed: 42)
     public var cameraDistance: Float = 15.5, cameraOffset = F3.zero
 
     public init(_ s: GameSim) { theme = Theme.of(s.dungeon.zone); rebuild(s); focus = w3(s.hero.pos); heroPrev = s.hero.pos; buckets = Array(repeating: [], count: lib.meshes.count) }
-    func rebuild(_ s: GameSim) { let m = WorldMesher(s.dungeon); chunks = m.build(); emitters = m.emitters; worldVersion = s.dungeon.version; chunkVersion += 1 }
+    private var builtTiles: [Tile] = []
+    /// Prima dată construiește tot; apoi doar bucățile din jurul tile-urilor schimbate (porți, ziduri sparte).
+    func rebuild(_ s: GameSim) {
+        let d = s.dungeon, m = WorldMesher(d)
+        emitters = m.emitters; worldVersion = d.version
+        if builtTiles.count == d.tiles.count {
+            var dirty: Set<IPoint> = []
+            for i in d.tiles.indices where d.tiles[i] != builtTiles[i] { let x = i % d.width, y = i / d.width; for a in [-2, 2] { for b in [-2, 2] { dirty.insert(IPoint(max(0, x + a) / WorldMesher.chunk, max(0, y + b) / WorldMesher.chunk)) } } }
+            for k in chunks.indices where dirty.contains(IPoint(chunks[k].x, chunks[k].y)) { if var c = m.chunk(chunks[k].x, chunks[k].y) { c.revision = chunks[k].revision + 1; chunks[k] = c } }
+        } else { chunks = m.build() }
+        builtTiles = d.tiles
+    }
     private func r(_ a: Float, _ b: Float) -> Float { Float(rng.range(Double(a), Double(b))) }
 
     // MARK: Particule
@@ -138,6 +149,7 @@ public final class SceneComposer {
         tick(&slashes) { $0.t += dt; $0.pos = s.hero.pos; return $0.t < $0.dur * 0.95 }
         tick(&rings) { $0.t += dt; return $0.t < $0.dur }; tick(&bolts) { $0.t += dt; return $0.t < $0.dur }; tick(&flashes) { $0.t += dt; return $0.t < $0.dur }
         tick(&popups) { $0.t += dt; return $0.t < 0.85 }; tick(&corpses) { $0.t += dt; return $0.t < 0.35 }
+        for (n, trim) in [(rings.count, 0), (flashes.count, 1), (bolts.count, 2)] where n > 40 { switch trim { case 0: rings.removeFirst(n - 40); case 1: flashes.removeFirst(n - 40); default: bolts.removeFirst(n - 40) } }
         shake = max(0, shake - dt * 2.6); hurt = max(0, hurt - dt * 2.2); bowT = max(0, bowT - dt)
 
         // mersul: faza avansează cu distanța parcursă
@@ -156,6 +168,9 @@ public final class SceneComposer {
             if e.state == .burrowed && rng.chance(dt64 * 30) { burst(w3(e.pos, 0.05), theme.floor, 1, speed: 1, size: 0.14, life: 0.5, up: 2.4, e: 0) }
         }
         anims = anims.filter { $0.value.seen }
+        guideT -= dt; if guideT <= 0 { guideT = 0.5; guide = s.guidance() }
+        guideA += ((guide == nil ? 0 : 1) - guideA) * min(1, dt * 4)
+        if let g = guide { guideAngle += Float(angleDelta(Double(guideAngle), g.angle)) * min(1, dt * 6) }
         ambient(dt64, s)
 
         // camera: privește puțin înainte, iar la boss se depărtează
@@ -186,6 +201,7 @@ public final class SceneComposer {
     // MARK: Compunerea cadrului
     public func frame(_ s: GameSim, aspect: Float) -> RenderFrame {
         for i in buckets.indices { buckets[i].removeAll(keepingCapacity: true) }
+        ghosts.removeAll(keepingCapacity: true)
         var lights: [PointLight] = [], blend: [FXVertex] = [], add: [FXVertex] = []
         // Cameră
         let dir = normalize(F3(1, 1.28, 1))
@@ -235,11 +251,14 @@ public final class SceneComposer {
         var u = Uniforms(viewProj: vp, shadow: sm, eye: F4(eye.x, eye.y, eye.z, time), sun: F4(sunDir.x, sunDir.y, sunDir.z, theme.sunPower), sunColor: F4(theme.sun.x, theme.sun.y, theme.sun.z, Float(lights.count)), sky: F4(theme.sky.x, theme.sky.y, theme.sky.z, 0), ground: F4(theme.ground.x, theme.ground.y, theme.ground.z, 0), fog: F4(theme.fog.x, theme.fog.y, theme.fog.z, theme.fogDensity), focus: F4(focus.x, focus.y, focus.z, hurt), params: F4(quality.shadows ? 1 : 0, 0.82, quality.bloom ? 1 : 0, s.hero.alive ? 1.02 : max(0.15, 1 - Float(s.hero.deadT))))
         u.sky.w = Float(quality.shadowSize)
         var out = RenderFrame(uniforms: u)
-        out.lights = lights; out.blended = blend; out.additive = add
+        out.lights = lights
+        let cap = FXBudget.vertices / 2 / 3 * 3 - 3 // fiecare listă are jumătate din buffer
+        out.blended = blend.count > cap ? Array(blend.prefix(cap)) : blend; out.additive = add.count > cap ? Array(add.prefix(cap)) : add
         for (i, c) in chunks.enumerated() {
             let cx = Float(c.x * WorldMesher.chunk) + 6, cz = Float(c.y * WorldMesher.chunk) + 6
             if abs(cx - focus.x) < 21 * max(1, zoom) && abs(cz - focus.z) < 21 * max(1, zoom) { out.chunks.append(i) }
         }
+        out.silhouettes = ghosts.sorted { $0.key < $1.key }.map { Batch(mesh: $0.key, instances: $0.value, castsShadow: false) }
         var budget = quality.maxInstances
         for (i, b) in buckets.enumerated().reversed() where !b.isEmpty { // particulele (mesh 0) sunt ultimele la buget
             let n = min(b.count, budget); budget -= n
@@ -261,7 +280,7 @@ public final class SceneComposer {
         let blink: Float = h.invulnerable > 0 && !h.rolling && h.lastHurt < 0.5 && Int(time * 24) % 2 == 0 ? 0.55 : 0
         var tint = F4(1, 1, 1, 0), fx = F4(max(blink, Float(h.hurtFlash) * 0.6), 0, 0.55, 0)
         if h.shield > 0 { tint = F4(0.95, 0.95, 1.1, 0.12); fx.z = 1.2 }
-        for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, tint, fx) }
+        for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, tint, fx); ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.62, 0.25, 0.6))) }
         let style = s.loadout.melee.definition().style, glow: Float = s.loadout.melee.rarity == .unic ? 0.25 : 0
         if bowT > 0 { put(lib.mesh("w_" + s.loadout.ranged.definition().style), pose.offhand * .rotX(1.55), F4(1, 1, 1, glow), .zero) }
         else {
@@ -272,6 +291,8 @@ public final class SceneComposer {
         // jarul din piept luminează în jurul eroului
         let flick = 1 + 0.08 * sin(time * 11) + 0.05 * sin(time * 17)
         lights.append(PointLight(w3(h.pos, 1.15), radius: 5.5, color: F3(1, 0.62, 0.3), intensity: 1.05 * flick))
+        // săgeți care arată drumul spre obiectiv
+        if guideA > 0.05 { let u = Vec2.fromAngle(Double(guideAngle)); for k in 0..<3 { let ph = (time * 1.2 + Float(k) / 3).truncatingRemainder(dividingBy: 1), a = w3(h.pos + u * (1.15 + Double(ph) * 1.1), 0.04), q = w3(u.perpendicular) * 0.17, c = F4(1, 0.72, 0.28, guideA * sin(ph * .pi) * 0.85); tri(&blend, a + q, a - q, a + w3(u) * 0.24, c) } }
         // săgeată de direcție discretă
         if h.alive && s.mode != .camp { let u = Vec2.fromAngle(h.facing), a = w3(h.pos + u * 0.78, 0.03), q = w3(u.perpendicular) * 0.11; tri(&blend, a + q, a - q, a + w3(u) * 0.2, F4(1, 0.85, 0.5, 0.55)) }
     }
@@ -295,7 +316,7 @@ public final class SceneComposer {
         if e.boss != nil, e.state == .windup, let b = e.boss, e.attack >= 0, b.phases[e.phase].attacks[e.attack].kind == .leap { let k = 1 - Float(e.t) / a.windMax; lift = k > 0.4 ? sin((k - 0.4) / 0.6 * .pi) * 2.6 : 0 }
         let root = Affine.move(w3(e.pos, lift)) * .rotY(yaw(e.facing)) * .scale(sc)
         let pose = Animator.solve(m, root: root, p)
-        for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, tint, fx) }
+        for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, tint, fx); if e.boss == nil && e.state != .asleep { ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.2, 0.15, 0.32))) } }
         switch id {
         case "pandar": put(lib.mesh("w_bow"), pose.offhand * .rotX(1.4), tint, fx)
         case "scufar": put(lib.mesh("scut"), root * .move(0.1, 0.72, 0.42) * .rotX(-0.35 * p.windup - (e.state == .recover ? 0.6 : 0)), tint, fx); put(lib.mesh("w_spear"), pose.hand * .rotX(1.5) * .scale(0.85), tint, fx)

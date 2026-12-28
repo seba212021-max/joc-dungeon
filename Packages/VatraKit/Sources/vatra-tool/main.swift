@@ -64,5 +64,16 @@ case "preview":
         let sec = Int(Date().timeIntervalSince(t0) * 10), fx = (f.blended.count + f.additive.count) / 3
         print("\(list[k]): \(f.instanceCount) instanțe, \(f.lights.count) lumini, \(tris) triunghiuri, fx \(fx), \(sec) zecimi s")
     }
+case "icons":
+    // planșă cu toate iconițele, pentru verificare vizuală
+    let S = 96, d = GameData.shared
+    var cells: [Bitmap] = d.items.map { Icons.item($0, size: S) } + d.relics.map { Icons.relic($0.id, size: S) } + d.bosses.map { Icons.boss($0.id, size: S) }
+    cells += d.runes.map { let r = Icons.rune($0.id); var o = Bitmap(S, S); for y in 0..<90 { for x in 0..<90 { for c in 0..<4 { o.data[((y + 3) * S + x + 3) * 4 + c] = r.data[((y / 10) * 9 + x / 10) * 4 + c] } } }; return o }
+    cells.append(Icons.hero(.starter, size: S))
+    let cols = 12, rowsN = (cells.count + cols - 1) / cols
+    var o = Bitmap(cols * S, rowsN * S)
+    for i in stride(from: 0, to: o.data.count, by: 4) { o.data[i] = 38; o.data[i + 1] = 30; o.data[i + 2] = 48; o.data[i + 3] = 255 }
+    for (i, b) in cells.enumerated() { for y in 0..<S { for x in 0..<S { let s = (y * S + x) * 4, t = ((i / cols * S + y) * o.width + i % cols * S + x) * 4, a = Int(b.data[s + 3]); for c in 0..<3 { o.data[t + c] = UInt8((Int(b.data[s + c]) * a + Int(o.data[t + c]) * (255 - a)) / 255) } } } }
+    try! o.png().write(to: URL(fileURLWithPath: args.count > 2 ? args[2] : "icons.png"))
 default: print("Comenzi: balance [n], stuck [n] [abilitate]")
 }

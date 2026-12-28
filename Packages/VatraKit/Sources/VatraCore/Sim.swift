@@ -281,6 +281,25 @@ public final class GameSim {
             if l < need { hero.pos = slide(hero.pos, (l > 0.01 ? d * (1 / l) : Vec2(0, 1)) * (need - l), 0.3, flying: false) }
         }
     }
+    /// Direcția spre următorul obiectiv (vatră nestinsă, boss sau ieșire), pe drumul cel mai scurt. Nil în luptă.
+    public func guidance() -> Vec2? {
+        guard mode == .mission, hero.alive, outcome == .running, !bossActive else { return nil }
+        if enemies.contains(where: { $0.boss == nil && $0.state != .asleep && $0.pos.distance(hero.pos) < 9 }) { return nil }
+        let from = dungeon.flood(from: hero.pos)
+        func d(_ p: Vec2) -> Int { let t = p.tile, v = from[t.y * dungeon.width + t.x]; return v < 0 ? .max : v }
+        var goals = props.filter { $0.kind == .hearth && !$0.used }.map(\.pos)
+        if goals.isEmpty { goals = props.filter { $0.kind == .exit }.map(\.pos) }
+        if goals.isEmpty, let b = enemies.first(where: { $0.boss != nil }) { goals = [b.pos] }
+        guard let g = goals.min(by: { d($0) < d($1) }), d(g) != .max, d(g) > 3 else { return nil }
+        // coboară pe hartă de la obiectiv spre erou și ia punctul aflat la câțiva pași
+        var c = g.tile
+        while from[c.y * dungeon.width + c.x] > 3 {
+            guard let n = IPoint.dirs.map({ c + $0 }).filter({ $0.x >= 0 && $0.y >= 0 && $0.x < dungeon.width && $0.y < dungeon.height && from[$0.y * dungeon.width + $0.x] >= 0 }).min(by: { from[$0.y * dungeon.width + $0.x] < from[$1.y * dungeon.width + $1.x] }), from[n.y * dungeon.width + n.x] < from[c.y * dungeon.width + c.x] else { return nil }
+            c = n
+        }
+        let v = c.center - hero.pos
+        return v.length > 0.3 ? v.normalized : nil
+    }
     func slide(_ p: Vec2, _ d: Vec2, _ radius: Double, flying: Bool) -> Vec2 {
         let r = min(radius, 0.45), n = max(1, Int((d.length / 0.3).rounded(.up)))
         var q = p

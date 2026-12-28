@@ -18,7 +18,7 @@ public struct Theme: Sendable {
     }
 }
 
-public struct WorldChunk: Sendable { public var mesh: Mesh, x: Int, y: Int }
+public struct WorldChunk: Sendable { public var mesh: Mesh, x: Int, y: Int, revision = 0 }
 
 /// Transformă grila nivelului în mesh-uri statice, cu ocluzie și lumină pre-calculate.
 public struct WorldMesher {
