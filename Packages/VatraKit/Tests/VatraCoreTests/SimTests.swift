@@ -26,6 +26,14 @@ final class SimTests: XCTestCase {
         let s3 = camp(); s3.step(dt, { var i = Input(); i.attack = true; return i }()); _ = run(s3, 2.5)
         XCTAssertEqual(s3.hero.combo, 0)
     }
+    /// Un boss cu trei raze moare din spini chiar când îl lovește o rază: toate razele dispar deodată, fără citire în gol.
+    func testBeamOwnerKilledByThornsRemovesAllBeams() {
+        let s = camp(), k = foe(s, "manechin", at: Vec2(1, 0)); s.enemies[k].hp = 0.1; s.hero.thorns = 50; s.hero.thornsT = 5
+        for _ in 0..<3 { s.beams.append(SweepBeam(owner: s.enemies[k].id, angle: .pi, rate: 0, length: 9, width: 2, t: 3, damage: 5, pos: s.enemies[k].pos)) }
+        s.updateBeams(dt)
+        XCTAssertTrue(s.beams.isEmpty, "stăpânul a murit, razele trebuiau să dispară")
+        s.updateBeams(dt)
+    }
     /// A2
     func testArrowsAreConsumedAndRunOut() {
         let s = camp(); s.hero.arrows = 2

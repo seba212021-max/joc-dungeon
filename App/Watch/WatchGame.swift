@@ -76,7 +76,7 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
     @Published private(set) var lastChest: Item?
     func buyChest() {
         guard view.coins >= chestPrice else { play(.failure); return }
-        let i = SaveGame.arenaChest(power: view.loadout.power, seed: UInt64.random(in: 1 ... .max))
+        let i = SaveGame.arenaChest(power: view.shopPower, seed: UInt64.random(in: 1 ... .max))
         record([.purchase(cost: chestPrice, item: i)]); lastChest = i
         play(.success); player?.play(i.rarity >= .unic ? .itemUnique : .itemRare)
     }

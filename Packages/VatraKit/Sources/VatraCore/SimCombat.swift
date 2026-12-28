@@ -331,12 +331,14 @@ extension GameSim {
         }
     }
     func updateBeams(_ dt: Double) {
-        for i in beams.indices.reversed() {
+        // lovitura poate ucide stăpânul (spini) și odată cu el dispar toate razele lui: indicii se verifică din nou
+        for i in beams.indices.reversed() where i < beams.count {
             guard let o = enemies.first(where: { $0.id == beams[i].owner }), o.alive else { beams.remove(at: i); continue }
             beams[i].t -= dt; beams[i].angle += beams[i].rate * dt; beams[i].pos = o.pos; beams[i].tick -= dt
-            let d = hero.pos - o.pos, u = Vec2.fromAngle(beams[i].angle), f = d.dot(u)
-            if beams[i].tick <= 0, f > 0, f < beams[i].length, abs(d.dot(u.perpendicular)) < beams[i].width / 2 + 0.2, dungeon.clear(o.pos, hero.pos, shots: true) { beams[i].tick = 0.4; damageHero(beams[i].damage, from: o.pos, source: o.id) }
-            if i < beams.count, beams[i].t <= 0 { beams.remove(at: i) }
+            let b = beams[i], d = hero.pos - o.pos, u = Vec2.fromAngle(b.angle), f = d.dot(u)
+            if b.t <= 0 { beams.remove(at: i) } else if b.tick <= 0, f > 0, f < b.length, abs(d.dot(u.perpendicular)) < b.width / 2 + 0.2, dungeon.clear(o.pos, hero.pos, shots: true) {
+                beams[i].tick = 0.4; damageHero(b.damage, from: o.pos, source: o.id)
+            }
         }
     }
 

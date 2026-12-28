@@ -35,9 +35,19 @@ public extension SaveGame {
     static func price(_ i: Item) -> Int { Int((eco.merchantPrice[i.rarity] ?? 50) * pow(eco.priceGrowth, Double(i.power - 1))) }
     static var relicPrice: Int { Int(eco.relicPrice) }
     static var rerollPrice: Int { eco.merchantReroll }
+    /// Puterea celei mai grele misiuni terminate în viața aceasta.
+    var reach: Double {
+        let d = GameData.shared
+        return completed.keys.compactMap { k -> Double? in
+            let p = k.split(separator: "-").map(String.init); guard p.count == 3, let t = Int(p[2]), d.zones.contains(where: { $0.id == p[0] }) else { return nil }
+            return MissionConfig(zone: p[0], difficulty: p[1], threat: t, seed: 1).power()
+        }.max() ?? 1
+    }
+    /// Ce se vinde ține pasul cu eroul, dar nu trece de locurile în care a ajuns: banii nu pot sări peste zone.
+    var shopPower: Double { max(1, min(loadout.power, reach + 1)) }
     mutating func refreshMerchant(seed: UInt64) {
         let d = GameData.shared
-        var l = LootRoller(power: max(1, loadout.power), rarity: d.rules.stock.merchant, seed: seed)
+        var l = LootRoller(power: shopPower, rarity: d.rules.stock.merchant, seed: seed)
         merchant = MerchantStock()
         merchant.items = (0..<Self.eco.merchantSlots).map { k in l.item(slot: k < 3 ? Slot.allCases[k] : nil) }
         let missing = d.relics.map(\.id).filter { !relics.contains($0) }
@@ -90,7 +100,7 @@ public extension SaveGame {
     /// Cufărul ascuns din tabără.
     func campChest(seed: UInt64) -> Item {
         let r = GameData.shared.rules.stock
-        var l = LootRoller(power: loadout.power + r.campChestPower, rarity: r.campChest, seed: seed)
+        var l = LootRoller(power: shopPower + r.campChestPower, rarity: r.campChest, seed: seed)
         return l.item()
     }
 

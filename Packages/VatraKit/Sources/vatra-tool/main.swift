@@ -20,6 +20,19 @@ case "balance":
         let a = { (f: (BotRun) -> Double) in String(format: "%6.1f", r.map(f).reduce(0, +) / Double(r.count)) }
         print("\(k.padding(toLength: 24, withPad: " ", startingAt: 0)) victorii \(r.filter { $0.outcome == .victory }.count)/\(r.count) neterminate \(r.filter { $0.outcome == .running }.count) timp \(a { $0.time }) boss \(a { $0.bossTime }) vieți \(a { Double($0.livesLeft) }) ucideri \(a { Double($0.kills) }) xp \(a { Double($0.xp) }) monede \(a { Double($0.coins) }) obiecte \(a { Double($0.items) })")
     }
+case "cariera":
+    // cariera întreagă: cariera [jucători] [renașteri] [dificultăți] [îndemânare] [detalii]
+    let n = args.count > 2 ? Int(args[2])! : 6, reb = args.count > 3 ? Int(args[3])! : 3, top = args.count > 4 ? Int(args[4])! : 3, sk = args.count > 5 ? Double(args[5])! : 0.75
+    let lock = NSLock(); var all: [(Int, Career)] = []
+    DispatchQueue.concurrentPerform(iterations: n) { k in
+        var c = Career(seed: UInt64(k * 101 + 5), style: .init(skill: sk)); c.play(rebirths: reb, final: top, limit: 80)
+        lock.lock(); all.append((k, c)); lock.unlock()
+    }
+    for (k, c) in all.sorted(by: { $0.0 < $1.0 }) {
+        let r = c.marks.compactMap { m -> Double? in if case .rebirth = m.0 { m.1 } else { nil } }, gaps = zip(r, [0] + r).map { String(format: "%.1f", $0 - $1) }
+        print("jucător \(k): renașteri la \(gaps) h, total \(String(format: "%.1f", c.hours)) h, misiuni \(c.missions) de \(Int(c.hours * 3600 / Double(c.missions))) s, înfrângeri \(c.defeats), zid \(Int(c.longestWall)) min (\(c.wallAt)), nivel \(c.save.level), putere \(Int(c.save.loadout.power)), relicve \(c.save.relics.count), Cenușă \(c.save.ashEarned)")
+        if args.count > 6 { for (m, h) in c.marks { switch m { case .zone(let z, let x): print("   \(String(format: "%5.2f", h)) h  \(z) \(x)"); case .rebirth(let q): print("   \(String(format: "%5.2f", h)) h  RENAȘTERE \(q)"); case .level(let l): if l % 5 == 0 { print("   \(String(format: "%5.2f", h)) h  nivel \(l)") } } } }
+    }
 case "stuck":
     // caută misiuni pe care botul nu le termină și arată de ce
     let d = GameData.shared, n = args.count > 2 ? Int(args[2])! : 200, skill = args.count > 3 ? Double(args[3])! : 0.75
