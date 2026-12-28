@@ -20,7 +20,7 @@ import VatraCore
         let a = AutoPlay(g)
         Task { @MainActor in
             await a.wait(1); a.state("pornire")
-            switch name { case "joc": await a.firstHour(); case "tur": await a.tour(); case "legatura": if g.save.level < 30 { await a.advanced() }; await a.stay(900); case "renaste": await a.rebornApart(); await a.stay(900); default: break }
+            switch name { case "joc": await a.firstHour(); case "tur": await a.tour(); case "legatura": if g.save.level < 30 { await a.advanced() }; await a.stay(3600); case "renaste": await a.rebornApart(); await a.stay(3600); default: break }
             a.state("stare"); a.log("GATA \(name)")
         }
         return a
