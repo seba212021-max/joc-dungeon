@@ -101,7 +101,7 @@ import VatraCore
     }
     /// Un jucător avansat: toate zonele, toate tipurile de misiuni, Adâncul, renașterea și întoarcerea la copie.
     private func tour() async {
-        var s = DemoSave.make("renastere"); let g = Bot.gear(power: 30), d = GameData.shared
+        var s = DemoSave.make("renastere"); let g = BotRun.gear(power: 30), d = GameData.shared
         for i in [g.melee, g.ranged, g.armor] { s.apply(Reward.item(i)); s.equip(i.id) }
         s.saveID = game.save.saveID; s.revision = game.save.revision
         game.edit { $0 = s }; await camp(); state("salvare avansată")
