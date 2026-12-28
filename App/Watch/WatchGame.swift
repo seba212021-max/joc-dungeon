@@ -82,7 +82,7 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
     }
 
     // MARK: Arena
-    var openZones: [String] { GameData.shared.zones.map(\.id).filter { view.isUnlocked(zone: $0, difficulty: "scanteie") } }
+    var openZones: [String] { (GameData.shared.zones + GameData.shared.hiddenZones).map(\.id).filter { view.isUnlocked(zone: $0, difficulty: "scanteie") } }
     /// Dificultatea aleasă, dacă e deblocată în zona curentă; altfel cea mai grea deblocată.
     var openDifficulties: [String] { GameData.shared.difficulties.map(\.id).filter { view.isUnlocked(zone: zone, difficulty: $0) } }
     var difficulty: String { openDifficulties.contains(chosen) ? chosen : openDifficulties.last ?? "scanteie" }
@@ -113,14 +113,14 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
     /// Pregătește arena; `last` = etajul de deasupra, de unde eroul coboară cu viața pe care o are.
     private func enter(_ m: MissionConfig, _ last: GameSim?) {
         loadToken += 1; let token = loadToken
-        let l = view.loadout, owned = Set(view.relics), combos = view.combos
+        let l = view.loadout, owned = Set(view.relics), combos = view.combos, secrets = view.secrets
         loadingText = m.kind == .adancul ? "Etajul \(m.floor)" : "Se aprinde arena"
         screen = .loading; result = nil; leaving = false; crown = 0
         Task.detached(priority: .userInitiated) {
             let art = ArenaArt(m, l)
             await MainActor.run {
                 guard token == self.loadToken else { return }
-                let s = last?.descend() ?? GameSim(mode: .arena, mission: m, loadout: l, tuning: .watch()); s.ownedRelics = owned; s.knownCombos = combos
+                let s = last?.descend() ?? GameSim(mode: .arena, mission: m, loadout: l, tuning: .watch()); s.ownedRelics = owned; s.knownCombos = combos; s.knownSecrets = secrets
                 let sc = ArenaScene(sim: s, art: art); sc.game = self
                 self.scene = sc; self.hud = ArenaHUD(waves: m.kind == .adancul ? (m.isBossFloor ? 1 : 2) : GameData.shared.watch.waves.count)
                 if m.kind == .adancul { self.say(m.isBossFloor ? "Boss" : "Etajul \(m.floor)") }
@@ -139,6 +139,7 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
             case .heroDied: play(.failure)
             case .missionComplete: play(.success)
             case .wave(let n): if !(s.mission.kind == .adancul && n == 1) { say("Valul \(n)") }
+            case .secret(let id, _): hud.message = GameData.shared.item(id).map { "Secret: \($0.name)" }; play(.success); let t = loadToken; DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { if t == self.loadToken { self.hud.message = nil } }
             case .combo(let id, _): hud.message = GameData.shared.combos.first { $0.id == id }?.name; play(.success); let t = loadToken; DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if t == self.loadToken { self.hud.message = nil } }
             default: break
             }
@@ -191,8 +192,8 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
     @Published var path: [Route] = []
     private func startDemo(_ n: String) {
         switch n {
-        case "arena", "arena2", "arena3", "arena4", "arena5", "etaj":
-            zone = ["arena2": "bolta", "arena3": "forja", "arena4": "ghetar", "arena5": "orologiu", "etaj": "galerii"][n] ?? "cisterne"
+        case "arena", "arena2", "arena3", "arena4", "arena5", "arena6", "etaj":
+            zone = ["arena2": "bolta", "arena3": "forja", "arena4": "ghetar", "arena5": "orologiu", "arena6": "gradina", "etaj": "galerii"][n] ?? "cisterne"
             let m = n == "etaj" ? MissionConfig.depth(10, seed: 4) : MissionConfig(zone: zone, difficulty: "scanteie", threat: 2, seed: n == "arena" ? 4 : 9), l = view.loadout
             let s = GameSim(mode: .arena, mission: m, loadout: l, tuning: .watch()), sc = ArenaScene(sim: s, art: ArenaArt(m, l, warm: false))
             var bot = Bot(seed: 2, skill: 0.6)

@@ -17,8 +17,8 @@ public struct IPoint: Hashable, Sendable {
 }
 public extension Vec2 { var tile: IPoint { IPoint(Int(x.rounded(.down)), Int(y.rounded(.down))) } }
 
-public enum ObjectKind: String, Sendable { case enemy, elite, chest, secretChest, hearth, crate, start, boss, blacksmith, merchant, dummy, campChest, map, exit }
-public struct PlacedObject: Sendable { public var kind: ObjectKind, pos: Vec2, room: Int, enemy: String?, target = false }
+public enum ObjectKind: String, Sendable { case enemy, elite, chest, secretChest, hearth, crate, start, boss, blacksmith, merchant, dummy, campChest, map, exit, stela, runestone, ancient }
+public struct PlacedObject: Sendable { public var kind: ObjectKind, pos: Vec2, room: Int, enemy: String?, target = false, tag = -1 }
 public struct Room: Sendable { public var id: String, kind: String, x: Int, y: Int, w: Int, h: Int, onMainPath: Bool
     public func contains(_ p: Vec2, margin: Double = 0) -> Bool { p.x > Double(x) + margin && p.y > Double(y) + margin && p.x < Double(x + w) - margin && p.y < Double(y + h) - margin }
 }
@@ -120,6 +120,9 @@ public struct Dungeon: Sendable {
                 case "M": put(.floor, .dummy)
                 case "K": put(.floor, .campChest)
                 case "P": put(.floor, .map)
+                case "I": put(.floor, .stela)
+                case "r": put(.floor, .runestone)
+                case "a": put(.floor, .ancient)
                 case "H", "B": put(.floor); multi[c, default: []].append(p)
                 default: break
                 }
@@ -161,6 +164,7 @@ public struct Dungeon: Sendable {
             if var g = m.kind == .labirint ? maze(m, &rng) : attemptLayout(m, chain(m), &rng, data), g.isCompletable(for: m) {
                 g.populate(m, &rng, data)
                 g.layMechanic(data.zone(m.zone).mechanic, &rng)
+                g.placeHints(m, data)
                 return g
             }
         }
@@ -195,6 +199,8 @@ public struct Dungeon: Sendable {
         func place(_ kind: String, from n: inout Node, main: Bool, secret: Bool = false, gate: Bool = false) -> Node? {
             for door in rng.shuffled(n.doors) {
                 var temps = rng.shuffled(pool(kind))
+                // camerele ascunse care pot duce mai departe
+                if kind == "secret", !pool("vault").isEmpty { temps.removeAll { $0.zone == "*" } }
                 temps.sort { !used.contains($0.id) && used.contains($1.id) } // întâi camere nefolosite
                 // camerele specifice zonei apar mai des
                 if rng.chance(0.55) { temps.sort { $0.zone != "*" && $1.zone == "*" && !used.contains($0.id) } }
@@ -254,6 +260,9 @@ public struct Dungeon: Sendable {
         case .drum:
             guard branch("secret", count: 1 + rng.int(2), secret: true) >= 1, branch("treasure", count: 2 + rng.int(2)) >= 1 else { return nil }
             _ = branch("fight", count: 1)
+            _ = branch("puzzle", count: 1)
+            // o cameră ascunsă în spatele camerei ascunse
+            if !pool("vault").isEmpty { for i in nodes.indices where g.rooms[nodes[i].room].kind == "secret" { if let b = place("vault", from: &nodes[i], main: false, secret: true) { nodes.append(b); break } } }
         case .vanatoare: _ = branch("treasure", count: 2); _ = branch("secret", count: 1, secret: true); _ = branch("fight", count: 1)
         case .escorta: _ = branch("treasure", count: 1); _ = branch("secret", count: 1, secret: true)
         case .adancul: _ = branch("treasure", count: 1); if rng.chance(0.35) { _ = branch("secret", count: 1, secret: true) }
@@ -294,7 +303,8 @@ public struct Dungeon: Sendable {
             switch o.kind {
             case .hearth: if !at(base, o.pos) { return false }; hearths += 1
             case .boss: if at(base, o.pos) || !at(gate, o.pos) { return false }; boss = true
-            case .secretChest: if at(gate, o.pos) || !at(all, o.pos) { return false }
+            case .secretChest, .ancient: if at(gate, o.pos) || !at(all, o.pos) { return false }
+            case .stela, .crate: if !at(all, o.pos) { return false }
             default: if !at(gate, o.pos) { return false }
             }
         }
@@ -345,7 +355,7 @@ public struct Dungeon: Sendable {
     // MARK: Mecanica zonei
     private mutating func layMechanic(_ z: ZoneMechanic, _ rng: inout SeededRNG) {
         var spots: [IPoint] = []
-        let calm = rooms.filter { ["start", "secret"].contains($0.kind) }
+        let calm = rooms.filter { ["start", "secret", "vault", "puzzle"].contains($0.kind) }
         for y in 0..<height { for x in 0..<width where self[x, y].walkable {
             let c = IPoint(x, y).center
             if c.distance(start) > 3, !calm.contains(where: { $0.contains(c) }) { spots.append(IPoint(x, y)) }
@@ -399,7 +409,7 @@ public struct Dungeon: Sendable {
                 } }
                 if let q = best, q.r > 1.9 { id += 1; hands.append(ClockHand(id: id, pos: q.p, angle: rng.range(0, 6.283), rate: z.every * (rng.chance(0.5) ? 1 : -1) * rng.range(0.85, 1.15), length: min(z.size, q.r))) }
             }
-        case .stalactite, .sigilii, .puls: break
+        case .stalactite, .sigilii, .puls, .ecou: break
         }
     }
 

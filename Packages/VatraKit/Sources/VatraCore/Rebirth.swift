@@ -85,10 +85,12 @@ public extension SaveGame {
         let v = a.base + a.perLevel * Double(max(0, level - Self.def.level)) + a.perClear * Double(clears) + a.perRebirth * Double(rebirths)
         return Int((v * (1 + (ashFX[.ash] ?? 0))).rounded())
     }
+    /// Obiectele dintre care se aleg cele păstrate; cele secrete rămân oricum.
+    var choices: [Item] { inventory.filter { !$0.definition().isSecret } }
     func rebirthPreview(keep ids: [String]) -> RebirthPreview {
         var p = RebirthPreview(ash: ashGain, level: level, coins: max(0, coins), zonesLost: clears, relics: relics.count, secrets: secrets.count, codex: codex.count, next: rebirths + 1)
         p.kept = ids.compactMap { item($0) }.map { dormant($0, best: 1) }
-        p.itemsLost = inventory.count - p.kept.count
+        p.itemsLost = choices.count - p.kept.count
         if let c = Self.def.cycles.first(where: { $0.at == rebirths + 1 }) { p.cycleName = c.name; p.cycleDesc = c.desc }
         return p
     }
@@ -107,16 +109,16 @@ public extension SaveGame {
     }
     @discardableResult
     mutating func rebirth(keep ids: [String], seed: UInt64, at now: Double = Date().timeIntervalSince1970) -> Bool {
-        let picks = Array(Set(ids)).compactMap { item($0) }
-        guard canRebirth, picks.count == min(Self.def.keep, inventory.count) else { return false }
+        let picks = Array(Set(ids)).compactMap { item($0) }.filter { !$0.definition().isSecret }
+        guard canRebirth, picks.count == min(Self.def.keep, choices.count) else { return false }
         ashEarned += ashGain
         let old = inventory
         rebirths += 1; bestPower = 1; xp = 0; coins = 0; completed = [:]; legacyDifficulty = 0; missionsDone = 0; campChestAt = 0
-        let kept = old.filter { i in picks.contains { $0.id == i.id } }.map { dormant($0) }, st = Loadout.starter
+        let kept = old.filter { i in i.definition().isSecret || picks.contains { $0.id == i.id } }.map { dormant($0) }, st = Loadout.starter
         inventory = kept + [st.melee, st.ranged, st.armor].filter { s in !kept.contains { $0.id == s.id } }
         recycled = Array((recycled + old.map(\.id).filter { item($0) == nil }).suffix(400))
         for s in Slot.allCases {
-            equipped[s] = (kept.last { $0.definition().slot == s } ?? inventory.first { $0.definition().slot == s })!.id
+            equipped[s] = (picks.last { $0.definition().slot == s } ?? kept.last { $0.definition().slot == s } ?? inventory.first { $0.definition().slot == s })!.id
             equippedAt[s] = max(now, (equippedAt[s] ?? 0) + 0.001)
         }
         refreshMerchant(seed: seed); revision += 1
@@ -133,6 +135,7 @@ public extension SaveGame {
         case .reward(.item(let i)), .purchase(_, let i): if item(i.id) == nil && !recycled.contains(i.id) { inventory.append(dormant(i)); discover(i) } // plătit cu monedele vieții vechi
         case .reward(.relic(let id)): if relics.contains(id) { ashDustCoins += GameData.shared.progression.economy.duplicateRelicCoins; settleDust() } else { apply(Reward.relic(id)) }
         case .reward(.combo(let id)): apply(Reward.combo(id))
+        case .reward(.secret(let id)): apply(Reward.secret(id))
         case .equip(let id, let at): equip(id, at: at)
         case .arena(let won, let k): if won { arenaWins += 1 }; kills += k
         case .depth(let n): depthRecord = max(depthRecord, n)

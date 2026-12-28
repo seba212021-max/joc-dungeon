@@ -9,7 +9,7 @@ public extension SaveGame {
     /// Reciclează un obiect neechipat. Punctele din rune redevin libere, integral.
     @discardableResult
     mutating func recycle(_ id: String) -> Int? {
-        guard let i = item(id), !isEquipped(i) else { return nil }
+        guard let i = item(id), !isEquipped(i), !i.definition().isSecret else { return nil }
         inventory.removeAll { $0.id == id }; recycled = Array((recycled + [id]).suffix(200))
         let v = Self.recycleValue(i); coins += v
         return v
@@ -64,6 +64,7 @@ public extension SaveGame {
 
     // Hartă
     func isUnlocked(zone: String, difficulty: String) -> Bool {
+        if zone == GameData.shared.secrets.zone { return hiddenZoneOpen && isUnlocked(zone: GameData.shared.zones[0].id, difficulty: difficulty) }
         let d = GameData.shared, z = d.zoneIndex(zone), k = d.difficulties.firstIndex { $0.id == difficulty } ?? 0
         if k > legacyDifficulty, !cleared(zone: d.zones.last!.id, difficulty: d.difficulties[k - 1].id) { return false }
         // după prima renaștere drumul e cunoscut: o zonă terminată le deschide pe următoarele două
@@ -80,7 +81,7 @@ public extension SaveGame {
     var campChestReady: Bool { missionsDone >= campChestAt }
     mutating func missionCompleted(_ m: MissionConfig, seed: UInt64) {
         missionsDone += 1
-        if m.kind == .drum { completed[m.key, default: 0] += 1; everCleared.insert(m.zone) } else { missionTypes[m.kind.rawValue, default: 0] += 1 }
+        if m.kind == .drum { completed[m.key, default: 0] += 1; if GameData.shared.zones.contains(where: { $0.id == m.zone }) { everCleared.insert(m.zone) } } else { missionTypes[m.kind.rawValue, default: 0] += 1 }
         if m.kind == .adancul { depthRecord = max(depthRecord, m.floor) }
         refreshMerchant(seed: seed)
     }

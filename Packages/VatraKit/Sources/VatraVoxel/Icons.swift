@@ -80,6 +80,8 @@ public enum Icons {
         let lib = ModelLibrary.shared, k = lib.mesh("r_" + id), m = lib.meshes[k], e = m.hi - m.lo
         return outlined(render([Instance(.move(-(m.lo + m.hi) / 2))], meshes: [k], size: size, center: .zero, span: max(e.x, e.y) * 1.32))
     }
+    /// Semnul de pe o piatră, văzut din față.
+    public static func sign(_ k: Int, size: Int = 96) -> Bitmap { let lib = ModelLibrary.shared, m = lib.mesh("semn\(k % 4)"); return render([Instance(.identity, tint: F4(1, 1, 1, 0.1))], meshes: [m], size: size, center: .zero, span: 0.42, dir: F3(0, 0, 1)) }
     /// Eroul echipat, pentru inventar.
     public static func hero(_ l: Loadout, size: Int = 320) -> Bitmap {
         let lib = ModelLibrary.shared, m = lib.model("hero_" + l.armor.definition().style)

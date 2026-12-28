@@ -2,7 +2,7 @@ import Foundation
 
 extension GameSim {
     // MARK: Damage către inamici
-    func hurt(_ e: Int, _ base: Double, _ src: HitSource, element: Element = .physical, knock: Vec2 = .zero, heavy: Bool = false) {
+    func hurt(_ e: Int, _ base: Double, _ src: HitSource, element: Element = .physical, knock: Vec2 = .zero, heavy: Bool = false, wild: Bool = false) {
         guard enemies[e].alive, enemies[e].invulnerable <= 0, enemies[e].state != .burrowed else { return }
         if enemies[e].boss != nil && enemies[e].state == .asleep { return } // bossul nu poate fi rănit înainte să înceapă lupta
         let R = data.rules.combat
@@ -11,7 +11,7 @@ extension GameSim {
         // Scutul oprește loviturile din față, în afara atacurilor proprii
         if enemies[e].def.behavior == .shielded, src == .melee || src == .ranged, enemies[e].state == .chase, !heavy {
             let from = (hero.pos - enemies[e].pos).angle
-            if abs(angleDelta(enemies[e].facing, from)) < 1.0 { emit(.blocked(pos: enemies[e].pos)); enemies[e].hp -= base * R.shieldLeak; enemies[e].flash = 0.4; if enemies[e].hp <= 0 { kill(e, knock) }; return }
+            if abs(angleDelta(enemies[e].facing, from)) < 1.0 { emit(.blocked(pos: enemies[e].pos)); enemies[e].hp -= base * R.shieldLeak; enemies[e].flash = 0.4; if enemies[e].hp <= 0 { track.slain += 1; kill(e, knock) }; return }
         }
         var bonus = 0.0, crit = 1.0
         let frac = enemies[e].hp / enemies[e].maxHP
@@ -31,10 +31,11 @@ extension GameSim {
         if enemies[e].ward > 0 { let a = min(enemies[e].ward, dmg); enemies[e].ward -= a; dmg -= a; if dmg <= 0 { enemies[e].flash = 0.5; wake(e); emit(.blocked(pos: enemies[e].pos)); return } }
         if enemies[e].cut > 0 { dmg *= 1 - enemies[e].cut; if src != .dot, enemies[e].lastHit > 0.3 { emit(.shielded(pos: enemies[e].pos)) } }
         enemies[e].hp -= dmg; enemies[e].flash = 1; enemies[e].lastHit = 0
+        track.source = src; if enemies[e].boss != nil, src == .melee || src == .relic { track.onlyArrows = false }
         let kr = (enemies[e].boss != nil ? R.bossKnock : enemies[e].def.knock) * (enemies[e].elite != nil ? R.eliteKnock : 1)
         enemies[e].knock += knock * (kr * 2.2)
         wake(e)
-        if enemies[e].def.behavior == .dummy { dummyDamage += dmg; enemies[e].hp = enemies[e].maxHP; if dummyTime <= 0 { dummyTime = 0.001 } }
+        if enemies[e].def.behavior == .dummy { if src == .melee { secretDummy() }; dummyDamage += dmg; enemies[e].hp = enemies[e].maxHP; if dummyTime <= 0 { dummyTime = 0.001 } }
         emit(.hit(id: enemies[e].id, pos: enemies[e].pos, amount: dmg, crit: crit > 1, element: element, heavy: heavy))
         if src == .melee || src == .ranged {
             if let v = fx[.burn] { enemies[e].burnT = R.burnTime; enemies[e].burnDPS = max(enemies[e].burnDPS, base * v / R.burnTime) }
@@ -52,7 +53,7 @@ extension GameSim {
         }
         // o lovitură grea întrerupe dușmanii mici
         if heavy, enemies[e].boss == nil, enemies[e].def.knock >= 0.75, enemies[e].state == .windup { cancel(e); enemies[e].state = .recover; enemies[e].t = 0.5 }
-        if enemies[e].hp <= 0 { kill(e, knock) }
+        if enemies[e].hp <= 0 { if !wild { track.slain += 1 }; kill(e, knock) }
     }
     private func chain(from e: Int, damage: Double, count: Int) {
         var pts = [enemies[e].pos], hit = Set([enemies[e].id])
@@ -101,7 +102,7 @@ extension GameSim {
             if rng.chance((x.elite != nil ? l.eliteItemChance : l.enemyItemChance) * (1 + (stats.all[.drops] ?? 0))) { drop(.item(loot.item(minRarity: x.elite != nil && rng.chance(data.rules.world.eliteRareChance) ? .rar : .comun)), x.pos) }
         }
         afterlife(x, share)
-        if let b = x.boss { bossDied(b, x.pos) }
+        if let b = x.boss { secretBossDied(b, x); bossDied(b, x.pos) }
     }
     /// Efectele eroului la moartea unui dușman și descoperirea combinațiilor de rune.
     private func onKill(_ x: Enemy) {
@@ -148,7 +149,7 @@ extension GameSim {
         case .coins(let v): earned.coins += v
         case .item(let i): earned.items.append(i)
         case .relic(let id): earned.relics.append(id); ownedRelics.insert(id)
-        case .combo: break
+        case .combo, .secret: break
         }
         // comasează XP și monede, ca să fie puține evenimente
         for k in rewards.indices {
@@ -310,7 +311,7 @@ extension GameSim {
             let src = t.owner.flatMap { o in enemies.first { $0.id == o } }
             if !t.harmless {
                 if let a = self.ally, a.alive, t.contains(a.pos, radius: 0.3) { hurtAlly(t.damage) }
-                if t.wild { for e in enemies.indices where enemies[e].targetable && enemies[e].state != .asleep && !enemies[e].flying && t.contains(enemies[e].pos, radius: enemies[e].radius) { hurt(e, t.damage * data.rules.modes.wildShare, .dot, element: t.element) } }
+                if t.wild { for e in enemies.indices where enemies[e].targetable && enemies[e].state != .asleep && !enemies[e].flying && t.contains(enemies[e].pos, radius: enemies[e].radius) { hurt(e, t.damage * data.rules.modes.wildShare, .dot, element: t.element, wild: true) } }
                 if t.contains(hero.pos, radius: data.progression.hero.radius) { damageHero(t.damage * (1 - ((src?.weakT ?? 0) > 0 ? src!.weak : 0)), from: t.pos, source: t.owner) }
                 switch t.shape {
                 case .circle(let r): emit(.explosion(pos: t.pos, radius: r, element: t.element))
@@ -429,6 +430,7 @@ extension GameSim {
     // MARK: Obiecte din nivel
     func breakThings(around p: Vec2, radius: Double) {
         for c in props.indices where props[c].kind == .crate && !props[c].used && props[c].pos.distance(p) < radius + 0.4 { breakCrate(c) }
+        for c in props.indices where props[c].kind == .runestone && props[c].pos.distance(p) < radius + 0.5 { strikeStone(c) }
         let r = Int(radius.rounded(.up)) + 1, t = p.tile
         for y in (t.y - r)...(t.y + r) { for x in (t.x - r)...(t.x + r) where dungeon[x, y] == .cracked && IPoint(x, y).center.distance(p) < radius + 0.75 { breakWall(IPoint(x, y)) } }
     }
@@ -446,6 +448,7 @@ extension GameSim {
     }
     func openChest(_ c: Int) {
         props[c].used = true
+        if props[c].kind == .ancient { for x in data.secrets.items where x.rule == .vault { grant(x) }; dropCoins(props[c].pos, data.rules.world.secretCoins * diff.coins); emit(.chestOpened(pos: props[c].pos, rarity: .unic)); return }
         let secret = props[c].kind == .secretChest, camp = props[c].kind == .campChest, p = props[c].pos
         dropCoins(p, (secret ? data.rules.world.secretCoins : data.rules.world.chestCoins) * diff.coins * (1 + data.threat.coinsPerThreat * Double(mission.threat - 1)) * mission.bonus(data).coins)
         var best: Rarity?
@@ -475,25 +478,26 @@ extension GameSim {
         for i in props.indices {
             let d = props[i].pos.distance(hero.pos)
             switch props[i].kind {
-            case .chest, .secretChest, .campChest:
+            case .chest, .secretChest, .campChest, .ancient:
                 if props[i].used { props[i].t += dt } else if d < 1.15 && hero.alive { openChest(i) }
             case .hearth:
                 guard mode != .camp else { props[i].used = true; if d < bd && hero.alive { bd = d; nearby = props[i] }; continue }
                 if props[i].used { props[i].t += dt; continue }
                 let room = props[i].room
                 if mission.kind == .escorta, mode == .mission, props[i].pos.distance(allyGoal) < 0.5 { continue } // pe aceasta o aprinde ucenicul
-                let guarded = mode == .mission && enemies.contains { $0.room == room && $0.alive && $0.boss == nil }
+                let guarded = mode == .mission && mission.kind != .labirint && enemies.contains { $0.room == room && $0.alive && $0.boss == nil }
                 if d < 2.3 && guarded { hearthGuarded = true }
                 if d < 2.3 && !guarded && hero.alive && (mode != .tutorial || tutorial == .hearth) {
                     props[i].t += dt
                     if props[i].t >= 0.9 {
                         props[i].used = true; props[i].t = 0; hearthsLit += 1; checkpoint = hero.pos; lastStand = true
                         hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * data.rules.world.hearthHeal * (rules.contains(.faraInimi) ? 0.5 : 1)); hero.arrows = min(stats.maxArrows, hero.arrows + data.rules.world.hearthArrows)
-                        emit(.hearthLit(pos: props[i].pos, count: hearthsLit))
+                        emit(.hearthLit(pos: props[i].pos, count: hearthsLit)); secretHearth()
                         if mode == .mission, mission.kind != .escorta, hearthsLit == props.filter({ $0.kind == .hearth }).count { setGate(open: true) }
                     }
                 } else { props[i].t = max(0, props[i].t - dt) }
-            case .blacksmith, .merchant, .map, .exit:
+            case .runestone: props[i].t += dt
+            case .blacksmith, .merchant, .map, .exit, .stela:
                 if d < bd && hero.alive { bd = d; nearby = props[i] }
             default: break
             }
@@ -503,7 +507,7 @@ extension GameSim {
             if n.kind == .exit && outcome == .running { finishMission() }
         }
     }
-    func finishMission() { collectRemaining(); outcome = .victory; emit(.missionComplete) }
+    func finishMission() { secretFinish(); collectRemaining(); outcome = .victory; emit(.missionComplete) }
     /// Încheie misiunea prin abandon: prada adunată rămâne.
     public func abandon() { guard outcome == .running else { return }; collectRemaining(); outcome = .defeat }
 

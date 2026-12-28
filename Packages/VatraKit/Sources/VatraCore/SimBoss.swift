@@ -8,7 +8,7 @@ extension GameSim {
         setGate(open: false); checkpoint = hero.pos
         // punctul de revenire stă în afara porții
         if let g = gateTiles.first { let f = dungeon.flood(from: g.center, limit: 5); if let k = f.indices.first(where: { f[$0] == 4 && !dungeon.rooms[enemies[i].room].contains(IPoint($0 % dungeon.width, $0 / dungeon.width).center) }) { checkpoint = IPoint(k % dungeon.width, k / dungeon.width).center } }
-        emit(.bossIntro(id: enemies[i].def.id))
+        secretBossBegins(); emit(.bossIntro(id: enemies[i].def.id))
     }
     public var bossPhaseIndex: Int { enemies.first { $0.id == bossID }?.phase ?? 0 }
 

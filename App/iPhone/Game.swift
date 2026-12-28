@@ -27,10 +27,12 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
 
 @MainActor final class Game: ObservableObject {
     enum Screen: Equatable { case title, playing, loading, result }
-    enum Panel: String { case inventory, smith, merchant, map, settings, pause, tree, rebirth }
+    enum Panel: String { case inventory, smith, merchant, map, settings, pause, tree, rebirth, codex, stela }
 
     /// Tipul de misiune arătat în capturile hărții.
     private(set) var demoMap: MissionKind?
+    /// Inscripția deschisă acum.
+    private(set) var reading: (text: String, signs: [Int]) = ("", [])
     @Published var screen = Screen.title
     @Published var panel: Panel? { didSet { if panel != oldValue { panelChanged(oldValue) } } }
     @Published private(set) var save: SaveGame
@@ -140,7 +142,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     private func handle(_ e: SimEvent) {
         switch e {
         case .interact(let k):
-            switch k { case .blacksmith: panel = .smith; case .merchant: panel = .merchant; case .map: panel = .map; case .hearth: sim.collectRemaining(); collect(); panel = save.canRebirth ? .rebirth : .tree; default: break }
+            switch k { case .blacksmith: panel = .smith; case .merchant: panel = .merchant; case .map: panel = .map; case .hearth: sim.collectRemaining(); collect(); panel = save.canRebirth ? .rebirth : .tree; case .stela: if let p = sim.nearby { read(p) }; default: break }
         case .bossIntro(let id): if let b = GameData.shared.boss(id) { show(b.name, b.title); sound.play(.boss) }
         case .bossPhase(let p, _): show("Faza \(p + 1)", "Atacurile se schimbă")
         case .bossDefeated: updateMusic(boss: false)
@@ -157,6 +159,13 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         default: break
         }
     }
+    private func read(_ p: Prop) { reading = sim.inscription(p); panel = .stela }
+    /// Zona ascunsă: dificultatea și amenințarea se potrivesc singure cu puterea ta.
+    func enterHidden() {
+        let d = GameData.shared, z = d.secrets.zone; guard save.hiddenZoneOpen else { return }
+        let all = d.difficulties.filter { save.isUnlocked(zone: z, difficulty: $0.id) }.flatMap { x in (1...6).map { MissionConfig(zone: z, difficulty: x.id, threat: $0, seed: UInt64.random(in: 1 ... .max), rebirth: save.rebirths) } }
+        startMission(all.filter { $0.power() <= save.loadout.power + 1 }.max { $0.power() < $1.power() } ?? all[0])
+    }
     private func collect() {
         let r = sim.drainRewards()
         guard !r.isEmpty, demo == nil, sim.mode != .tutorial || !save.tutorialDone else { return } // tutorialul reluat nu dă iar prada
@@ -168,6 +177,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
             case .item(let i): toast(i.name(), i.rarity.color, IconCache.item(i))
             case .relic(let id): if let d = GameData.shared.relic(id) { toast(known ? "\(d.name): o ai deja, primești monede" : "Relicvă nouă: \(d.name)", .cyan, IconCache.relic(id)); if !known { sim.ownedRelics.insert(id) } }
             case .combo(let id): if let c = GameData.shared.combos.first(where: { $0.id == id }) { show("Combinație: \(c.name)", c.desc) }
+            case .secret(let id): if let d = GameData.shared.item(id) { show("Secret descoperit", d.name) }
             default: break
             }
         }
@@ -192,7 +202,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         case .camp: if s.dummyTime > 0.5 { h.dps = Int(s.dummyDamage / max(1, s.dummyTime)) }
         case .arena: break
         }
-        if let n = s.nearby { h.prompt = switch n.kind { case .blacksmith: "Fierar"; case .merchant: "Negustor"; case .map: "Hartă"; case .hearth: "Vatra"; case .exit: s.mission.kind == .adancul ? "Coboară la etajul \(s.mission.floor + 1)" : "Ieși la suprafață"; default: nil } }
+        if let n = s.nearby { h.prompt = switch n.kind { case .blacksmith: "Fierar"; case .merchant: "Negustor"; case .map: "Hartă"; case .hearth: "Vatra"; case .stela: "Citește"; case .exit: s.mission.kind == .adancul ? "Coboară la etajul \(s.mission.floor + 1)" : "Ieși la suprafață"; default: nil } }
         controls?.prompt = h.prompt
         if h != hud { hud = h }
     }
@@ -223,11 +233,11 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         sound.play(.hearth); go(.mission, MissionConfig.depth(done + 1, seed: last.mission.seed, rebirth: last.mission.rebirth), "Etajul \(done + 1)", (done + 1) % Int(GameData.shared.mission(.adancul).every ?? 10) == 0 ? "Aici așteaptă un boss" : GameData.shared.zone(MissionConfig.depth(done + 1, seed: 1).zone).name, after: last)
     }
     func enterCamp() { go(.camp, sim.mission, "Tabăra", "Focul nu s-a stins") }
-    private static let tips = ["A treia lovitură din combo e cea mai puternică.", "Zidurile crăpate ascund încăperi secrete.", "Reciclarea unui obiect îți dă înapoi toate punctele de rune.", "Rostogolirea trece prin atacuri, dacă o pornești la timp.", "Cercul roșu plin înseamnă că lovitura cade acum.", "Esența vine de la dușmanii învinși și pornește relicvele puternice.", "Vatra aprinsă vindecă și devine loc de revenire.", "Pe ceas joci arene scurte. Tot ce câștigi ajunge și aici.", "Riscurile alese pe hartă îți aduc pradă mai bună.", "O pecete întreagă îi apără pe toți din jur. Sparge-o întâi.", "Lângă o lumină, bătaia inimii nu te atinge.", "Mierea te ține pe loc, dar rostogolirea te scapă.", "În Adânc, după fiecare boss poți porni de acolo."]
+    private static let tips = ["A treia lovitură din combo e cea mai puternică.", "Zidurile crăpate ascund încăperi secrete.", "Stelele din adâncuri spun adevărul, dar pe ocolite.", "Reciclarea unui obiect îți dă înapoi toate punctele de rune.", "Rostogolirea trece prin atacuri, dacă o pornești la timp.", "Cercul roșu plin înseamnă că lovitura cade acum.", "Esența vine de la dușmanii învinși și pornește relicvele puternice.", "Vatra aprinsă vindecă și devine loc de revenire.", "Pe ceas joci arene scurte. Tot ce câștigi ajunge și aici.", "Riscurile alese pe hartă îți aduc pradă mai bună.", "O pecete întreagă îi apără pe toți din jur. Sparge-o întâi.", "Lângă o lumină, bătaia inimii nu te atinge.", "Mierea te ține pe loc, dar rostogolirea te scapă.", "În Adânc, după fiecare boss poți porni de acolo."]
     private func go(_ mode: SimMode, _ m: MissionConfig, _ title: String, _ sub: String, after last: GameSim? = nil) {
         if screen == .playing { sim.collectRemaining(); collect() } // prada rămasă pe jos vine cu tine
         flush(); transition += 1
-        let token = transition, l = save.loadout, chest = save.campChestReady, owned = Set(save.relics), combos = save.combos, q = settings
+        let token = transition, l = save.loadout, chest = save.campChestReady, owned = Set(save.relics), combos = save.combos, secrets = save.secrets, q = settings
         loading = (title, sub, Self.tips.randomElement()!, mode == .mission ? m.zone : nil)
         withAnimation(.easeOut(duration: 0.2)) { screen = .loading; panel = nil; banner = nil; result = nil }
         struct Box: @unchecked Sendable { let s: GameSim, c: SceneComposer }
@@ -235,7 +245,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         let old = Last(s: last), started = startXP
         Task.detached(priority: .userInitiated) {
             let t0 = Date()
-            let s = old.s?.descend() ?? GameSim(mode: mode, mission: m, loadout: l, campChest: chest); s.ownedRelics = owned; s.knownCombos = combos
+            let s = old.s?.descend() ?? GameSim(mode: mode, mission: m, loadout: l, campChest: chest); s.ownedRelics = owned; s.knownCombos = combos; s.knownSecrets = secrets
             let b = Box(s: s, c: SceneComposer(s))
             let left = (mode == .camp ? 0.5 : 1.3) - Date().timeIntervalSince(t0)
             if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1e9)) }
@@ -366,7 +376,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     // MARK: Scene pentru capturi
     private func startDemo(_ name: String, zone: String) {
         settings.quality = 2
-        let world = name == "arbore" || name.hasPrefix("renastere") ? "tabara" : name == "pauza" ? "lupta" : ["lupta", "viata", "boss", "cufar", "nivel", "vatra", "vindecare", "mecanica"].contains(name) || name.hasPrefix("misiune-") || name.hasPrefix("efect-") || name.hasPrefix("relicva-") ? name : "tabara"
+        let world = name == "arbore" || name.hasPrefix("renastere") ? "tabara" : name == "pauza" ? "lupta" : ["stela", "pietre", "lupta", "viata", "boss", "cufar", "nivel", "vatra", "vindecare", "mecanica"].contains(name) || name.hasPrefix("misiune-") || name.hasPrefix("efect-") || name.hasPrefix("relicva-") ? name : "tabara"
         let (s, c) = Demo.scene(world, zone: zone)
         sim = s; composer = c; composer.quality = .high
         screen = name == "titlu" ? .title : .playing
@@ -382,6 +392,8 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         case "adanc": demoMap = .adancul; panel = .map
         case "rezultat-adanc": result = MissionResult(victory: false, mission: MissionConfig.depth(24, seed: 1), xp: 2140, coins: 960, items: Array(save.inventory.suffix(6)), relics: [], kills: 171, time: 1310, levels: 2, floor: 23, record: true); screen = .result
         case "setari": panel = .settings
+        case "codex", "codex-secrete": panel = .codex
+        case "stela": if let p = s.props.first(where: { $0.kind == .stela && $0.tag < 100 }) { read(p) }
         case "arbore": panel = .tree
         case "renastere", "renastere-sigur": panel = .rebirth
         case "pauza": panel = .pause

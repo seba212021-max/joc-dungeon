@@ -69,6 +69,11 @@ public struct Theme: Sendable {
                   base: .ash, patch: .bone, path: .ash, walls: .charWall, wallsAlt: .charWall, top: .charWall, trim: .bone, trimTint: F3(0.95, 0.92, 0.95), liquidLayer: .liquid,
                   sun: hex(0xE8E4F0), sunPower: 0.86, sky: hex(0x5E5A72), ground: hex(0x3A2830), fog: hex(0x34141E), fogDensity: 0.8, abyss: hex(0x18060C), mist: hex(0x9A6070), mistAmount: 0.3,
                   shade: F3(0.94, 0.90, 1.06), glow: F3(1.05, 0.98, 0.95), liquidGlow: 0.6, wallHeight: 3.2, patchiness: 0.36, cloth: 0x2A2630, clothTrim: 0xFF7A6A)
+        case "gradina":
+            Theme(floor: hex(0x8296A4), floorAlt: hex(0xA8A0C4), wall: hex(0x35606C), wallTop: hex(0x5A8088), accent: hex(0xD8B8FF), light: hex(0xFFE2A0), liquid: hex(0x5A8AD8),
+                  base: .petals, patch: .marble, path: .cobble, walls: .hedge, wallsAlt: .hedge, top: .hedge, trim: .marble, trimTint: F3(1.15, 1.12, 1.25),
+                  sun: hex(0xDCE4FF), sunPower: 0.92, sky: hex(0x7A7EC0), ground: hex(0x3A3E60), fog: hex(0x3A3A70), fogDensity: 0.74, abyss: hex(0x12122E), mist: hex(0xB0A8E0), mistAmount: 0.5,
+                  shade: F3(0.88, 0.92, 1.16), glow: F3(1.05, 1.01, 0.97), caustics: 0.3, liquidGlow: 0.55, wallHeight: 2.4, patchiness: 0.3, cloth: 0x6A5AA8, clothTrim: 0xFFE2A0)
         default:
             Theme(floor: hex(0x8A7660), floorAlt: hex(0x5F8258), wall: hex(0x767C88), wallTop: hex(0x5A7C62), accent: hex(0xFFC46B), light: hex(0xFFB862), liquid: hex(0x2F8AC0),
                   base: .grass, patch: .dirt, path: .cobble, walls: .stone, wallsAlt: .ivy, top: .moss, trim: .planks, trimTint: F3(1, 1, 1),

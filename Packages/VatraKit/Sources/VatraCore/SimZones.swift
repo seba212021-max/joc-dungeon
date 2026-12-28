@@ -62,16 +62,29 @@ extension GameSim {
                 if on(hero.pos, 0.25), !bossActive { damageHero(wildDamage, from: h.pos) }
                 if h.cd <= 0 {
                     var any = false
-                    for e in enemies.indices where enemies[e].targetable && enemies[e].state != .asleep && !enemies[e].flying && on(enemies[e].pos, enemies[e].radius) { any = true; hurt(e, wildDamage * R.wildShare * 0.6, .dot, knock: u.perpendicular * (h.rate > 0 ? 4 : -4)) }
+                    for e in enemies.indices where enemies[e].targetable && enemies[e].state != .asleep && !enemies[e].flying && on(enemies[e].pos, enemies[e].radius) { any = true; let k0 = kills; hurt(e, wildDamage * R.wildShare * 0.6, .dot, knock: u.perpendicular * (h.rate > 0 ? 4 : -4), wild: true); if kills > k0 { secretTrap(kills - k0) } }
                     if any { hands[i].cd = R.handTick }
                 }
             }
+        case .ecou: updateEcho(dt, awake || bossActive)
         case .gheata, .miere, .sigilii: break
         }
     }
     private func wildTelegraph(_ s: TelegraphShape, _ p: Vec2, _ m: ZoneMechanic, _ el: Element, _ hz: HazardKind?, angle: Double = 0, extra: Double = 0) {
         telegraphs.append(Telegraph(id: newID(), owner: nil, shape: s, pos: p, angle: angle, duration: (m.windup + extra) * tuning.windup, damage: wildDamage, hazard: hz, element: el, wild: true))
         emit(.telegraph(id: nextID, big: false))
+    }
+    /// Umbra calcă exact pe unde ai trecut acum câteva secunde. Doare la atingere pe oricine, apoi se destramă o clipă.
+    private func updateEcho(_ dt: Double, _ live: Bool) {
+        let m = mechanic
+        trailT -= dt
+        if trailT <= 0 { trailT = 0.05; trail.append((hero.pos, hero.facing)); if trail.count > Int(m.every / 0.05) { trail.removeFirst() } }
+        guard let p = trail.first, trail.count >= Int(m.every / 0.05) else { return }
+        let rest = max(0, (echo?.rest ?? 0) - dt), safe = props.contains { $0.kind == .hearth && $0.used && $0.pos.distance(p.pos) < 3.5 }
+        echo = Echo(pos: p.pos, facing: p.facing, rest: rest, live: live && !safe)
+        guard live, !safe, rest <= 0 else { return }
+        if p.pos.distance(hero.pos) < m.size, !hero.rolling { damageHero(wildDamage, from: p.pos); echo!.rest = m.windup; emit(.blink(pos: p.pos)); return }
+        for e in enemies.indices where enemies[e].targetable && enemies[e].state != .asleep && enemies[e].pos.distance(p.pos) < m.size + enemies[e].radius { hurt(e, wildDamage * data.rules.modes.wildShare, .dot, element: .shadow, wild: true); echo!.rest = m.windup * 0.4; return }
     }
     /// Cât din viteză rămâne pe suprafața de sub picioare.
     func footing(_ p: Vec2) -> Double {

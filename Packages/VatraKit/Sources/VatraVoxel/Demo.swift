@@ -7,8 +7,8 @@ public enum Demo {
         let camp = ["inceput": 0, "final": 5, "viata2": 5, "viata4": 5, "viata6": 5, "zece": 10], life = name == "viata" ? 4 : zone.hasPrefix("viata") ? (Int(zone.dropFirst(5)) ?? 2) - 1 : 0 // „tabara:viata4” = tabăra în a patra viață
         let m = MissionConfig(zone: zone.hasPrefix("viata") ? "galerii" : zone, difficulty: "scanteie", threat: 3, seed: 21, rebirth: life, kind: name.hasPrefix("misiune-") ? MissionKind(rawValue: String(name.dropFirst(8))) ?? .drum : .drum)
         var l = BotRun.gear(power: m.power() + 3, seed: 8)
-        l.melee = Item(id: "d", def: ["galerii": "sabia", "cisterne": "lantul", "ocna": "coasa", "forja": "facla", "bolta": "spada", "ghetar": "halebarda", "stup": "bici", "arhiva": "rapiera", "orologiu": "buzdugan", "inima": "ancora"][zone] ?? "sabia", rarity: .unic, power: 9)
-        l.armor = Item(id: "e", def: ["galerii": "straie", "cisterne": "zale", "ocna": "sare", "forja": "placi", "bolta": "mantie", "ghetar": "blana", "stup": "pene", "arhiva": "strajer", "orologiu": "clopotar", "inima": "oase"][zone] ?? "straie", rarity: .rar, power: 9)
+        l.melee = Item(id: "d", def: ["galerii": "sabia", "cisterne": "lantul", "ocna": "coasa", "forja": "facla", "bolta": "spada", "ghetar": "halebarda", "stup": "bici", "arhiva": "rapiera", "orologiu": "buzdugan", "inima": "ancora", "gradina": "samburele"][zone] ?? "sabia", rarity: .unic, power: 9)
+        l.armor = Item(id: "e", def: ["galerii": "straie", "cisterne": "zale", "ocna": "sare", "forja": "placi", "bolta": "mantie", "ghetar": "blana", "stup": "pene", "arhiva": "strajer", "orologiu": "clopotar", "inima": "oase", "gradina": "neatins"][zone] ?? "straie", rarity: .rar, power: 9)
         l.rebirths = life
         // „echip-solzi-ancora”: lupta cu un anumit echipament, Mitic
         let gear = name.split(separator: "-").map(String.init)
@@ -22,6 +22,13 @@ public enum Demo {
         let effect = name.split(separator: "-").map(String.init)
         if name == "tabara" { c.campStage = camp[zone] ?? 3 }
         var seen = -1, bossT = 0, facing = false
+        // eroul stă lângă pietrele cu semne sau lângă o stelă, cu dușmanii adormiți
+        if name == "pietre" || name == "stela" {
+            s.lightStones(2)
+            if let q = s.props.first(where: { name == "stela" ? $0.kind == .stela && $0.tag < 100 : $0.kind == .runestone }) { s.hero.pos = q.pos + Vec2(1.25, 0.25); s.hero.facing = 1.2 }
+            for _ in 0..<40 { s.step(dt, Input()); c.consume(s.drainEvents(), s); c.update(dt, s) }
+            return (s, c)
+        }
         for k in 0..<60000 {
             let i = name == "tabara" ? Input() : bot.input(s, dt)
             s.step(dt, i); let ev = s.drainEvents(); c.consume(ev, s); c.update(dt, s); _ = c.consumeHitStop(1)
@@ -66,6 +73,7 @@ public enum Demo {
         case .gheata, .miere: s.dungeon.cover(p) > 0
         case .maree: s.tide > 0.9 && s.dungeon.cover(p) == 3
         case .spori, .guri, .stalactite, .glife: s.telegraphs.contains { $0.wild && $0.t > $0.duration * 0.5 && $0.pos.distance(p) < 4 }
+        case .ecou: s.echo.map { $0.live && $0.pos.distance(p) > 1.2 && $0.pos.distance(p) < 4 } ?? false
         case .limbi: s.hands.contains { $0.pos.distance(p) < 4.5 }
         case .puls: s.pulses.contains { $0.r > 1.2 && $0.r < 4 && $0.pos.distance(p) < 5 }
         case .sigilii: s.enemies.contains { $0.cut > 0 && $0.pos.distance(p) < 4 }

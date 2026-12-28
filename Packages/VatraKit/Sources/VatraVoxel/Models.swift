@@ -30,7 +30,7 @@ public struct ModelLibrary: Sendable {
     init() {
         var cube = Mesh(); cube.box(F3(repeating: -0.5), F3(repeating: 0.5), color: F3(1, 1, 1))
         models["cub"] = Model(parts: [Part(mesh: add(cube), joint: .zero, role: .still)], gait: .still, height: 1)
-        heroes(); weapons(); mobs(); bosses(); objects(); relics(); scenery(); symbols(); alcove(); rebirthPieces(); gearWeapons(); gearHeroes(); gearRelics(); depths()
+        heroes(); weapons(); mobs(); bosses(); objects(); relics(); scenery(); symbols(); alcove(); rebirthPieces(); gearWeapons(); gearHeroes(); gearRelics(); depths(); secretPieces(); secretFolk()
     }
 
     // MARK: Relicve

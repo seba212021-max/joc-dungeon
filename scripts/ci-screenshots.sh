@@ -53,7 +53,8 @@ phone() {
            35-ghetar:mecanica:ghetar 36-stup:lupta:stup 37-arhiva:mecanica:arhiva 38-orologiu:mecanica:orologiu 39-inima:mecanica:inima \
            40-boss-ghetar:boss:ghetar 41-boss-stup:boss:stup 42-boss-arhiva:boss:arhiva 43-boss-orologiu:boss:orologiu 44-boss-inima:boss:inima \
            45-asediu:misiune-supravietuire:ghetar 46-escorta:misiune-escorta:stup 47-vanatoare:misiune-vanatoare:arhiva 48-labirint:misiune-labirint:orologiu 49-bosi:misiune-bosi:forja \
-           50-misiuni:misiuni:galerii 51-adanc:adanc:galerii 52-rezultat-adanc:rezultat-adanc:galerii; do
+           50-misiuni:misiuni:galerii 51-adanc:adanc:galerii 52-rezultat-adanc:rezultat-adanc:galerii \
+           53-codex:codex:galerii 54-codex-secrete:codex-secrete:galerii 55-stela:stela:galerii 56-lupta-gradina:mecanica:gradina 57-boss-gradina:boss:gradina; do
     IFS=: read -r n d z <<<"$s"
     go "$P" "$n" $id -demo "$d" -zona "$z" || continue; sleep 4
     shot "$P" "$OUT/iphone-$n.png"; say "iPhone: $n"
@@ -67,7 +68,7 @@ watch() { # watch <dispozitiv> <prefixul capturilor>
   local W=$1 pre=$2 id=ro.vatra.joc.watchkitapp; start "$W" "$pre"
   LIM=180 sim install "$W" "$DD/Build/Products/Release-watchsimulator/VatraWatch.app"; say "$pre: instalat"
   warm "$W" "$pre" $id meniu || return 1; sleep 5
-  for d in 1-meniu:meniu 2-arena:arena 3-echipament:echipament 4-rezultat:rezultat 5-arena-bolta:arena2 6-arena-forja:arena3 7-optiuni:optiuni 8-arena-ghetar:arena4 9-arena-orologiu:arena5 10-etaj:etaj; do
+  for d in 1-meniu:meniu 2-arena:arena 3-echipament:echipament 4-rezultat:rezultat 5-arena-bolta:arena2 6-arena-forja:arena3 7-optiuni:optiuni 8-arena-ghetar:arena4 9-arena-orologiu:arena5 10-etaj:etaj 11-arena-gradina:arena6; do
     go "$W" "${d%%:*}" $id -demo "${d#*:}" || continue; sleep 7
     shot "$W" "$OUT/$pre-${d%%:*}.png"; say "$pre: ${d%%:*}"
   done
@@ -78,5 +79,5 @@ R=0; phone || R=1; sim shutdown "$P" || true; watch "$W" ceas || R=1; sim shutdo
 # rapoartele de închidere, dacă există
 find ~/Library/Logs/DiagnosticReports -name 'Vatra*' 2>/dev/null | head -3 | while read -r f; do cp "$f" "$OUT/"; done
 N=$(ls "$OUT"/iphone-*.png "$OUT"/ceas*.png | wc -l | tr -d ' '); say "$N capturi"
-[ "$N" -eq 72 ] || { echo "Lipsesc capturi: $N din 72"; R=1; }
+[ "$N" -eq 79 ] || { echo "Lipsesc capturi: $N din 79"; R=1; }
 exit $R

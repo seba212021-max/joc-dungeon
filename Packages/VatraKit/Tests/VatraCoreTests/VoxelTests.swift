@@ -37,7 +37,7 @@ final class VoxelTests: XCTestCase {
         XCTAssertTrue((1...4).contains(changed), "\(changed)")
     }
     func testWorldMeshCoversEveryZone() {
-        for z in GameData.shared.zones { let d = Dungeon.generate(MissionConfig(zone: z.id, difficulty: "scanteie", threat: 1, seed: 5)); let n = WorldMesher(d).build().reduce(0) { $0 + $1.mesh.indices.count / 3 }; XCTAssertGreaterThan(n, 5000); XCTAssertLessThan(n, 210_000) }
+        for z in GameData.shared.zones { let d = Dungeon.generate(MissionConfig(zone: z.id, difficulty: "scanteie", threat: 1, seed: 5)); let n = WorldMesher(d).build().reduce(0) { $0 + $1.mesh.indices.count / 3 }; XCTAssertGreaterThan(n, 5000); XCTAssertLessThan(n, 250_000, z.id) }
     }
     /// Scenele din spatele meniurilor, harta și semnele de pe ceas se desenează pentru fiecare obiect și fiecare formă.
     func testMenuScenes() {

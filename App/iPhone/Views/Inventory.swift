@@ -175,7 +175,10 @@ struct InventoryView: View {
             }.padding(.top, 2).padding(.bottom, 10)
         }.softEdges(10)
     }
-    private func recycle(_ i: Item) -> some View {
+    @ViewBuilder private func recycle(_ i: Item) -> some View {
+        if i.definition().isSecret { Text("Secret: rămâne la tine").font(.chunky(12)).foregroundStyle(Color.sky).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44) } else { recycleButton(i) }
+    }
+    private func recycleButton(_ i: Item) -> some View {
         let v = SaveGame.recycleValue(i), sure = confirm == i.id
         return Button { if sure { game.edit { $0.recycle(i.id) }; game.sound.play(.recycle); pick = nil; confirm = nil } else { confirm = i.id } } label: { HStack(spacing: 4) { Text(sure ? "Sigur?" : "Reciclează"); CoinLabel(v, size: 13) } }
             .buttonStyle(BlockButton(color: sure ? .blood : .edge, dark: false, wide: true)).accessibilityLabel("Reciclează pentru \(Ro.count(v, "monedă", "monede"))")

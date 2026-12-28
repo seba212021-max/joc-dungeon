@@ -169,7 +169,7 @@ public struct BossDef: Codable, Identifiable, Sendable {
 public struct ZoneDef: Codable, Identifiable, Sendable { public let id: String, name: String, desc: String, enemies: [String: Double], boss: String, mechanic: ZoneMechanic }
 /// Ce are fiecare zonă numai al ei. Valorile sunt în zones.json.
 public struct ZoneMechanic: Codable, Sendable {
-    public enum Kind: String, Codable, Sendable { case spori, maree, stalactite, guri, glife, gheata, miere, sigilii, limbi, puls }
+    public enum Kind: String, Codable, Sendable { case spori, maree, stalactite, guri, glife, gheata, miere, sigilii, limbi, puls, ecou }
     public let kind: Kind, name: String, desc: String, every: Double, windup: Double, damage: Double, size: Double, count: Int
 }
 /// Un risc ales înainte de misiune: o regulă sau dușmani mai tari, în schimbul prăzii.
@@ -232,8 +232,8 @@ public struct RoomTemplate: Sendable {
 /// Toate datele de echilibrare, încărcate o singură dată din resurse.
 public struct GameData: Sendable {
     public let items: [ItemDef], runes: [RuneDef], relics: [RelicDef], enemies: [EnemyDef], elites: [EliteDef], bosses: [BossDef]
-    public let zones: [ZoneDef], difficulties: [DifficultyDef], threat: ThreatDef, progression: ProgressionDef, watch: WatchDef, rules: RulesDef, rebirth: RebirthDef
-    public let combos: [ComboDef], sets: [SetDef], risks: [RiskDef], missions: [MissionDef]
+    public let zones: [ZoneDef], hiddenZones: [ZoneDef], difficulties: [DifficultyDef], threat: ThreatDef, progression: ProgressionDef, watch: WatchDef, rules: RulesDef, rebirth: RebirthDef
+    public let combos: [ComboDef], sets: [SetDef], risks: [RiskDef], missions: [MissionDef], secrets: SecretsDef
     public let rooms: [RoomTemplate], maps: [RoomTemplate]
     private let itemIndex: [String: ItemDef], runeIndex: [String: RuneDef], relicIndex: [String: RelicDef], enemyIndex: [String: EnemyDef], bossIndex: [String: BossDef]
 
@@ -245,7 +245,7 @@ public struct GameData: Sendable {
             do { return try JSONDecoder().decode(T.self, from: d) } catch { fatalError("\(n).json invalid: \(error)") }
         }
         items = load("items"); runes = load("runes"); relics = load("relics"); enemies = load("enemies"); elites = load("elites"); bosses = load("bosses")
-        zones = load("zones"); difficulties = load("difficulties"); threat = load("threat"); progression = load("progression"); watch = load("watch"); rules = load("rules"); rebirth = load("rebirth"); combos = load("combos"); sets = load("sets"); risks = load("risks"); missions = load("missions")
+        let every: [ZoneDef] = load("zones"); secrets = load("secrets"); let hid = secrets.zone; zones = every.filter { $0.id != hid }; hiddenZones = every.filter { $0.id == hid }; difficulties = load("difficulties"); threat = load("threat"); progression = load("progression"); watch = load("watch"); rules = load("rules"); rebirth = load("rebirth"); combos = load("combos"); sets = load("sets"); risks = load("risks"); missions = load("missions")
         rooms = Self.parse("rooms"); maps = Self.parse("maps")
         itemIndex = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         runeIndex = Dictionary(uniqueKeysWithValues: runes.map { ($0.id, $0) })
@@ -261,8 +261,8 @@ public struct GameData: Sendable {
     public func elite(_ id: String) -> EliteDef? { elites.first { $0.id == id } }
     public func mission(_ k: MissionKind) -> MissionDef { missions.first { $0.id == k }! }
     public func risk(_ id: String) -> RiskDef? { risks.first { $0.id == id } }
-    public func zone(_ id: String) -> ZoneDef { zones.first { $0.id == id } ?? zones[0] }
-    public func zoneIndex(_ id: String) -> Int { zones.firstIndex { $0.id == id } ?? 0 }
+    public func zone(_ id: String) -> ZoneDef { zones.first { $0.id == id } ?? hiddenZones.first { $0.id == id } ?? zones[0] }
+    public func zoneIndex(_ id: String) -> Int { zones.firstIndex { $0.id == id } ?? (id == secrets.zone ? zones.count - 1 : 0) }
     public func difficulty(_ id: String) -> DifficultyDef { difficulties.first { $0.id == id } ?? difficulties[0] }
     public func map(_ id: String) -> RoomTemplate { maps.first { $0.id == id }! }
 

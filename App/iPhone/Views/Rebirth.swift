@@ -116,7 +116,7 @@ struct RebirthSheet: View {
     @State private var failed = false
     private let d = GameData.shared.rebirth
     var body: some View {
-        let s = game.save, p = s.rebirthPreview(keep: keep), need = min(d.keep, s.inventory.count)
+        let s = game.save, p = s.rebirthPreview(keep: keep), need = min(d.keep, s.choices.count)
         ZStack {
             HStack(alignment: .top, spacing: 8) {
                 column("Pierzi", "jos", .blood) {
@@ -149,7 +149,7 @@ struct RebirthSheet: View {
             if step > 0 { confirm(p) }
         }.onAppear { if keep.isEmpty { keep = Array(Slot.allCases.map { s.equippedItem($0).id }.prefix(need)) }; if game.demo == "renastere-sigur" { step = 1 } }
     }
-    private var sorted: [Item] { game.save.inventory.sorted { ($0.rarity, $0.full ?? $0.power, $0.id) > ($1.rarity, $1.full ?? $1.power, $1.id) } }
+    private var sorted: [Item] { game.save.choices.sorted { ($0.rarity, $0.full ?? $0.power, $0.id) > ($1.rarity, $1.full ?? $1.power, $1.id) } }
     private func toggle(_ id: String, _ need: Int) { if let k = keep.firstIndex(of: id) { keep.remove(at: k) } else if keep.count < need { keep.append(id) } else { game.sound.play(.denied) } }
     /// Două întrebări diferite, cu butoanele în locuri diferite, ca o apăsare dublă să nu treacă de amândouă.
     private func confirm(_ p: RebirthPreview) -> some View {

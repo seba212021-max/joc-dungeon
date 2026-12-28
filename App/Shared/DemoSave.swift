@@ -29,6 +29,12 @@ enum DemoSave {
             }
             s.combos = Set(GameData.shared.combos.prefix(6).map(\.id))
         }
+        if scene.hasPrefix("codex") { // o colecție începută: destule forme pline, destule siluete
+            let d = GameData.shared
+            for (k, i) in d.items.enumerated() where !i.isSecret && k % 5 != 3 { s.codex.insert(i.id); if k % 3 == 0 { s.codex.insert(i.id + "!unic") }; if k % 7 == 0, i.mythicFX != nil { s.codex.insert(i.id + "!mitic") } }
+            for (k, r) in d.relics.enumerated() where k % 3 != 1 { s.apply(Reward.relic(r.id)) }
+            s.combos = Set(d.combos.prefix(6).map(\.id)); for x in d.secrets.items.prefix(4) { s.secrets.insert(x.id); s.codex.insert(x.id); s.codex.insert(x.id + "!unic") }
+        }
         s.refreshMerchant(seed: 5)
         return s
     }

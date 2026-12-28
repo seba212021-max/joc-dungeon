@@ -5,6 +5,7 @@ public enum Layer: UInt8, CaseIterable, Sendable {
     case plain, stone, brick, moss, planks, salt, basalt, crystal, tiles, dirt, cracked, liquid, lava, metal, grass, rune
     case flagstone, ivy, wetBrick, algae, saltBrick, slag, iron, nightSlab, nightBrick, cobble, carpet, cloth, leather, bronze, skin, bark, scale, fur, ember
     case frost, snow, iceBrick, iceSheet, wax, comb, combWall, honeyPool, marble, shelves, tealStone, brass, clockWall, ash, bone, charWall
+    case petals, hedge
     public static let variants = 3
     /// Indexul feliei din textură; varianta se alege după un număr oarecare.
     public func slice(_ v: Int = 0) -> UInt8 { rawValue * UInt8(Self.variants) + UInt8(((v % Self.variants) + Self.variants) % Self.variants) }
@@ -235,6 +236,13 @@ public enum Textures {
             masonry(2, 2, 0x4A4048, 0x382F38, 0x140E14, gloss: 0.35, bevel: 0.3)
             let k = cells(X + 3 * n8, Y + 3 * n4, 2, s + 6, jitter: 1); if k.edge < 0.05, n4 > (v == 0 ? 0.6 : 0.4) { t.c = hex(0xC8283E); t.glow = v == 0 ? 0.3 : 0.6; t.h = 0.05 }
             if n8 > 0.74 { t.c = mix(t.c, hex(0x8A828A), 0.4) }
+        case .petals: // iarbă argintie, cu petale căzute
+            t.c = mix(hex(0x5E7488), hex(0x92A6AE), 0.4 * n4 + 0.35 * n8 + 0.25 * hash(x + s, y / 3)); t.h = 0.35 + 0.35 * n8; t.gloss = 0.08
+            if hash(x + s, y / 4, 2) > 0.92 { t.c *= 1.25 }
+            let k = cells(X, Y, 6, s + 3, jitter: 1); if k.edge > 0.24, hash(k.id, s) > (v == 1 ? 0.74 : 0.9) { t.c = hash(k.id, 4) > 0.5 ? hex(0xE8DCF8) : hex(0xC4A8EC); t.h = 0.6; t.glow = 0.05 }
+        case .hedge: // gard viu, des, cu flori albe care lucesc
+            let k = cells(X, Y, 7, s, jitter: 1); t.c = mix(hex(0x1E3E4C), hex(0x44707A), hash(k.id, s)) * (k.edge < 0.1 ? 0.5 : 0.9 + 0.25 * grain); t.h = k.edge < 0.1 ? 0.2 : 0.8; t.gloss = 0.2
+            let f = cells(X, Y, 3, s + 11, jitter: 0.9); if hash(f.id, s, 2) > (v == 2 ? 0.72 : 0.9), f.edge > 0.24 { t.c = f.edge > 0.42 ? hex(0xFFE8A8) : hex(0xEEE2FF); t.glow = f.edge > 0.42 ? 0.7 : 0.22; t.h = 1 }
         }
         return t
     }

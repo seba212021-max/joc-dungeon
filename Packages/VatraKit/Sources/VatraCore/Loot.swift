@@ -2,6 +2,8 @@ import Foundation
 
 public enum Reward: Codable, Equatable, Sendable {
     case xp(Int), coins(Int), item(Item), relic(String), combo(String)
+    /// Un secret descoperit; obiectul lui vine separat.
+    case secret(String)
 }
 
 /// Generarea prăzii. Tot ce ține de șanse vine din JSON.

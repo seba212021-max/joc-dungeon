@@ -24,6 +24,7 @@ Fantezie voxel fermecată: piatră veche, bronz, jar viu și rune care pulsează
 | Arhiva Scufundată | marmură verzuie, covoare | rafturi cu cărți | lumânare `FFC070` | verde de apă `061A20` | cărți care plutesc, cerneală |
 | Orologiul Îngropat | plăci de alamă, covor | lambriuri cu cadrane | alamă `FFCF7E` | bleu-noapte `100E1E` | roți dințate și cadrane uriașe |
 | Inima Stinsă | cenușă, os | piatră arsă cu vene | alb cald `FFE2C8` | vișiniu `18060C` | coaste uriașe, vene care pulsează |
+| Grădina de Sub Cenușă | iarbă argintie cu petale, marmură, alei | gard viu albastru cu flori care lucesc | lavandă `C9B6FF` | violet închis | copaci mari înfloriți în jurul hărții; ecoul eroului, siluetă rece care îi calcă pe urme |
 
 Accentul eroului (jar `FF9A3C`) nu apare ca lumină dominantă în nicio zonă în afară de vetre, ca eroul să rămână ușor de găsit. În Forja, unde tot decorul e portocaliu, eroul și bossul primesc contur rece.
 

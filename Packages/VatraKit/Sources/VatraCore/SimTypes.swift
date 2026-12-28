@@ -59,6 +59,7 @@ public enum SimEvent: Sendable {
     case heroDied, respawn(pos: Vec2), missionComplete, missionFailed
     case interact(ObjectKind), wave(Int), tutorial(TutorialStep)
     case tide(rising: Bool), pulse(pos: Vec2), trap(pos: Vec2), hatch(pos: Vec2), shielded(pos: Vec2)
+    case secret(id: String, pos: Vec2), stone(pos: Vec2, ok: Bool)
     case allyHit(pos: Vec2, amount: Double), allyDied(pos: Vec2), goal(Int, Int), nextBoss(Double)
 }
 
@@ -142,6 +143,8 @@ public struct Wisp: Sendable, Identifiable { public let id: Int; public var pos:
 public struct Prop: Sendable, Identifiable {
     public let id: Int
     public var kind: ObjectKind, pos: Vec2, room: Int, used = false, t = 0.0
+    /// Semnul de pe o piatră sau inscripția unei stele.
+    public var tag = -1
 }
 
 public enum TutorialStep: Int, CaseIterable, Sendable, Codable {
@@ -169,6 +172,8 @@ public struct Pulse: Sendable, Identifiable { public let id: Int; public var pos
 public struct Trap: Sendable, Identifiable { public let id: Int; public var pos: Vec2, t = 0.0, damage: Double, radius: Double, owner: Int }
 /// Însoțitorul din misiunea de escortă.
 public struct Ally: Sendable { public var pos: Vec2, vel = Vec2.zero, facing = 0.0, hp: Double, maxHP: Double, flash = 0.0, waiting = true, threatened = false; public var alive: Bool { hp > 0 } }
+/// Umbra care repetă pașii eroului, cu câteva secunde în urmă.
+public struct Echo: Sendable { public var pos: Vec2, facing: Double, rest: Double, live: Bool }
 /// Ce scrie sub harta misiunii.
 public struct Objective: Equatable, Sendable { public var text: String, count: Int, total: Int, time: Double? }
 

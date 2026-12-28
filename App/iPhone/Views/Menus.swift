@@ -56,6 +56,7 @@ struct PauseView: View {
         VStack(spacing: 9) {
             CarvedTitle("Pauză", 28); RuneDivider()
             Button("Continuă") { game.close() }.buttonStyle(BlockButton(wide: true))
+            Button { game.panel = .codex } label: { HStack(spacing: 5) { Symbol("stea", 22); Text("Codex") } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
             HStack(spacing: 9) {
                 Button { game.panel = .inventory } label: { HStack(spacing: 5) { Symbol("tolba", 22); Text("Inventar") } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
                 Button { game.panel = .settings } label: { HStack(spacing: 5) { Symbol("rotita", 22); Text("Setări") } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))

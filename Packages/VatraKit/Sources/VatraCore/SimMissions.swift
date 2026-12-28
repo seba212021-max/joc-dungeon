@@ -143,7 +143,7 @@ extension GameSim {
     public func descend() -> GameSim {
         let m = MissionConfig.depth(mission.floor + 1, seed: mission.seed, rebirth: mission.rebirth, data), s = GameSim(mode: mode, mission: m, loadout: loadout, tuning: tuning, data: data)
         s.hero.hp = max(hero.hp, 1); s.hero.essence = hero.essence; s.hero.arrows = max(hero.arrows, 0); s.hero.potionCD = hero.potionCD; s.hero.relicCD = hero.relicCD; s.hero.light = 1
-        s.lives = lives; s.ownedRelics = ownedRelics; s.knownCombos = knownCombos; s.earned = earned; s.kills = kills; s.earlier = earlier + time
+        s.lives = lives; s.ownedRelics = ownedRelics; s.knownCombos = knownCombos; s.knownSecrets = knownSecrets; s.track.dryFloors = track.dryFloors; s.earned = earned; s.kills = kills; s.earlier = earlier + time
         return s
     }
 }

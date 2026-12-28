@@ -67,6 +67,14 @@
 | **În Adânc, etajul următor pornește cu viața, săgețile și prada curente**; începutul se alege din 10 în 10 | Coborârea e o singură luptă lungă, iar recordul nu cere reluarea de la zero |
 | **Pe ceas, Adâncul se joacă pe etaje scurte de arenă**; recordul se trimite ca „cel mai adânc etaj” | Două recorduri făcute offline nu se bat cap în cap |
 | **Văpaie și Beznă aduc reguli** (umbre care se ridică, scuturi, lumină care scade, dușmani grăbiți), nu doar cifre | Cerința cere reguli noi |
+| **Obiectul secret are mereu același ID** (`secret-<id>`), iar însemnarea din Codex e o mulțime | Găsit pe telefon și pe ceas, offline, rămâne unul singur, fără nicio regulă specială |
+| **Obiectele secrete nu se reciclează și trec prin renaștere în afara celor 3 alese** | Un secret găsit nu se poate pierde din greșeală |
+| **Zona ascunsă nu apare pe hartă**; se intră prin stela din tabără, după 7 secrete, cu dificultatea aleasă după puterea eroului | Locul ei e parte din secret |
+| **O stelă pe misiune, într-un loc liniștit**, cu un indiciu ales mai des din zona curentă | Indiciile stau în lume, iar cine joacă o zonă află întâi despre ea |
+| **Codexul arată siluete, niciodată calea** | Cerința cere indicii în lume, nu o listă |
+| **Condițiile urmăresc doar faptele eroului**: dușmanii uciși de zonă sau de ei înșiși nu se pun | Un secret nu se pierde din întâmplare |
+| **În labirint, vetrele se aprind și cu paznicii în viață** | Labirintul e despre drum; se poate trece și pe furiș |
+| **Săgeata de drum alege doar puncte spre care se poate merge drept** | Un colț de zid oprea jucătorul care o urma întocmai |
 - Un subagent care nu a scris codul a comparat cele 42 de capturi cu cererea de redesign; cele 20 de observații au fost reparate într-un singur lot.
 - Când bossul acoperă eroul, eroul se desenează în fața lui, pe aceeași rază a camerei. O plasă transparentă pe boss strica silueta bossului și tot nu arăta eroul.
 - Obiectivul și lecțiile stau în coloana din stânga, sub viață; mijlocul ecranului rămâne liber pentru luptă. Butoanele se estompează când au un dușman în spate.

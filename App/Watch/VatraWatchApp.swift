@@ -79,6 +79,7 @@ struct MenuView: View {
             if game.openDifficulties.count > 1, !game.deep { Button { game.nextDifficulty() } label: { line("esenta", "Dificultate", GameData.shared.difficulty(game.difficulty).name) }.buttonStyle(CellButton()).accessibilityHint("Schimbă dificultatea") }
             Button { game.buyChest() } label: { HStack(spacing: 6) { Symbol("moneda", 20); Text("Cufăr").font(.chunky(14)); Spacer(minLength: 0); CoinLabel(game.chestPrice, size: 13) }.padding(.horizontal, 11).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(.stone)) }.buttonStyle(CellButton()).opacity(s.coins < game.chestPrice ? 0.5 : 1)
             if let i = game.lastChest { HStack(spacing: 6) { ItemCell(item: i, size: 40); Text(i.name()).font(.chunky(12)).foregroundStyle(i.rarity.color).lineLimit(2); Spacer(minLength: 0) } }
+            if !s.secrets.isEmpty { line("stea", "Secrete", "\(s.secrets.count) din \(GameData.shared.secrets.items.count)") }
             NavigationLink(value: WatchGame.Route.options) { line("rotita", "Opțiuni", "") }.buttonStyle(CellButton())
             HStack(spacing: 5) { Symbol(game.unsent == 0 ? "bifa" : "ceas", 14); Text(game.unsent == 0 ? "Sincronizat cu telefonul" : "Așteaptă telefonul: \(game.unsent)").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.75)) }.lineLimit(2).multilineTextAlignment(.center)
         }

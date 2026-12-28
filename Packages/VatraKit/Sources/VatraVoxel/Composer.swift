@@ -130,6 +130,10 @@ public final class SceneComposer {
             case .bossDefeated: break
             case .summon(let p), .burrow(let p): burst(w3(p, 0.15), theme.floorAlt, 14, speed: 2, size: 0.11, life: 0.6, up: 3, e: 0)
             case .combo(_, let p): for k in 0..<3 { ringMark(p, F3(1, 0.75, 0.3), 1.2 + Float(k) * 0.9, dur: 0.7, delay: Float(k) * 0.12) }; mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: 0.6, r1: 2.4, dur: 1.6, c: F3(1, 0.8, 0.4), z: 3, spin: 3)); burst(w3(p, 0.8), F3(1, 0.8, 0.35), 40, speed: 3, up: 4, e: 1); flashes.append(Flash(p: w3(p, 1), c: F3(1, 0.8, 0.45), r: 7, t: 0, dur: 0.7, power: 3))
+            case .secret(_, let p):
+                for k in 0..<4 { ringMark(p, k % 2 == 0 ? F3(0.6, 1, 0.92) : F3(1, 0.85, 0.5), 1.4 + Float(k), dur: 0.9, delay: Float(k) * 0.14) }
+                mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: 0.5, r1: 3, dur: 2.4, c: F3(0.6, 1, 0.92), z: 1, spin: 2)); mark(Mark(kind: FX.shaft, p: w3(p, 0), r0: 0.5, r1: 0.9, dur: 2, c: F3(0.7, 1, 0.9), a: 0.7, height: 6)); burst(w3(p, 0.8), F3(0.6, 1, 0.9), 60, speed: 4, size: 0.1, life: 1.3, up: 5, e: 1); flashes.append(Flash(p: w3(p, 1.2), c: F3(0.6, 1, 0.9), r: 9, t: 0, dur: 1, power: 3.5)); addShake(0.3)
+            case .stone(let p, let ok): ringMark(p, ok ? F3(0.5, 1, 0.8) : F3(0.7, 0.6, 0.75), ok ? 2 : 1.1, dur: 0.6); burst(w3(p, 0.8), ok ? F3(0.5, 1, 0.8) : F3(repeating: 0.4), ok ? 20 : 12, speed: 2.4, size: 0.08, life: 0.6, up: 2.6, e: ok ? 1 : 0)
             case .warp(let p, _): for k in 0..<3 { ringMark(p, F3(0.55, 0.9, 1), 2.5 + Float(k) * 2, dur: 0.8, delay: Float(k) * 0.08) }; mark(Mark(kind: FX.dome, p: w3(p, 0.8), r0: 0.5, r1: 3.4, dur: 0.8, c: F3(0.6, 0.9, 1), a: 0.7))
             case .rising(let p): ringMark(p, F3(0.6, 0.4, 1), 1, dur: 0.6)
             case .lastStand(let p): healing(p, 1.6); ringMark(p, F3(1, 0.85, 0.5), 3.2, dur: 0.7); mark(Mark(kind: FX.dome, p: w3(p, 0.8), r0: 0.3, r1: 1.7, dur: 0.7, c: F3(1, 0.8, 0.45), a: 0.9)); burst(w3(p, 0.8), F3(1, 0.75, 0.3), 50, speed: 5, up: 4, e: 1); flashes.append(Flash(p: w3(p, 1.2), c: F3(1, 0.8, 0.5), r: 8, t: 0, dur: 0.7, power: 4)); addShake(0.6); stop(0.1)
@@ -149,7 +153,7 @@ public final class SceneComposer {
         }
     }
     static func deathColor(_ id: String) -> F3 {
-        let h: UInt32 = switch id { case "muced": 0x86B055; case "sporar": 0xB45CC4; case "pandar", "ciotar": 0x7A5636; case "licurig": 0xFFD23C; case "mazga", "matca": 0x3FB4D4; case "clontar": 0xE0703F; case "scufar": 0xC98A3C; case "meduz": 0xA08AF8; case "cartita": 0x9A7480; case "cioplitor", "vraci", "ocnasul": 0xF0D2CC; case "taciunar", "mesterul": 0xFF6A1E; case "clopotar": 0xD9A03C; case "ecou": 0x9CC4E8; case "vanatoare": 0xFF8A3C; case "colos": 0x8E8892; case "umbrar", "stingatorul": 0x6A3FC0; case "prisma": 0xC070FF; case "garbovul": 0x6FA64A; case "turtur", "colt", "zapor", "crivatul": 0xA8DCF4; case "acar", "cocon", "cerar", "trantor", "regina": 0xF0A82C; case "pecete", "copist", "fila", "rasfoitor", "arhivarul": 0xE6D8B0; case "titirez", "arcar", "minutar", "pendular", "ceasornicareasa": 0xCBA05A; case "stins", "cenusar", "purtator": 0x8A8088; case "dintaiul": 0xD83A48; default: 0xD9B25A }
+        let h: UInt32 = switch id { case "muced": 0x86B055; case "sporar": 0xB45CC4; case "pandar", "ciotar": 0x7A5636; case "licurig": 0xFFD23C; case "mazga", "matca": 0x3FB4D4; case "clontar": 0xE0703F; case "scufar": 0xC98A3C; case "meduz": 0xA08AF8; case "cartita": 0x9A7480; case "cioplitor", "vraci", "ocnasul": 0xF0D2CC; case "taciunar", "mesterul": 0xFF6A1E; case "clopotar": 0xD9A03C; case "ecou": 0x9CC4E8; case "vanatoare": 0xFF8A3C; case "colos": 0x8E8892; case "umbrar", "stingatorul": 0x6A3FC0; case "prisma": 0xC070FF; case "garbovul": 0x6FA64A; case "turtur", "colt", "zapor", "crivatul": 0xA8DCF4; case "acar", "cocon", "cerar", "trantor", "regina": 0xF0A82C; case "pecete", "copist", "fila", "rasfoitor", "arhivarul": 0xE6D8B0; case "titirez", "arcar", "minutar", "pendular", "ceasornicareasa": 0xCBA05A; case "stins", "cenusar", "purtator": 0x8A8088; case "dintaiul": 0xD83A48; case "cosas", "gradinarul": 0xE4D8F4; default: 0xD9B25A }
         return hex(h)
     }
     /// Locuri fixe în jurul țintei, ca cifrele să nu se suprapună (în unități de lume, pe planul ecranului).
@@ -349,7 +353,7 @@ public final class SceneComposer {
         return out
     }
     private func contour(_ mesh: Int, _ t: Affine, _ c: F3, _ width: Float = 1) { outlines[mesh, default: []].append(Instance(t, tint: F4(c.x, c.y, c.z, 1), fx: F4(width, 0, 0, 0))) }
-    static func bossRim(_ id: String) -> F3 { switch id { case "mesterul": F3(0.45, 0.8, 1.2); case "matca": F3(1, 0.62, 0.7); case "ocnasul": F3(1, 0.75, 0.4); case "stingatorul": F3(1, 0.5, 1); case "crivatul": F3(1, 0.78, 0.5); case "regina": F3(0.75, 0.6, 1.2); case "arhivarul": F3(1, 0.85, 0.5); case "ceasornicareasa": F3(0.5, 0.9, 1.25); case "dintaiul": F3(1, 0.42, 0.4); default: F3(0.75, 1.1, 0.4) } }
+    static func bossRim(_ id: String) -> F3 { switch id { case "mesterul": F3(0.45, 0.8, 1.2); case "matca": F3(1, 0.62, 0.7); case "ocnasul": F3(1, 0.75, 0.4); case "stingatorul": F3(1, 0.5, 1); case "crivatul": F3(1, 0.78, 0.5); case "regina": F3(0.75, 0.6, 1.2); case "arhivarul": F3(1, 0.85, 0.5); case "ceasornicareasa": F3(0.5, 0.9, 1.25); case "dintaiul": F3(1, 0.42, 0.4); case "gradinarul": F3(0.8, 0.65, 1.2); default: F3(0.75, 1.1, 0.4) } }
     /// Decorul mișcător: raze, ceață, roți, ciuperci, rune, cioburi.
     private func scenery(_ put: (Int, Affine, F4, F4) -> Void, _ blend: inout [FXVertex], _ add: inout [FXVertex], _ lights: inout [PointLight], _ right: F3, _ up: F3) {
         let c = theme.accent, one = F4(1, 1, 1, 0)
@@ -372,6 +376,8 @@ public final class SceneComposer {
             case .book: put(lib.mesh("d_carte"), .move(f.p + F3(0, 0.12 * sin(time * 0.9 + f.seed), 0)) * .rotY(f.angle + 0.35 * sin(time * 0.4 + f.seed)) * .rotX(0.35 + 0.1 * sin(time * 0.7 + f.seed)) * .scale(f.scale), F4(0.8 + 0.4 * hash(Int(f.seed), 3), 0.8 + 0.4 * hash(Int(f.seed), 5), 1, 0), .zero)
             case .dial: put(lib.mesh("d_cadran"), .move(f.p) * .rotY(f.angle) * .scale(f.scale), one, .zero)
                 for (rate, l) in [(Float(0.5), Float(0.42)), (0.06, 0.28)] { put(lib.mesh("d_limba"), .move(f.p) * .rotY(f.angle) * .move(0, 0, 0.16 * f.scale) * .rotZ(-(time * rate + f.seed).rounded(.down) * 0.5236) * .rotX(.pi / 2) * .scale(l * f.scale * 1.6), one, .zero) }
+            case .tree: let q = 0.018 * sin(time * 0.8 + f.angle); put(lib.mesh("d_copac"), .move(f.p) * .rotY(f.angle) * .rotX(q) * .rotZ(q * 0.7) * .scale(f.scale), one, .zero); lights.append(PointLight(f.p + F3(0, 2 * f.scale, 0), radius: 3 * f.scale, color: c, intensity: 0.5))
+                if !reduceEffects, abs(f.p.x - focus.x) < 9, abs(f.p.z - focus.z) < 9, rng.chance(0.03) { particles.append(Particle(p: f.p + F3(r(-1.6, 1.6), 2.6 * f.scale, r(-1.6, 1.6)), v: F3(r(-0.1, 0.4), -0.45, r(-0.2, 0.2)), c: F3(0.88, 0.78, 1), e: 0.25, size: 0.06, life: 3.4, max: 3.4, gravity: 0, spin: 2, drag: 0.1)) }
             case .rib: put(lib.mesh("d_coasta"), .move(f.p) * .rotY(f.angle) * .scale(f.scale), one, .zero)
             case .embers: if !reduceEffects, abs(f.p.x - focus.x) < 9, abs(f.p.z - focus.z) < 9, rng.chance(0.05) { mote(f.p + F3(r(-0.5, 0.5), 0.1, r(-0.5, 0.5)), F3(1, 0.5, 0.12), size: 0.05, life: 1.8, up: 1) }
             case .smoke: if !reduceEffects, rng.chance(0.05) { particles.append(Particle(p: f.p, v: F3(0.1, 0.5, 0), c: F3(repeating: 0.2), e: 0, size: 0.14, life: 2, max: 2, gravity: 0, spin: 1, drag: 0.2)) }
@@ -507,10 +513,17 @@ public final class SceneComposer {
         for p in s.props where near(p.pos, 16) {
             let at = Affine.move(w3(p.pos))
             switch p.kind {
-            case .chest, .secretChest, .campChest:
+            case .chest, .secretChest, .campChest, .ancient:
                 let m = lib.model(p.kind == .chest ? "cufar" : "cufar_secret"); var q = Pose(); q.open = p.used ? min(1, Float(p.t) * 2.5) : 0
                 for (i, t) in Animator.solve(m, root: at * .rotY(0.785) * .scale(1.05), q).parts.enumerated() { put(m.parts[i].mesh, t, one, F4(0, 0, p.used ? 0 : 0.6, 0)) }
                 lights.append(PointLight(w3(p.pos, 0.9), radius: 3, color: p.kind == .chest ? F3(1, 0.75, 0.3) : F3(0.4, 1, 0.9), intensity: p.used ? 0.5 : 0.9))
+            case .stela:
+                put(lib.mesh("stela"), at * .rotY(0.785), F4(0.86, 0.9, 0.95, 0.22 + 0.1 * sin(time * 1.7)), z); lights.append(PointLight(w3(p.pos, 0.9) + F3(0.6, 0, 0.6), radius: 3.2, color: F3(0.4, 1, 0.9), intensity: 1.5))
+                if !reduceEffects, rng.chance(0.04) { mote(w3(p.pos, 0.6) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), F3(0.55, 1, 0.9), size: 0.04, life: 1.6, up: 0.6) }
+            case .runestone:
+                put(lib.mesh("piatra_semn"), at * .rotY(0.785), one, z); let on = p.used, k = Self.signs[max(0, p.tag) % 4]
+                put(lib.mesh("semn\(max(0, p.tag) % 4)"), at * .rotY(0.785) * .move(0, 0.5, 0.21 + 0.02) * .scale(1.15), on ? F4(1, 1, 1, 0.2 + 0.1 * sin(time * 5)) : F4(0.62, 0.62, 0.66, -0.45), z)
+                if on { lights.append(PointLight(w3(p.pos, 0.8) + F3(0.4, 0, 0.4), radius: 3, color: k, intensity: 1.3)) }
             case .crate: if !p.used { put(lib.mesh("lada"), at * .rotY(hash(p.id, 3) * 1.5) * .scale(0.95), one, z) }
             case .hearth:
                 let lit = p.used || s.mode == .camp, k = Float(p.t / 0.9), hot: Float = lit ? 1 : 0
@@ -542,12 +555,25 @@ public final class SceneComposer {
             if s.nearby?.id == p.id { ringFlat(&add, w3(p.pos, 0.06), 0.95, 0.07, F4(1, 0.85, 0.4, 0.6 + 0.3 * sin(time * 6))) }
         }
         if s.mode == .camp { camp(s, put, &add, &lights) }
+        drawEcho(s, put, &blend, &add)
         // porți închise
         let fx = Int(focus.x), fz = Int(focus.z)
         for y in max(0, fz - 14)...max(0, min(s.dungeon.height - 1, fz + 14)) { for x in max(0, fx - 14)...max(0, min(s.dungeon.width - 1, fx + 14)) where s.dungeon[x, y] == .gate {
             let along = s.dungeon[x - 1, y] == .gate || s.dungeon[x + 1, y] == .gate, c = F3(Float(x) + 0.5, 0, Float(y) + 0.5)
             put(lib.mesh("bariera"), .move(c) * .rotY(along ? 0 : .pi / 2) * .scale(1, 0.9 + 0.03 * sin(time * 6), 1), F4(1, 1, 1, 0.15 + 0.15 * sin(time * 5 + Float(x))), z); lights.append(PointLight(c + F3(0, 1, 0), radius: 3.5, color: F3(1, 0.5, 0.2), intensity: 1.1))
         } }
+    }
+    /// Culorile celor patru semne de pe pietre.
+    static let signs = [F3(0.4, 1, 0.75), F3(1, 0.8, 0.3), F3(1, 0.42, 0.55), F3(0.45, 0.7, 1)]
+    /// Ecoul: o copie de umbră a eroului, pe urmele lui.
+    private func drawEcho(_ s: GameSim, _ put: (Int, Affine, F4, F4) -> Void, _ blend: inout [FXVertex], _ add: inout [FXVertex]) {
+        guard let e = s.echo, e.pos.distance(s.hero.pos) > 0.4 else { return }
+        let m = lib.model("hero_" + s.loadout.armor.definition().style), k: Float = e.live ? (e.rest > 0 ? 0.35 : 1) : 0.2
+        var p = Pose(); p.time = time; p.walk = time * 9; p.speed = 0.8
+        let pose = Animator.solve(m, root: .move(w3(e.pos)) * .rotY(yaw(e.facing)) * .scale(1.02), p)
+        for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, F4(0.16, 0.1, 0.3, 0.05 + 0.25 * k), F4(0, 0, 1.4 * k, 0)); if k > 0.5 { contour(m.parts[i].mesh, t, F3(1, 0.44, 0.05), 1.1) } }
+        disc(&blend, w3(e.pos, 0.04), 0.7, F4(0.1, 0.04, 0.2, 0.5 * k)); if e.live { ringFlat(&add, w3(e.pos, 0.06), Float(s.mechanic.size), 0.07, F4(1, 0.44, 0.05, 0.8 * k)) }
+        if !reduceEffects, rng.chance(0.3 * Double(k)) { mote(w3(e.pos, r(0.2, 1.2)) + F3(r(-0.25, 0.25), 0, r(-0.25, 0.25)), F3(0.6, 0.4, 1), size: 0.06, life: 0.8, up: 0.5) }
     }
     /// Vatra din tabără ține minte fiecare renaștere: pietre cu rune în jur, apoi o coroană de jar, apoi o coloană de foc alb.
     private func hearthHonors(_ p: F3, _ n: Int, _ put: (Int, Affine, F4, F4) -> Void, _ add: inout [FXVertex], _ lights: inout [PointLight]) {

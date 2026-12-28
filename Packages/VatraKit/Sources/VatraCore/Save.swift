@@ -77,6 +77,7 @@ public struct SaveGame: Codable, Equatable, Sendable {
         case .item(let i): if item(i.id) != nil || recycled.contains(i.id) { return false }; inventory.append(i); found(i)
         case .relic(let id): if relics.contains(id) { coins += GameData.shared.progression.economy.duplicateRelicCoins } else { relics.append(id); if merchant.relic == id { merchant.relic = nil }; if let k = relicSlots.firstIndex(where: { $0 == nil }) { relicSlots[k] = id } }
         case .combo(let id): return combos.insert(id).inserted
+        case .secret(let id): return secrets.insert(id).inserted
         }
         return true
     }

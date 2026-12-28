@@ -5,7 +5,7 @@ public struct WorldChunk: Sendable { public var mesh: Mesh, x: Int, y: Int, revi
 
 /// Decor care se mișcă: îl desenează compozitorul, cadru cu cadru.
 public struct Feature: Sendable {
-    public enum Kind: Sendable { case shaft, fogBank, gear, mushroom, rune, shard, crystal, spray, embers, smoke, ice, comb, book, dial, rib }
+    public enum Kind: Sendable { case shaft, fogBank, gear, mushroom, rune, shard, crystal, spray, embers, smoke, ice, comb, book, dial, rib, tree }
     public var kind: Kind, p: F3, angle: Float = 0, scale: Float = 1, seed: Float = 0
 }
 
@@ -139,6 +139,7 @@ public struct WorldMesher {
         case "arhiva": [.shelf, .window, .shelf, .falls, .niche, .shelf, .banner, .arch]
         case "orologiu": [.dial, .gear, .pipe, .dial, .banner, .gear, .niche, .window]
         case "inima": [.ribs, .rune, .ribs, .chains, .ribs, .banner, .niche]
+        case "gradina": [.vines, .plain, .window, .vines, .niche, .vines, .plain, .banner]
         default: [.vines, .bricks, .plain, .banner, .vines, .niche]
         }
         return l[min(l.count - 1, Int(n * Float(l.count)))]
@@ -171,6 +172,7 @@ public struct WorldMesher {
             let h = cliff(x, y)
             switch g.zone {
             case "galerii", "tabara": if n > (g.zone == "tabara" ? 0.965 : 0.93), !hides(x, y, h + 4) { features.append(Feature(kind: .mushroom, p: F3(c.x, h, c.z), angle: n * 60, scale: 0.9 + 0.9 * hash(x, y, 5), seed: n)) }
+            case "gradina": if n > 0.92, !hides(x, y, h + 4) || h < -2.5 { features.append(Feature(kind: .tree, p: F3(c.x, h - 0.1, c.z), angle: n * 60, scale: 0.9 + 0.7 * hash(x, y, 5), seed: n)) }
             case "bolta": if d < 7 { features.append(Feature(kind: n > 0.95 ? .shard : .rune, p: F3(c.x, -0.2 - 2.2 * hash(x, y, 6) + (hides(x, y, 2) ? -0.6 : 1.6), c.z), angle: n * 90, scale: 0.7 + 0.9 * hash(x, y, 8), seed: n * 50)) }
             case "ocna": if !hides(x, y, h + 3) || h < -2.5 { features.append(Feature(kind: .crystal, p: F3(c.x, h - 0.2, c.z), angle: n * 70, scale: 1.1 + 1.3 * hash(x, y, 5), seed: n)) }
             case "forja": if n > 0.95, !hides(x, y, h + 3) { features.append(Feature(kind: .gear, p: F3(c.x, h + 1.4, c.z), angle: n > 0.975 ? 0 : .pi / 2, scale: 2 + n, seed: n)) }
@@ -188,6 +190,7 @@ public struct WorldMesher {
             if n > 0.86 { switch g.zone {
             case "galerii": features.append(Feature(kind: .mushroom, p: top, angle: n * 50, scale: 0.55 + 0.5 * hash(x, y, 5), seed: n))
             case "ocna": features.append(Feature(kind: .crystal, p: top - F3(0, 0.1, 0), angle: n * 50, scale: 0.7 + 0.5 * hash(x, y, 5), seed: n))
+            case "gradina": if n > 0.93 { features.append(Feature(kind: .tree, p: top - F3(0, 0.1, 0), angle: n * 50, scale: 0.5 + 0.25 * hash(x, y, 5), seed: n)) }
             case "bolta": features.append(Feature(kind: .shard, p: top + F3(0, 0.9 + n, 0), angle: n * 50, scale: 0.8, seed: n * 40))
             case "ghetar": features.append(Feature(kind: .ice, p: top - F3(0, 0.1, 0), angle: n * 50, scale: 0.55 + 0.4 * hash(x, y, 5), seed: n))
             case "stup": features.append(Feature(kind: .comb, p: top - F3(0, 0.08, 0), angle: n > 0.93 ? 0 : .pi / 2, scale: 0.6 + 0.3 * hash(x, y, 5), seed: n))
@@ -421,7 +424,7 @@ public struct WorldMesher {
         case "galerii":
             for k in 0..<6 { let a = Float(k) * 1.25 + hash(x, y) * 6, r: Float = k == 0 ? 0 : 0.2 + 0.14 * hash(x, k, y), h: Float = k == 0 ? 0.66 : 0.12 + 0.3 * hash(x, y, k), w: Float = k == 0 ? 0.25 : 0.08 + 0.07 * hash(y, k, x); let o = F3(cos(a) * r, 0, sin(a) * r)
                 b(o, F3(w * 0.24, h, w * 0.24), hex(0xE8DDB8), 0.12); b(o + F3(0, h - 0.03, 0), F3(w, 0.05, w), mix(th.accent, F3(1, 1, 1), 0.3), 0.9); b(o + F3(0, h + 0.02, 0), F3(w * 0.92, 0.07, w * 0.92), th.accent * 0.8, 0.75); b(o + F3(0, h + 0.09, 0), F3(w * 0.6, 0.06, w * 0.6), th.accent, 0.9); b(o + F3(w * 0.4, h + 0.09, w * 0.5), F3(w * 0.16, 0.03, w * 0.16), F3(1, 1, 0.9), 1) }
-        case "ocna", "tabara", "tutorial", "ghetar", "orologiu":
+        case "ocna", "tabara", "tutorial", "ghetar", "orologiu", "gradina":
             b(.zero, F3(0.17, 0.08, 0.17), iron, 0, .stone); b(F3(0, 0.08, 0), F3(0.05, 1.12, 0.05), F3(repeating: 0.8), 0, .planks); b(F3(0.12, 1.1, 0), F3(0.18, 0.05, 0.035), F3(repeating: 0.75), 0, .planks); b(F3(0.24, 1.02, 0), F3(0.015, 0.08, 0.015), iron, 0, .metal)
             b(F3(0.24, 0.98, 0), F3(0.1, 0.045, 0.1), bronze, 0, .bronze); b(F3(0.24, 0.76, 0), F3(0.07, 0.22, 0.07), th.light, 1); b(F3(0.24, 0.72, 0), F3(0.1, 0.045, 0.1), bronze, 0, .bronze); for (dx, dz) in [(Float(-1), Float(-1)), (1, 1), (1, -1), (-1, 1)] { b(F3(0.24 + dx * 0.075, 0.76, dz * 0.075), F3(0.014, 0.22, 0.014), bronze * 0.7, 0, .bronze) }
         case "stup", "arhiva": // lumânări groase, topite una în alta
@@ -476,6 +479,9 @@ public struct WorldMesher {
         case "forja":
             for k in 0..<5 { let r = hash(x, y, k + 60), p = at(k), hot = r > 0.72; b(p, .zero, F3(0.08 + 0.08 * r, 0.05 + 0.07 * r, 0.08 + 0.05 * r), hot ? F3(1, 0.32, 0.05) : hex(0x4A4048), hot ? .plain : .basalt, em: hot ? 0.9 : 0) }
             if n > 0.55 { let p = at(8); for k in 0..<3 { b(p, F3(-0.16, Float(k) * 0.07, -0.1 + Float(k) * 0.03), F3(0.14 - Float(k) * 0.05, Float(k + 1) * 0.07 - 0.008, 0.02 + Float(k) * 0.02), k == 2 ? hex(0xE8A850) : iron * 1.3, .metal) } } else { let p = at(7); b(p, F3(-0.02, 0, -0.02), F3(0.02, 0.5, 0.02), iron, .metal); b(p, F3(-0.12, 0.42, -0.02), F3(0.12, 0.5, 0.02), bronze, .bronze) }
+        case "gradina": // tufe de flori palide, câte un ghiveci răsturnat
+            for k in 0..<7 { let r = hash(x, y, k + 60), p = at(k), h = 0.1 + 0.3 * r, c = [hex(0xF4ECFF), hex(0xC8A8F0), hex(0xFFE2A0)][k % 3]; b(p, F3(-0.012, 0, -0.012), F3(0.012, h, 0.012), hex(0x5A8088), .moss, sway: 0.2); b(p, F3(-0.05, h, -0.05), F3(0.05, h + 0.035, 0.05), c, em: 0.35, sway: 0.25); b(p, F3(-0.02, h + 0.035, -0.02), F3(0.02, h + 0.06, 0.02), hex(0xFFD25A), em: 0.9, sway: 0.25) }
+            if n > 0.62 { let p = at(8); b(p, F3(-0.13, 0, -0.1), F3(0.13, 0.17, 0.1), hex(0xC08A6A), .stone); b(p, F3(-0.15, 0.17, -0.12), F3(0.15, 0.21, 0.12), hex(0xD8A080), .stone); b(p, F3(-0.1, 0.21, -0.08), F3(0.1, 0.36, 0.08), hex(0x44707A), .hedge) }
         case "ghetar":
             for k in 0..<6 { let r = hash(x, y, k + 60), p = at(k); if r > 0.45 { b(p, .zero, F3(0.05 + 0.05 * r, 0.1 + 0.32 * r, 0.05 + 0.04 * r), mix(hex(0x8CCCF0), hex(0xE0F8FF), hash(k, y)), .crystal, em: 0.1) } else { b(p, .zero, F3(0.16 + 0.1 * r, 0.05 + 0.08 * r, 0.14 + 0.1 * r), F3(repeating: 0.85), .snow, v: k) } }
             if n > 0.66 { let p = at(8); b(p, F3(-0.16, 0, -0.07), F3(0.14, 0.26, 0.07), hex(0x8A98A8), .metal); b(p, F3(-0.11, 0.26, -0.05), F3(0.09, 0.42, 0.05), hex(0x8A98A8), .metal); b(p, F3(-0.03, 0.06, 0.07), F3(0.03, 0.36, 0.085), hex(0xC04858), .cloth); b(p, F3(-0.2, 0, -0.12), F3(0.2, 0.07, 0.14), F3(repeating: 0.85), .snow) } // scutul unui străjer înghețat

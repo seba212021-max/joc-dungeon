@@ -28,7 +28,7 @@ Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-t
 - [x] X1. Renașterea Jarului: logică, salvare v5, arbore cu 36 de noduri, regula pentru ceas, ecrane, aspectul eroului și al vetrei; teste în `RebirthTests`. Ecranele sunt verificate doar ca sintaxă: de confirmat pe Mac (scenele 29-32)
 - [x] X2. 51 de obiecte, 28 de relicve, 13 obiecte Mitice, 10 seturi, 53 de rune cu 5 trepte, 16 combinații, rune cu preț; teste în `GearTests`. Ecranele (scenele 33-34) de confirmat pe Mac
 - [x] X3. 10 zone cu mecanici proprii, 10 boși, peste 100 de camere, 5 tipuri noi de misiuni, Adâncul, 2 dificultăți, riscuri; teste în `DepthTests`. Ecranele (scenele 35-52, ceas 8-10) de confirmat pe Mac
-- [ ] X4. Secrete și Codex (lista doar în SECRETE.md)
+- [x] X4. 17 obiecte secrete, zona și bossul secret, stele cu inscripții, Codex; soluțiile doar în SECRETE.md, testele în `SecretTests` (fiecare secret e obținut prin acțiuni din joc). Ecranele (scenele 53-57, ceas 11) de confirmat pe Mac
 - [ ] X5. Balans cu botul pe toată cariera, seed-uri, capturi, build
 
 Previzualizare: `relicva-<id>:zona`, `echip-<obiect>-<obiect>:zona` = luptă cu acel echipament, `tabara:viata4` = tabăra în a patra viață, `viata:forja` = luptă în a cincea viață.

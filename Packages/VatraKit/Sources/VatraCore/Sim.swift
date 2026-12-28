@@ -13,7 +13,9 @@ public final class GameSim {
     public internal(set) var tutorial = TutorialStep.move, wave = 0
     public internal(set) var rewards: [Reward] = [], earned = (xp: 0, coins: 0, items: [Item](), relics: [String]())
     public var events: [SimEvent] = []
-    public var ownedRelics: Set<String> = [], knownCombos: Set<String> = []
+    public var ownedRelics: Set<String> = [], knownCombos: Set<String> = [], knownSecrets: Set<String> = []
+    public internal(set) var track = SecretTrack(), echo: Echo?, trail: [(pos: Vec2, facing: Double)] = []
+    var trailT = 0.0
     public internal(set) var dummyDamage = 0.0, dummyTime = 0.0
     var rng: SeededRNG, loot: LootRoller, nextID = 1, checkpoint = Vec2.zero
     var preyFlow: [Int] = [], preyFlowT = 0.0
@@ -69,7 +71,7 @@ public final class GameSim {
         if data.enemy(enemies[k].def.id)?.behavior.still == true { let old = enemies.remove(at: k); let id = data.zone(mission.zone).enemies.keys.sorted().first { data.enemy($0)?.behavior.still != true } ?? "muced"; e = spawn(id, at: old.pos, room: old.room, elite: old.elite, asleep: true); guard e >= 0 else { return } }
         enemies[e].target2 = true; enemies[e].maxHP *= missionDef.hp ?? 1; enemies[e].hp = enemies[e].maxHP; enemies[e].elite2 = rng.pick(data.elites.filter { $0.id != enemies[e].elite?.id })
     }
-    private func addProp(_ o: PlacedObject) { props.append(Prop(id: newID(), kind: o.kind, pos: o.pos, room: o.room)) }
+    private func addProp(_ o: PlacedObject) { props.append(Prop(id: newID(), kind: o.kind, pos: o.pos, room: o.room, tag: o.tag)) }
     func newID() -> Int { nextID += 1; return nextID }
     func emit(_ e: SimEvent) { events.append(e) }
     public func drainEvents() -> [SimEvent] { defer { events.removeAll(keepingCapacity: true) }; return events }
@@ -99,7 +101,7 @@ public final class GameSim {
         updatePickups(dt)
         updateWisps(dt)
         updateProps(dt, input)
-        updateRules(dt)
+        updateRules(dt); updateSecrets(dt)
         removeDead()
         switch mode {
         case .arena: updateArena(dt)
@@ -130,7 +132,7 @@ public final class GameSim {
                 hero.rollT = 0; hero.rollDir = mv.length > 0.2 ? mv.normalized : Vec2.fromAngle(hero.facing)
                 hero.rollCD = stats.rollCooldown; hero.invulnerable = max(hero.invulnerable, h.rollInvulnerable); hero.swingT = -1; hero.dashHit = []
                 hero.facing = hero.rollDir.angle
-                emit(.roll(pos: hero.pos))
+                emit(.roll(pos: hero.pos)); track.rolled = true
                 if tutorial == .roll { tutorialT = 1 }
             } else { emit(.notReady) }
         }
@@ -162,7 +164,7 @@ public final class GameSim {
         if i.potion {
             if hero.potionCD <= 0 && hero.hp < stats.maxHP - 0.5 {
                 hero.potionCD = stats.potionCooldown * (rules.contains(.secetaPotiunii) ? 2 : 1); hero.healLeft = stats.maxHP * min(1, h.potionHeal * (1 + (stats.all[.potionHeal] ?? 0))); hero.healRate = hero.healLeft / h.potionTime
-                emit(.potion)
+                emit(.potion); track.drank = true
                 if let v = stats.all[.potionNova] { burst(hero.pos, data.rules.combat.novaRadius, stats.meleeDamage * v, .fire, knock: 6) }
                 if tutorial == .potion { tutorialT = 1 }
             } else { emit(.notReady) }
@@ -287,7 +289,7 @@ public final class GameSim {
         dmg *= 1 + (stats.all[.taken] ?? 0)
         if mode == .tutorial { dmg = min(dmg, max(0, hero.hp - stats.maxHP * data.rules.combat.tutorialMinHP)) }
         if hero.shield > 0 { let a = min(hero.shield, dmg); hero.shield -= a; dmg -= a; if dmg <= 0.01 { emit(.blocked(pos: hero.pos)); hero.invulnerable = 0.15; return } }
-        hero.hp -= dmg; hero.lastHurt = 0; hero.hurtFlash = 1; hero.invulnerable = data.progression.hero.hurtInvulnerable
+        hero.hp -= dmg; hero.lastHurt = 0; hero.hurtFlash = 1; track.untouched = false; hero.invulnerable = data.progression.hero.hurtInvulnerable
         emit(.heroHit(pos: hero.pos, amount: dmg))
         if let s = source, let e = enemies.firstIndex(where: { $0.id == s }), enemies[e].alive {
             let t = (stats.all[.thorns] ?? 0) + (hero.thornsT > 0 ? hero.thorns : 0)
@@ -380,10 +382,12 @@ public final class GameSim {
         }
         if goals.isEmpty, let b = enemies.first(where: { $0.boss != nil }) { goals = [b.pos] }
         guard let g = goals.min(by: { d($0) < d($1) }), d(g) != .max, d(g) > 3 else { return nil }
-        // coboară pe hartă de la obiectiv spre erou și ia punctul aflat la câțiva pași
+        // coboară pe hartă de la obiectiv spre erou și ia cel mai îndepărtat punct, la cel mult trei pași, spre care se poate merge drept
         var c = g.tile
-        while from[c.y * dungeon.width + c.x] > 3 {
-            guard let n = IPoint.dirs.map({ c + $0 }).filter({ $0.x >= 0 && $0.y >= 0 && $0.x < dungeon.width && $0.y < dungeon.height && from[$0.y * dungeon.width + $0.x] >= 0 }).min(by: { from[$0.y * dungeon.width + $0.x] < from[$1.y * dungeon.width + $1.x] }), from[n.y * dungeon.width + n.x] < from[c.y * dungeon.width + c.x] else { return nil }
+        while true {
+            let k = from[c.y * dungeon.width + c.x]
+            if k <= 1 || k <= 3 && dungeon.bodyClear(hero.pos, c.center, radius: 0.36) { break }
+            guard let n = IPoint.dirs.map({ c + $0 }).filter({ $0.x >= 0 && $0.y >= 0 && $0.x < dungeon.width && $0.y < dungeon.height && from[$0.y * dungeon.width + $0.x] >= 0 }).min(by: { from[$0.y * dungeon.width + $0.x] < from[$1.y * dungeon.width + $1.x] }), from[n.y * dungeon.width + n.x] < k else { return nil }
             c = n
         }
         let v = c.center - hero.pos

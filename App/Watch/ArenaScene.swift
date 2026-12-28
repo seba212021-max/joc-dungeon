@@ -70,6 +70,7 @@ final class ArenaScene: SKScene {
     private let hero = SKSpriteNode(), heroShadow = ArenaScene.shadow(0.42)
     private var bodies: [Int: (node: SKSpriteNode, shadow: SKNode, bar: SKSpriteNode, walk: Double)] = [:]
     private var dyn: [Int: SKNode] = [:], marks: [Int: SKSpriteNode] = [:], beams: [SKShapeNode] = [], flood: SKShapeNode?
+    private var ghost: SKShapeNode?
     private var cubes = 0, labels = 0
 
     init(sim: GameSim, art: ArenaArt) {
@@ -194,6 +195,11 @@ final class ArenaScene: SKScene {
         for p in sim.pulses where p.r > 0.05 {
             let n = node(p.id) { let s = SKShapeNode(); s.strokeColor = SKColor(red: 1, green: 0.3, blue: 0.38, alpha: 0.9); s.lineWidth = 5; s.zPosition = 3.5; return s }
             (n as? SKShapeNode)?.path = Self.ellipse(p.r); n.position = at(p.pos)
+        }
+        // ecoul din zona ascunsă: silueta rece care calcă pe urmele tale
+        if kind == .ecou {
+            if ghost == nil { let g = SKShapeNode(path: Self.ellipse(0.32)); g.strokeColor = SKColor(red: 0.7, green: 1, blue: 0.92, alpha: 0.9); g.fillColor = SKColor(red: 0.3, green: 0.85, blue: 0.8, alpha: 0.35); g.lineWidth = 1.5; g.zPosition = 3; let b = Self.cube(SKColor(red: 0.75, green: 1, blue: 0.94, alpha: 0.85), 11); b.position = CGPoint(x: 0, y: 14); g.addChild(b); world.addChild(g); ghost = g }
+            ghost?.isHidden = sim.echo == nil; if let e = sim.echo { ghost?.position = at(e.pos); ghost?.alpha = e.live ? (e.rest > 0 ? 0.45 : 1) : 0.2 }
         }
         for p in sim.traps { let n = node(p.id) { let s = SKShapeNode(path: Self.ellipse(p.radius)); s.strokeColor = SKColor(red: 1, green: 0.35, blue: 0.2, alpha: 0.9); s.fillColor = SKColor(red: 0.5, green: 0.4, blue: 0.25, alpha: 0.5); s.lineWidth = 1.5; s.zPosition = 2.6; return s }; n.position = at(p.pos); n.alpha = p.t > sim.data.rules.modes.trapArm ? 1 : 0.45 }
         if kind == .maree {

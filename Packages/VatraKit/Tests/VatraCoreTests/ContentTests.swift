@@ -49,8 +49,8 @@ final class DungeonTests: XCTestCase {
     /// C2, C3, K3: 500 de seed-uri pentru fiecare zonă, pe toate dificultățile, amenințările și tipurile de misiuni.
     func testFiveHundredSeedsAreCompletable() {
         let d = GameData.shared
-        let bad = parallel(500 * d.zones.count) { s in
-            let q = s / d.zones.count, m = MissionConfig(zone: d.zones[s % d.zones.count].id, difficulty: d.difficulties[q % 5].id, threat: q % 6 + 1, seed: UInt64(s) &* 2654435761, kind: MissionKind.allCases[q % 6])
+        let bad = parallel(500 * (d.zones.count + 1)) { s in
+            let all = d.zones + d.hiddenZones, q = s / all.count, m = MissionConfig(zone: all[s % all.count].id, difficulty: d.difficulties[q % 5].id, threat: q % 6 + 1, seed: UInt64(s) &* 2654435761, kind: MissionKind.allCases[q % 6])
             let g = Dungeon.generate(m)
             if !g.isCompletable(for: m) { return "\(m): neterminabil" }
             if m.kind == .drum, !g.objects.contains(where: { $0.kind == .secretChest }) || !g.objects.contains(where: { $0.kind == .chest }) { return "\(m): fără cufăr sau secret" }

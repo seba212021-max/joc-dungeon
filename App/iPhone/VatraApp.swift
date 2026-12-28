@@ -65,7 +65,7 @@ struct RootView: View {
         if let p = game.panel {
             ZStack {
                 if [.inventory, .smith, .merchant].contains(p) { ZStack(alignment: .top) { LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .leading, endPoint: .trailing); LinearGradient(colors: [.black.opacity(0.82), .black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).frame(height: 96) }.ignoresSafeArea().allowsHitTesting(false) }
-                else { Color.black.opacity(p == .pause ? 0.5 : 0.66).ignoresSafeArea() }
+                else { Color.black.opacity(p == .pause || p == .stela ? 0.5 : 0.66).ignoresSafeArea() }
                 Group { switch p {
                 case .inventory: InventoryView(smith: false)
                 case .smith: InventoryView(smith: true)
@@ -73,6 +73,8 @@ struct RootView: View {
                 case .map: MapView()
                 case .settings: SettingsView()
                 case .pause: PauseView()
+                case .codex: CodexView()
+                case .stela: StelaView()
                 case .tree: RebirthView(tab: .tree)
                 case .rebirth: RebirthView(tab: .rebirth)
                 } }.padding(.horizontal, Style.side)

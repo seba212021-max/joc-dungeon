@@ -32,6 +32,7 @@ final class DepthTests: XCTestCase {
                     case .sigilii: seen = s.drainEvents().contains { if case .shielded = $0 { true } else { false } }
                     case .limbi: seen = !s.hands.isEmpty && s.hands[0].angle != 0
                     case .puls: seen = s.pulses.contains { $0.r > 0 }
+                    case .ecou: seen = s.echo != nil
                     }
                     if kind != .sigilii { s.events.removeAll() }
                 }

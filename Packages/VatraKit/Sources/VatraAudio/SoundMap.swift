@@ -32,6 +32,8 @@ public enum SoundMap {
         case .blink(let p): (.blink, 0.8, p)
         case .telegraph(_, let big): big ? (.warn, 0.8, nil) : nil
         case .combo: (.relicFound, 1, nil)
+        case .secret: (.itemUnique, 1, nil)
+        case .stone(let p, let ok): (ok ? .rune : .denied, 1, p)
         case .warp: (.relicHoly, 0.9, nil)
         case .lastStand: (.relicHoly, 1, nil)
         case .heroDied: (.heroDie, 1, nil)
