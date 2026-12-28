@@ -5,8 +5,8 @@
 - [x] 3b. Motor voxel comun, sunet și muzică sintetizate, previzualizare pe Linux
 - [x] 3c. Aplicația iPhone (`App/iPhone`): compilată și verificată pe capturi
 - [x] 4. Aplicația de ceas (`App/Watch`) și sincronizarea: compilată și verificată pe capturi (46 și 42 mm)
-- [x] 5. Livrare: `install.ps1`, `install.command`, INSTALARE.md; build-ul 17 publicat, testul pe Windows trece
-- [ ] 6. Audit față de SPEC.md și reparații
+- [x] 5. Livrare: `install.ps1`, `install.command`, INSTALARE.md; build-ul 18 publicat, testul pe Windows trece
+- [x] 6. Audit față de SPEC.md și reparații
 
 ## Cum se verifică
 - CI pune capturile pe ramura `capturi` (`git fetch origin capturi && git show origin/capturi:iphone-01-tabara.png > a.png`).
@@ -18,7 +18,7 @@
 - [x] E3. Personaje, arme, VFX
 - [x] E4. Meniurile
 - [x] E5. Ceasul
-- [ ] E6. Auditul subagentului: observațiile sunt reparate în cod; de confirmat pe capturile noi, apoi bifele rămase din ART.md și raportul
+- [x] E6. Auditul subagentului reparat și confirmat pe cele 42 de capturi din CI (rularea 18); build-ul 18 publicat, testul pe Windows trece
 
 Extinderea de conținut (renaștere, 10 zone, secrete) se lucrează pe ramura `extindere` și intră în `main` după build-ul de redesign.
 
