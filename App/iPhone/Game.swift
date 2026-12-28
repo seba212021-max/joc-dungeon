@@ -25,7 +25,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     @Published private(set) var toasts: [Toast] = []
     @Published private(set) var banner: (title: String, subtitle: String)?
     @Published private(set) var result: MissionResult?
-    @Published private(set) var loading: (title: String, subtitle: String, tip: String) = ("", "", "")
+    @Published private(set) var loading: (title: String, subtitle: String, tip: String, zone: String?) = ("", "", "", nil)
     @Published var rendererError: String?
     /// Progresul de pe disc e făcut de o versiune mai nouă: jocul merge, dar nu suprascrie nimic.
     let readOnly: Bool
@@ -54,7 +54,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         link.currentSave = { [weak self] in self?.written }
         link.onEvents = { [weak self] in self?.receive($0) }
         if let demo { startDemo(demo, zone: arg("-zona") ?? "galerii") } else { dirty = true; flush(); link.activate(); IconCache.warmUp() }
-        haptics.prepare()
+        haptics.prepare(); PadMenu.shared.feedback = { [weak self] in self?.haptics.tap() }
         if arg("-auto") == "tutorial" { startTutorial() } // pornire directă, folosită de testul din CI
         for n in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
             NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.sleep() } }
@@ -72,8 +72,9 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         let playing = screen == .playing && panel == nil
         controls?.show(playing)
         if UIApplication.shared.isIdleTimerDisabled != (playing && !frozen) { UIApplication.shared.isIdleTimerDisabled = playing && !frozen }
-        if frozen { controls?.refresh(sim, save.loadout); return }
         let dt = min(real, 1.0 / 20)
+        if composer.showcase != nil { composer.updateShowcase(dt) }
+        if frozen { controls?.refresh(sim, save.loadout); return }
         sound.update(dt)
         composer.cameraOffset = screen == .title ? F3(Float(cos(titleTime * 0.12)) * 1.6 - 0.8, 0, Float(sin(titleTime * 0.12)) * 1.6 - 2.2) : .zero
         titleTime += dt
@@ -85,7 +86,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
             held.merge(pad.read(controls))
             if pad.takeMenu() { panel = sim.mode == .camp ? .inventory : .pause }
         } else { held = Input(); controls?.clear(); menuInput(dt) }
-        if screen == .loading || (paused && screen != .title && screen != .result) { if dirty { saveT -= dt; if saveT <= 0 { flush() } }; return }
+        if screen == .loading || composer.showcase != nil || (paused && screen != .title && screen != .result) { if dirty { saveT -= dt; if saveT <= 0 { flush() } }; return }
         if composer.consumeHitStop(dt) { composer.update(dt * 0.12, sim) } else {
             let n = dt > 1.0 / 45 ? 2 : 1
             for k in 0..<n { var i = held; if k > 0 { i.roll = false; i.potion = false; i.relic = nil; i.interact = false }; sim.step(dt / Double(n), i) }
@@ -189,7 +190,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         if screen == .playing { sim.collectRemaining(); collect() } // prada rămasă pe jos vine cu tine
         flush(); transition += 1
         let token = transition, l = save.loadout, chest = save.campChestReady, owned = Set(save.relics), q = settings
-        loading = (title, sub, Self.tips.randomElement()!)
+        loading = (title, sub, Self.tips.randomElement()!, mode == .mission ? m.zone : nil)
         withAnimation(.easeOut(duration: 0.2)) { screen = .loading; panel = nil; banner = nil; result = nil }
         struct Box: @unchecked Sendable { let s: GameSim, c: SceneComposer }
         Task.detached(priority: .userInitiated) {
@@ -225,7 +226,22 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         edit { $0.apply(Reward.item(i)); $0.campChestOpened() }
         toast("Cufăr ascuns: \(i.name())", i.rarity.color, IconCache.item(i)); sound.play(i.rarity == .unic ? .itemUnique : .itemRare)
     }
+    /// Scena 3D din spatele meniului deschis; `item` = obiectul arătat mare.
+    func present(_ item: Item?) {
+        let kind: Showcase.Kind? = switch panel { case .inventory: .hero; case .smith: .smith; case .merchant: .merchant; default: nil }
+        guard let kind, screen != .result else { composer.showcase = nil; return }
+        var s = Showcase(kind: kind, loadout: save.loadout, item: kind == .hero ? nil : item)
+        if let old = composer.showcase, old.kind == kind { s.angle = kind == .hero || old.item?.id == item?.id ? old.angle : 0 }
+        // centrul coloanei din stânga, măsurat pe tot ecranul
+        let w = max(UIScreen.main.bounds.width, UIScreen.main.bounds.height), wide = w >= 740
+        s.center = Float(((wide ? 62 : 12) + Self.stageWidth(kind) / 2) / w * 2 - 1); s.zoom = Float(Self.stageWidth(kind) / (kind == .hero ? 250 : 270)); composer.showcase = s
+    }
+    static func stageWidth(_ k: Showcase.Kind) -> CGFloat { let wide = max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) >= 740; return k == .hero ? (wide ? 250 : 180) : (wide ? 270 : 190) }
+    func turn(_ d: CGFloat) { composer.showcase?.angle += Float(d) * 0.012 }
+    /// Întărirea unui obiect: bani, sunet și trei lovituri de ciocan.
+    func forge(_ id: String) { edit { $0.upgrade(id) }; sound.play(.upgrade); haptics.tap(); composer.startForging(); present(save.item(id)) }
     private func panelChanged(_ old: Panel?) {
+        present(nil)
         sound.play(panel == nil ? .back : .tap)
         fromPause = panel != nil && panel != .pause && (old == .pause || fromPause)
         if panel == nil, old != nil, sim.mode == .camp { sim.ownedRelics = Set(save.relics); flush() }

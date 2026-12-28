@@ -23,6 +23,7 @@ enum IconCache {
     static func relic(_ id: String) -> UIImage { image("r-\(id)") { Icons.relic(id, size: 128) } }
     static func rune(_ id: String) -> UIImage { image("u-\(id)") { Icons.rune(id) } }
     static func symbol(_ id: String) -> UIImage { image("s-\(id)") { Icons.symbol(id, size: 96) } }
+    static func depths(_ w: Int, _ h: Int) -> UIImage { image("depths-\(w)-\(h)") { DepthMap.image(w, h) } }
     static func portrait(_ id: String) -> UIImage { image("p-\(id)") { Icons.portrait(id, size: 128) } }
     static func boss(_ id: String) -> UIImage { image("b-\(id)") { Icons.boss(id, size: 200) } }
     static func hero(_ l: Loadout) -> UIImage { image("h-\(l.armor.def)-\(l.melee.def)") { Icons.hero(l, size: 420) } }

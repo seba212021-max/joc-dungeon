@@ -88,14 +88,14 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
     func nextDifficulty() { let o = openDifficulties; guard !o.isEmpty else { return }; chosen = o[((o.firstIndex(of: difficulty) ?? 0) + 1) % o.count]; threat = bestThreat; play(.click) }
     private func mission(_ t: Int, seed: UInt64 = 1) -> MissionConfig { MissionConfig(zone: zone, difficulty: difficulty, threat: t, seed: seed) }
     var bestThreat: Int { (1...6).last { mission($0).power() <= view.loadout.power + 1 } ?? 1 }
-    func nextZone() { let o = openZones; zone = o[((o.firstIndex(of: zone) ?? 0) + 1) % o.count]; threat = bestThreat; play(.click) }
+    func nextZone(_ d: Int = 1) { let o = openZones; zone = o[((o.firstIndex(of: zone) ?? 0) + d + o.count) % o.count]; threat = bestThreat; play(.click) }
 
     /// Acțiunile coroanei: rostogolire plus relicvele echipate.
     var actions: [Int?] { [nil] + (scene?.sim.loadout.relics ?? view.loadout.relics).enumerated().compactMap { $1 == nil ? nil : $0 } }
     var actionIndex: Int { let n = actions.count; return ((Int(crown.rounded()) % n) + n) % n }
     var actionIcon: UIImage {
         if let k = actions[min(actionIndex, actions.count - 1)], let id = scene?.sim.loadout.relics[k] { return IconCache.relic(id) }
-        return IconCache.rune("avant")
+        return IconCache.symbol("rostogol")
     }
 
     func startArena() {
@@ -166,15 +166,16 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
     @Published var path: [Route] = []
     private func startDemo(_ n: String) {
         switch n {
-        case "arena", "arena2":
-            if n == "arena2" { zone = "bolta" } else { zone = "cisterne" }
+        case "arena", "arena2", "arena3":
+            zone = ["arena2": "bolta", "arena3": "forja"][n] ?? "cisterne"
             let m = MissionConfig(zone: zone, difficulty: "scanteie", threat: 2, seed: n == "arena" ? 4 : 9), l = view.loadout
             let s = GameSim(mode: .arena, mission: m, loadout: l, tuning: .watch()), sc = ArenaScene(sim: s, art: ArenaArt(m, l, warm: false))
             var bot = Bot(seed: 2, skill: 0.6)
-            for _ in 0..<2400 { s.step(1.0 / 30, bot.input(s, 1.0 / 30)); if s.enemies.count >= 3 && s.hero.swinging && s.hero.swingT > 0.1 && s.telegraphs.count > 0 { break } }
+            for _ in 0..<2400 { s.step(1.0 / 30, bot.input(s, 1.0 / 30)); if s.enemies.count >= 3 && s.hero.swinging && s.hero.swingT > 0.1 && s.telegraphs.contains(where: { !$0.peaceful && (n == "arena" || !$0.hitsEnemies) }) { break } }
             sc.game = self; sc.frozen = true; scene = sc; screen = .arena
             hud = ArenaHUD(wave: s.wave, waves: GameData.shared.watch.waves.count); crown = 1
         case "echipament": path = [.gear]
+        case "optiuni": path = [.options]
         case "rezultat": result = ArenaResult(won: true, xp: 96, coins: 41, items: Array(view.inventory.suffix(2)), relics: [], kills: 19, time: 102); screen = .result
         default: break
         }

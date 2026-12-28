@@ -66,14 +66,16 @@ case "preview":
     }
 case "watch":
     // compune un cadru de arenă ca pe ceas: fundal + sprite-uri
-    let zone = args.count > 3 ? args[3] : "galerii", k: Float = 44
+    let zone = args.count > 3 ? args[3] : "galerii", k: Float = 50
     let s = GameSim(mode: .arena, mission: MissionConfig(zone: zone, difficulty: "scanteie", threat: 1, seed: 4), loadout: BotRun.gear(power: 4), tuning: .watch())
     var bot = Bot(seed: 2, skill: 0.6)
-    for _ in 0..<2000 { s.step(1.0 / 30, bot.input(s, 1.0 / 30)); if s.enemies.count >= 3 && s.hero.swinging && s.hero.swingT > 0.1 { break } }
+    for _ in 0..<2000 { s.step(1.0 / 30, bot.input(s, 1.0 / 30)); if s.enemies.count >= 3 && s.hero.swinging && s.hero.swingT > 0.1 && !s.telegraphs.isEmpty { break } }
     let t0 = Date(), (bg, c) = Sprites.arena(s.dungeon, pixelsPerUnit: k); let t1 = Date()
     var o = bg; let size = Int(k * Sprites.span)
     func put(_ b: Bitmap, _ p: Vec2) { let a = Iso.project(p), q = Iso.project(c), cx = Double(bg.width) / 2 + (a.x - q.x) * Double(k), cy = Double(bg.height) / 2 - (a.y - q.y + 0.62 * 0.74) * Double(k); for y in 0..<b.height { for x in 0..<b.width { let X = Int(cx) - b.width / 2 + x, Y = Int(cy) - b.height / 2 + y, i = (y * b.width + x) * 4; if X >= 0, Y >= 0, X < o.width, Y < o.height, b.data[i + 3] > 127 { for n in 0..<3 { o.data[(Y * o.width + X) * 4 + n] = b.data[i + n] } } } } }
-    var list: [(Vec2, Bitmap)] = s.enemies.map { ($0.pos, Sprites.enemy($0.def.id, dir: Sprites.direction($0.facing), pose: $0.state == .windup ? .windup : .walk(1), size: size)) }
+    for t in s.telegraphs { let b = Sprites.telegraph(t.shape, angle: t.angle, fill: Float(t.t / t.duration), style: t.hitsEnemies ? 1 : t.harmless ? 2 : 0, pixelsPerUnit: k), a = Iso.project(t.pos), q = Iso.project(c), cx = Int(Double(bg.width) / 2 + (a.x - q.x) * Double(k)) - b.width / 2, cy = Int(Double(bg.height) / 2 - (a.y - q.y) * Double(k)) - b.height / 2
+        for y in 0..<b.height { for x in 0..<b.width { let X = cx + x, Y = cy + y, i = (y * b.width + x) * 4, al = Int(b.data[i + 3]); if X >= 0, Y >= 0, X < o.width, Y < o.height { for n in 0..<3 { let j = (Y * o.width + X) * 4 + n; o.data[j] = UInt8((Int(b.data[i + n]) * al + Int(o.data[j]) * (255 - al)) / 255) } } } } }
+    var list: [(Vec2, Bitmap)] = s.enemies.map { ($0.pos, Sprites.enemy($0.def.id, dir: Sprites.direction($0.facing), pose: $0.state == .windup ? .windup : .walk(1), size: size, elite: $0.elite != nil)) }
     list.append((s.hero.pos, Sprites.hero(s.loadout, dir: Sprites.direction(s.hero.facing), pose: .attack(combo: 0, frame: 1), size: size)))
     for (p, b) in list.sorted(by: { Iso.depth($0.0) < Iso.depth($1.0) }) { put(b, p) }
     let r = Iso.unproject(Iso.project(Vec2(3, 5)).x, Iso.project(Vec2(3, 5)).y); print("invers", r.x, r.y, "fundal \(bg.width)x\(bg.height) în", t1.timeIntervalSince(t0), "s; sprite", Date().timeIntervalSince(t1) / Double(list.count))
@@ -88,6 +90,15 @@ case "models":
     for i in stride(from: 0, to: o.data.count, by: 4) { o.data[i] = 62; o.data[i + 1] = 58; o.data[i + 2] = 70; o.data[i + 3] = 255 }
     for (i, b) in cells.enumerated() { for y in 0..<S { for x in 0..<S { let s = (y * S + x) * 4, t = ((i / cols * S + y) * o.width + i % cols * S + x) * 4, a = Int(b.data[s + 3]); for c in 0..<3 { o.data[t + c] = UInt8((Int(b.data[s + c]) * a + Int(o.data[t + c]) * (255 - a)) / 255) } } } }
     try! o.png().write(to: URL(fileURLWithPath: args[2]))
+case "vitrina":
+    // scenele din spatele meniurilor
+    let (s, c) = Demo.scene("tabara"), d = GameData.shared; var l = s.loadout; l.melee.rarity = .unic
+    for (n, k, i) in [("erou", Showcase.Kind.hero, nil), ("fierar", .smith, Item(id: "x", def: "ciocan", rarity: .unic, power: 7)), ("negustor", .merchant, Item(id: "x", def: "placi", rarity: .rar, power: 7)), ("arc", .merchant, Item(id: "x", def: "arbaleta", rarity: .rar, power: 7))] as [(String, Showcase.Kind, Item?)] {
+        c.showcase = Showcase(kind: k, loadout: l, item: i); if n == "fierar" { c.startForging() }
+        for _ in 0..<(n == "fierar" ? 50 : 90) { c.updateShowcase(1.0 / 60) }
+        _ = d; let f = c.frame(s, aspect: 874.0 / 402); try! SoftwareRenderer.render(f, chunks: c.chunks, width: 874, height: 402).png().write(to: URL(fileURLWithPath: args[2] + "/v-" + n + ".png"))
+    }
+case "harta": try! DepthMap.image(Int(args[3])!, Int(args[4])!).png().write(to: URL(fileURLWithPath: args[2]))
 case "ui":
     // piesele interfeței, ca fișiere separate, plus așezarea butoanelor (pentru previzualizare)
     let dir = URL(fileURLWithPath: args[2]); try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -97,6 +108,7 @@ case "ui":
     for s in Icons.symbolIDs { jobs.append(("s-" + s, { Icons.symbol(s) })) }
     for i in GameData.shared.items { jobs.append(("i-" + i.id, { Icons.item(i) })) }
     for r in GameData.shared.relics { jobs.append(("r-" + r.id, { Icons.relic(r.id) })) }
+    for r in GameData.shared.runes { jobs.append(("u-" + r.id, { Icons.rune(r.id) })) }
     jobs.append(("r-potiune", { Icons.relic("potiune") }))
     for b in GameData.shared.bosses { jobs.append(("p-" + b.id, { Icons.portrait(b.id) })) }
     DispatchQueue.concurrentPerform(iterations: jobs.count) { k in try! jobs[k].1().png().write(to: dir.appendingPathComponent(jobs[k].0 + ".png")) }
@@ -105,7 +117,7 @@ case "icons":
     // planșă cu toate iconițele, pentru verificare vizuală
     let S = 96, d = GameData.shared
     var cells: [Bitmap] = d.items.map { Icons.item($0, size: S) } + d.relics.map { Icons.relic($0.id, size: S) } + d.bosses.map { Icons.boss($0.id, size: S) }
-    cells += d.runes.map { let r = Icons.rune($0.id); var o = Bitmap(S, S); for y in 0..<90 { for x in 0..<90 { for c in 0..<4 { o.data[((y + 3) * S + x + 3) * 4 + c] = r.data[((y / 10) * 9 + x / 10) * 4 + c] } } }; return o }
+    cells += d.runes.map { let r = Icons.rune($0.id); var o = Bitmap(S, S); for y in 0..<68 { for x in 0..<68 { for c in 0..<4 { o.data[((y + 14) * S + x + 14) * 4 + c] = r.data[((y / 2) * 34 + x / 2) * 4 + c] } } }; return o }
     cells.append(Icons.hero(.starter, size: S))
     let cols = 12, rowsN = (cells.count + cols - 1) / cols
     var o = Bitmap(cols * S, rowsN * S)

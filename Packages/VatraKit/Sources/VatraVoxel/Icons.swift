@@ -43,15 +43,15 @@ public enum Icons {
     }
 
     /// Contur închis și umbră moale, aceleași pentru toate iconițele, ca silueta să iasă din orice fundal.
-    static func outlined(_ b: Bitmap) -> Bitmap {
-        let r = max(1, b.width / 32), w = b.width, h = b.height; var o = b
+    static func outlined(_ b: Bitmap, width thick: Int? = nil, color: (Int, Int, Int) = (18, 12, 20)) -> Bitmap {
+        let r = thick ?? max(1, b.width / 32), w = b.width, h = b.height; var o = b
         func a(_ x: Int, _ y: Int) -> Int { x >= 0 && y >= 0 && x < w && y < h ? Int(b.data[(y * w + x) * 4 + 3]) : 0 }
         for y in 0..<h { for x in 0..<w {
             let i = (y * w + x) * 4, own = Int(b.data[i + 3]); if own == 255 { continue }
             var m = 0; for j in -r...r { for k in -r...r where j * j + k * k <= r * r + 1 { m = max(m, a(x + k, y + j)) } }
             m = max(m, a(x, y - 2 * r) / 2)
             let out = own + m * (255 - own) / 255; guard out > 0 else { continue }
-            for (c, dark) in [(0, 18), (1, 12), (2, 20)] { o.data[i + c] = UInt8((Int(b.data[i + c]) * own + dark * (out - own)) / out) }
+            for (c, dark) in [(0, color.0), (1, color.1), (2, color.2)] { o.data[i + c] = UInt8((Int(b.data[i + c]) * own + dark * (out - own)) / out) }
             o.data[i + 3] = UInt8(out)
         } }
         return o
@@ -114,12 +114,20 @@ public enum Icons {
         "alchimie": ("..###.. ...#... ..#.#.. .#...#. #.###.# ####### .#####.", 0xFF6A9A), "suflu": ("..#.... .#.###. ..#...# .....#. ####... ....#.. ..##...", 0x7FF0FF),
         "noroc": (".##.##. ####### .##.##. ...#... .##.##. ####### .##.##.", 0x7AE07A), "pas": ("..##... ..##... ..##... ..###.. ..#####  .###### .#....#", 0xE8D8B0),
     ]
+    /// Tăbliță de piatră cu semnul săpat și aprins, 34×34.
     public static func rune(_ id: String) -> Bitmap {
-        let g = glyphs[id] ?? glyphs["precizie"]!, rows = g.0.split(separator: " ").map(Array.init)
-        var b = Bitmap(9, 9)
-        func set(_ x: Int, _ y: Int, _ c: UInt32, _ m: Float) { let i = (y * 9 + x) * 4; b.data[i] = UInt8(Float((c >> 16) & 255) * m); b.data[i + 1] = UInt8(Float((c >> 8) & 255) * m); b.data[i + 2] = UInt8(Float(c & 255) * m); b.data[i + 3] = 255 }
-        for (y, r) in rows.enumerated() where y < 7 { for (x, c) in r.enumerated() where c == "#" && x < 7 { for (dx, dy) in [(0, 0), (2, 0), (0, 2), (2, 2), (1, 0), (0, 1), (2, 1), (1, 2)] { set(x + dx, y + dy, g.1, 0.16) } } }
-        for (y, r) in rows.enumerated() where y < 7 { for (x, c) in r.enumerated() where c == "#" && x < 7 { set(x + 1, y + 1, g.1, 1 - Float(y) * 0.045) } }
-        return b
+        let g = glyphs[id] ?? glyphs["precizie"]!, rows = g.0.split(separator: " ").map(Array.init), k = g.1
+        let c = F3(Float((k >> 16) & 255), Float((k >> 8) & 255), Float(k & 255)) / 255
+        func on(_ x: Int, _ y: Int) -> Bool { x >= 0 && y >= 0 && y < rows.count && x < rows[y].count && rows[y][x] == "#" }
+        return UIArt.paint(34, 34) { x, y in
+            let e = min(min(x, 33 - x), min(y, 33 - y)), cut = min(x, 33 - x) + min(y, 33 - y); if cut < 4 { return .zero }
+            if e == 0 || cut == 4 { return F4(0.05, 0.035, 0.06, 1) }
+            let px = x - 3, py = y - 3, inGlyph = px >= 0 && py >= 0 && on(px / 4, py / 4)
+            if inGlyph { let top = !on(px / 4, py / 4 - 1) && py % 4 == 0, q = c * (top ? 1.0 : 1.12 - 0.012 * Float(y)) + F3(repeating: top ? 0.22 : 0); return F4(min(1, q.x), min(1, q.y), min(1, q.z), 1) }
+            var near = false; for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] where px + dx >= 0 && py + dy >= 0 && on((px + dx) / 4, (py + dy) / 4) { near = true }
+            if near { return F4(c.x * 0.22, c.y * 0.22, c.z * 0.22, 1) }
+            let bevel: Float = e == 1 ? (y < 17 ? 1.5 : 0.7) : 1, s = UIArt.stone(x + 9, y + 5, base: F3(0.25, 0.22, 0.28), amount: 0.8) * bevel + c * 0.05
+            return F4(s.x, s.y, s.z, 1)
+        }
     }
 }

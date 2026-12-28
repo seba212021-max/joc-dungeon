@@ -1,6 +1,7 @@
 import SpriteKit
 import SwiftUI
 import VatraCore
+import VatraVoxel
 
 @main struct VatraWatchApp: App {
     @StateObject private var game = WatchGame()
@@ -16,90 +17,131 @@ struct WatchRoot: View {
     var body: some View {
         switch game.screen {
         case .menu: MenuView()
-        case .loading: VStack(spacing: 8) { VoxelLogo(unit: 5); Text("Se aprinde arena").font(.chunky(14)).foregroundStyle(.white.opacity(0.7)) }
+        case .loading: VStack(spacing: 8) { VoxelLogo(unit: 5); Text("Se aprinde arena").font(.chunky(14)).foregroundStyle(.white.opacity(0.85)) }.frame(maxWidth: .infinity, maxHeight: .infinity).background(WatchBackdrop())
         case .arena: ArenaView()
         case .result: ArenaResultView()
         }
     }
 }
 
+/// Fundalul comun: piatră închisă, cu lumina jarului de sus.
+struct WatchBackdrop: View { var body: some View { LinearGradient(colors: [Color(red: 0.24, green: 0.12, blue: 0.09), Color.ink, .black], startPoint: .top, endPoint: .bottom).ignoresSafeArea() } }
+
+/// Prima pagină încape întreagă pe orice ceas; restul e mai jos, pe a doua.
 struct MenuView: View {
     @EnvironmentObject var game: WatchGame
     var body: some View {
-        let s = game.view
         NavigationStack(path: $game.path) {
-            ScrollView {
-                VStack(spacing: 8) {
-                    HStack(spacing: 6) {
-                        Image(uiImage: IconCache.small(s.loadout)).resizable().scaledToFit().frame(width: 62, height: 62)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Nivel \(s.level)").font(.chunky(17, .black)).foregroundStyle(Color.ember)
-                            Text("Putere \(Int(s.loadout.power.rounded()))").font(.chunky(13))
-                            CoinLabel(s.coins, size: 14)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    Button { game.startArena() } label: { Text("Luptă").font(.chunky(20, .black)).frame(maxWidth: .infinity) }.buttonStyle(BlockButton(wide: true))
-                    Button { game.nextZone() } label: {
-                        HStack { VStack(alignment: .leading, spacing: 0) { Text(GameData.shared.zone(game.zone).name).font(.chunky(14)).lineLimit(1).minimumScaleFactor(0.7); if game.openZones.count > 1 { Text("Atinge pentru altă zonă").font(.chunky(10, .medium)).foregroundStyle(.white.opacity(0.6)) } }; Spacer(minLength: 0) }
-                            .padding(9).background(RoundedRectangle(cornerRadius: 9).fill(Color.slab))
-                    }.buttonStyle(.plain)
-                    if game.openDifficulties.count > 1 {
-                        Button { game.nextDifficulty() } label: { row("flame.fill", GameData.shared.difficulty(game.difficulty).name) }.buttonStyle(.plain).accessibilityHint("Schimbă dificultatea")
-                    }
-                    HStack {
-                        step("minus") { game.threat = max(1, game.threat - 1) }
-                        VStack(spacing: 0) { Text("\(game.threat)").font(.chunky(18, .black)); Text("Amenințare").font(.chunky(10, .medium)).foregroundStyle(.white.opacity(0.6)) }.frame(maxWidth: .infinity)
-                        step("plus") { game.threat = min(6, game.threat + 1) }
-                    }
-                    NavigationLink(value: WatchGame.Route.gear) { row("shield.fill", "Echipament") }.buttonStyle(.plain)
-                    Button { game.buyChest() } label: { HStack { row("shippingbox.fill", "Cufăr"); CoinLabel(game.chestPrice, size: 13).padding(.trailing, 9) }.background(RoundedRectangle(cornerRadius: 9).fill(Color.slab)) }.buttonStyle(.plain).opacity(s.coins < game.chestPrice ? 0.5 : 1)
-                    if let i = game.lastChest { HStack { ItemCell(item: i, size: 40); Text(i.name()).font(.chunky(12)).foregroundStyle(i.rarity.color); Spacer(minLength: 0) } }
-                    NavigationLink(value: WatchGame.Route.options) { row("gearshape.fill", "Opțiuni") }.buttonStyle(.plain)
-                    Text(game.unsent == 0 ? "Sincronizat cu telefonul" : "Așteaptă telefonul: \(game.unsent)").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
-                }.foregroundStyle(.white).padding(.horizontal, 4)
+            GeometryReader { g in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        main(g.size.height).frame(height: g.size.height)
+                        more.padding(.top, 6).padding(.bottom, 14)
+                    }.foregroundStyle(.white).padding(.horizontal, 5)
+                }.scrollIndicators(.hidden)
             }
-            .navigationTitle("Vatra")
+            .background(WatchBackdrop())
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: WatchGame.Route.self) { r in switch r { case .gear: GearView(); case .options: OptionsView() } }
         }
     }
-    private func step(_ s: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Image(systemName: s).font(.chunky(15)).frame(width: 46, height: 38).background(RoundedRectangle(cornerRadius: 8).fill(Color.edge)) }.buttonStyle(.plain).accessibilityLabel(s == "plus" ? "Mai greu" : "Mai ușor") }
-    private func row(_ i: String, _ t: String) -> some View { HStack(spacing: 8) { Image(systemName: i).foregroundStyle(Color.ember).frame(width: 22); Text(t).font(.chunky(15)); Spacer(minLength: 0) }.padding(10).background(RoundedRectangle(cornerRadius: 9).fill(Color.slab)) }
+    private func main(_ h: CGFloat) -> some View {
+        let s = game.view, gap: CGFloat = h < 175 ? 3 : 5, row: CGFloat = max(34, min(46, (h - 48 - gap * 3) / 3))
+        return VStack(spacing: gap) {
+            NavigationLink(value: WatchGame.Route.gear) {
+                HStack(spacing: 6) {
+                    Image(uiImage: IconCache.small(s.loadout)).resizable().scaledToFit().padding(3).frame(width: 46, height: 46).background(ArtFrame(.unique))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Nivel \(s.level)").font(.carved(15)).foregroundStyle(Color.gold)
+                        HStack(spacing: 7) { HStack(spacing: 2) { Symbol("sabie", 15); Text("\(Int(s.loadout.power.rounded()))").font(.chunky(13)) }; CoinLabel(s.coins, size: 13) }
+                    }.lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                }.frame(height: 48)
+            }.buttonStyle(CellButton()).accessibilityLabel("Echipament. Nivel \(s.level), putere \(Int(s.loadout.power.rounded())), monede \(s.coins)")
+            Button { game.startArena() } label: { HStack(spacing: 6) { Symbol("sabie", 24); Text("Luptă").font(.chunky(19, .black)) } .frame(maxWidth: .infinity, minHeight: row) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
+            stepper("stanga", "dreapta", row, "zona", { game.nextZone(-1) }, { game.nextZone() }, enabled: game.openZones.count > 1) {
+                Text(GameData.shared.zone(game.zone).name).font(.chunky(13)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.65)
+            }
+            stepper("jos", "sus", row, "amenințarea", { game.threat = max(1, game.threat - 1) }, { game.threat = min(6, game.threat + 1) }, enabled: true) {
+                VStack(spacing: 2) {
+                    HStack(spacing: 2) { ForEach(1...6, id: \.self) { k in Symbol("craniu", 13).saturation(k <= game.threat ? 1 : 0).opacity(k <= game.threat ? 1 : 0.3) } }
+                    Text("Amenințare \(game.threat)").font(.chunky(10, .semibold)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.8)
+                }
+            }
+        }
+    }
+    private var more: some View {
+        let s = game.view
+        return VStack(spacing: 6) {
+            if game.openDifficulties.count > 1 { Button { game.nextDifficulty() } label: { line("esenta", "Dificultate", GameData.shared.difficulty(game.difficulty).name) }.buttonStyle(CellButton()).accessibilityHint("Schimbă dificultatea") }
+            Button { game.buyChest() } label: { HStack(spacing: 6) { Symbol("moneda", 20); Text("Cufăr").font(.chunky(14)); Spacer(minLength: 0); CoinLabel(game.chestPrice, size: 13) }.padding(.horizontal, 11).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(.stone)) }.buttonStyle(CellButton()).opacity(s.coins < game.chestPrice ? 0.5 : 1)
+            if let i = game.lastChest { HStack(spacing: 6) { ItemCell(item: i, size: 40); Text(i.name()).font(.chunky(12)).foregroundStyle(i.rarity.color).lineLimit(2); Spacer(minLength: 0) } }
+            NavigationLink(value: WatchGame.Route.options) { line("rotita", "Opțiuni", "") }.buttonStyle(CellButton())
+            HStack(spacing: 5) { Symbol(game.unsent == 0 ? "bifa" : "ceas", 14); Text(game.unsent == 0 ? "Sincronizat cu telefonul" : "Așteaptă telefonul: \(game.unsent)").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.75)) }.lineLimit(2).multilineTextAlignment(.center)
+        }
+    }
+    private func stepper<L: View>(_ a: String, _ b: String, _ h: CGFloat, _ what: String, _ back: @escaping () -> Void, _ next: @escaping () -> Void, enabled: Bool, @ViewBuilder _ label: () -> L) -> some View {
+        HStack(spacing: 0) {
+            if enabled { arrow(a, h, "Înapoi, \(what)", back) }
+            label().frame(maxWidth: .infinity)
+            if enabled { arrow(b, h, "Înainte, \(what)", next) }
+        }.padding(.horizontal, 2).frame(height: h).background(ArtFrame(.plate))
+    }
+    private func arrow(_ s: String, _ h: CGFloat, _ l: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Symbol(s, 19).frame(width: 40, height: h).contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel(l) }
+    private func line(_ i: String, _ t: String, _ v: String) -> some View { HStack(spacing: 6) { Symbol(i, 20); Text(t).font(.chunky(14)); Spacer(minLength: 0); Text(v).font(.chunky(13)).foregroundStyle(Color.gold) }.lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 11).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(.stone)) }
+}
+struct WatchButton: ButtonStyle {
+    var kind = UIArt.Frame.stone, down = UIArt.Frame.stoneDown
+    func makeBody(configuration c: Configuration) -> some View { c.label.foregroundStyle(Color(red: 1, green: 0.97, blue: 0.9)).shadow(color: .black.opacity(0.8), radius: 0, x: 0, y: 1).background(ArtFrame(c.isPressed ? down : kind)).contentShape(Rectangle()).scaleEffect(c.isPressed ? 0.97 : 1) }
 }
 
+/// Echipamentul pe un singur ecran: locul sus, obiectul mare la mijloc, răsfoire cu săgețile sau coroana.
 struct GearView: View {
     @EnvironmentObject var game: WatchGame
     @State private var slot = Slot.melee
+    @State private var turn = 0.0
+    private var list: [Item] { game.view.inventory.filter { $0.definition().slot == slot }.sorted { ($0.power, $0.rarity) > ($1.power, $1.rarity) } }
     var body: some View {
-        let s = game.view, list = s.inventory.filter { $0.definition().slot == slot }.sorted { ($0.power, $0.rarity) > ($1.power, $1.rarity) }.prefix(12), on = s.equippedItem(slot)
-        ScrollView {
-            VStack(spacing: 7) {
-                HStack(spacing: 5) { ForEach(Slot.allCases, id: \.self) { x in let i = s.equippedItem(x); Button { slot = x } label: { ItemCell(item: i, size: 50, selected: x == slot) }.buttonStyle(.plain) } }
-                Text(on.name()).font(.chunky(13)).foregroundStyle(on.rarity.color).multilineTextAlignment(.center)
-                ForEach(Array(list)) { i in
-                    Button { game.equip(i) } label: {
-                        HStack(spacing: 7) {
-                            ItemCell(item: i, size: 42, equipped: i.id == on.id)
-                            VStack(alignment: .leading, spacing: 1) { Text(i.name()).font(.chunky(12)).foregroundStyle(i.rarity.color).lineLimit(2); Text(i.id == on.id ? "Echipat" : "Atinge ca să echipezi").font(.chunky(10, .medium)).foregroundStyle(.white.opacity(0.6)) }
-                            Spacer(minLength: 0)
-                        }.padding(5).background(RoundedRectangle(cornerRadius: 9).fill(Color.slab))
-                    }.buttonStyle(.plain)
+        let s = game.view, l = list, n = max(1, l.count), k = ((Int(turn.rounded()) % n) + n) % n, on = s.equippedItem(slot)
+        GeometryReader { g in
+            let cell = min(44, (g.size.width - 60) / 3), big = max(44, min(74, g.size.height - cell - 84))
+            VStack(spacing: 4) {
+                HStack(spacing: 4) { ForEach(Slot.allCases, id: \.self) { x in Button { slot = x; show(x) } label: { ItemCell(item: s.equippedItem(x), size: cell, selected: x == slot) }.buttonStyle(CellButton()) } }
+                if l.indices.contains(k) {
+                    let i = l[k], worn = i.id == on.id
+                    HStack(spacing: 2) {
+                        Button { turn -= 1 } label: { Symbol("stanga", 20).frame(width: 34, height: big).contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel("Obiectul dinainte")
+                        ItemCell(item: i, size: big, equipped: worn, fresh: false)
+                        Button { turn += 1 } label: { Symbol("dreapta", 20).frame(width: 34, height: big).contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel("Obiectul următor")
+                    }
+                    Text(i.name()).font(.chunky(13)).foregroundStyle(i.rarity.color).lineLimit(1).minimumScaleFactor(0.6)
+                    if worn { HStack(spacing: 4) { Symbol("bifa", 18); Text("Echipat").font(.chunky(14)).foregroundStyle(Color.leaf) }.frame(maxWidth: .infinity, minHeight: 38) }
+                    else { Button { game.equip(i) } label: { Text("Echipează").font(.chunky(15)).frame(maxWidth: .infinity, minHeight: 38) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
                 }
-                Text("Runele și relicvele se aleg pe telefon.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
-            }.foregroundStyle(.white).padding(.horizontal, 3)
-        }.navigationTitle("Echipament")
+            }.frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white).padding(.horizontal, 5)
+        }
+        .background(WatchBackdrop())
+        .focusable().digitalCrownRotation($turn, from: -200, through: 200, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
+        .onAppear { show(slot) }
     }
+    /// Pornește de la obiectul purtat.
+    private func show(_ s: Slot) { let on = game.view.equippedItem(s).id; turn = Double(game.view.inventory.filter { $0.definition().slot == s }.sorted { ($0.power, $0.rarity) > ($1.power, $1.rarity) }.firstIndex { $0.id == on } ?? 0) }
 }
 struct OptionsView: View {
     @EnvironmentObject var game: WatchGame
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 9) {
-                Toggle(isOn: $game.sound) { Text("Sunete").font(.chunky(15)) }.tint(.ember)
-                Text("Atinge un loc ca să mergi acolo sau trage cu degetul ca pe un joystick. Eroul atacă singur. Coroana alege acțiunea, butonul o pornește. Vibrația anunță o lovitură.").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.75))
-            }.foregroundStyle(.white).padding(.horizontal, 5)
-        }.navigationTitle("Opțiuni")
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(isOn: $game.sound) { HStack(spacing: 6) { Symbol("sunet", 20); Text("Sunete").font(.chunky(15)) } }.tint(.ember).padding(.horizontal, 10).padding(.vertical, 7).background(ArtFrame(.stone))
+                tip("rostogol", "Atinge un loc ca să mergi acolo sau trage ca pe un joystick.")
+                tip("sabie", "Eroul atacă singur.")
+                tip("rotita", "Coroana alege acțiunea, butonul o pornește.")
+                tip("vibratie", "Vibrația anunță o lovitură.")
+                Text("Runele și relicvele se aleg pe telefon.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.7))
+            }.foregroundStyle(.white).padding(.horizontal, 6).padding(.bottom, 12)
+        }.background(WatchBackdrop())
     }
+    private func tip(_ s: String, _ t: String) -> some View { HStack(alignment: .top, spacing: 6) { Symbol(s, 18); Text(t).font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.9)).fixedSize(horizontal: false, vertical: true) } }
 }
 
 struct ArenaView: View {
@@ -113,13 +155,13 @@ struct ArenaView: View {
             ZStack(alignment: .topLeading) {
                 if let s = game.scene { SpriteView(scene: s, preferredFramesPerSecond: 30).ignoresSafeArea().gesture(move(s, g.size)) }
                 HStack(spacing: 5) {
-                    Button { game.leaving = true } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .black)).frame(width: 30, height: 30).background(Circle().fill(.black.opacity(0.5))) }.buttonStyle(.plain).accessibilityLabel("Ieși din arenă")
+                    Button { game.leaving = true } label: { Symbol("inchide", 18).frame(width: 32, height: 32).background(ArtFrame(.stone)).frame(width: 40, height: 40).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Ieși din arenă")
                     VStack(alignment: .leading, spacing: 3) {
                         Meter(value: h.hp, accent: h.shield ? .sky : h.hp < 0.3 ? .blood : .leaf, height: 13)
-                        HStack(spacing: 3) { ForEach(0..<h.waves, id: \.self) { k in Rectangle().fill(k < h.wave ? Color.ember : .white.opacity(0.3)).frame(height: 3) } }
-                    }.frame(width: g.size.width * 0.4)
-                }.padding(.leading, 6).padding(.top, 4)
-                if let m = h.message { Text(m).font(.chunky(22, .black)).foregroundStyle(Color.ember).shadow(color: .black, radius: 3).frame(maxWidth: .infinity).padding(.top, g.size.height * 0.24).allowsHitTesting(false) }
+                        HStack(spacing: 3) { ForEach(0..<h.waves, id: \.self) { k in Rectangle().fill(k < h.wave ? Color.ember : .black.opacity(0.55)).frame(height: 4).overlay(Rectangle().stroke(.white.opacity(0.35), lineWidth: 0.5)) } }
+                    }.frame(width: g.size.width * 0.36)
+                }.padding(.leading, g.size.width * 0.06).padding(.top, g.size.width * 0.045) // departe de colțul rotunjit
+                if let m = h.message { CarvedTitle(m, 26).frame(maxWidth: .infinity).padding(.top, g.size.height * 0.24).allowsHitTesting(false) }
                 action(h, n).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(5)
             }
         }
@@ -133,13 +175,15 @@ struct ArenaView: View {
         .onChange(of: game.leaving) { _, l in if !l { focus = true } }
     }
     @ViewBuilder private func action(_ h: ArenaHUD, _ n: Int) -> some View {
-        let b = Button { game.scene?.fire = .some(game.actions[min(h.action, n - 1)]) } label: {
+        let a = min(h.action, n - 1), waiting = h.cooldown > 0.01, state: UIArt.DiscState = h.ready ? .ready : waiting ? .cooldown : .empty
+        let b = Button { game.scene?.fire = .some(game.actions[a]) } label: {
             ZStack {
-                Circle().fill(.black.opacity(0.62))
-                Image(uiImage: game.actionIcon).resizable().interpolation(h.action == 0 ? .none : .medium).scaledToFit().padding(h.action == 0 ? 19 : 9).opacity(h.ready ? 1 : 0.4)
-                Circle().trim(from: 0, to: 1 - h.cooldown).stroke(h.ready ? Color.ember : .white.opacity(0.5), style: .init(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90)).padding(2)
-            }.frame(width: 70, height: 70)
-                .overlay(alignment: .top) { HStack(spacing: 3) { ForEach(0..<n, id: \.self) { Circle().fill($0 == h.action ? Color.ember : .white.opacity(0.4)).frame(width: 5, height: 5) } }.offset(y: -9) }
+                Disc(radius: 34, accent: h.action == 0 ? .leaf : .arcane, state: state)
+                Image(uiImage: game.actionIcon).resizable().scaledToFit().frame(width: 42, height: 42).saturation(h.ready ? 1 : 0.3).opacity(h.ready ? 1 : 0.55)
+                if waiting { Circle().trim(from: 0, to: 1 - h.cooldown).stroke(Color.gold, style: .init(lineWidth: 3.5)).rotationEffect(.degrees(-90)).frame(width: 60, height: 60) }
+            }.frame(width: 70, height: 70).bump(h.ready, 1.12)
+                // rombul aprins arată acțiunea aleasă cu coroana
+                .overlay(alignment: .top) { HStack(spacing: 3) { ForEach(0..<n, id: \.self) { k in Rectangle().fill(k == h.action ? Color.ember : .black.opacity(0.6)).frame(width: 6, height: 6).overlay(Rectangle().stroke(Color.gold, lineWidth: 1)).rotationEffect(.degrees(45)) } }.offset(y: -8) }
                 .contentShape(Circle())
         }.buttonStyle(.plain).accessibilityLabel(h.action == 0 ? "Rostogolire" : "Relicvă")
         if #available(watchOS 11.0, *) { b.handGestureShortcut(.primaryAction) } else { b }
@@ -162,18 +206,18 @@ struct ArenaView: View {
 struct ArenaResultView: View {
     @EnvironmentObject var game: WatchGame
     var body: some View {
-        ScrollView {
+        GeometryReader { g in
             if let r = game.result {
-                VStack(spacing: 7) {
-                    Text(r.won ? "Victorie" : r.left ? "Ai ieșit" : "Ai căzut").font(.chunky(22, .black)).foregroundStyle(r.won || r.left ? Color.ember : .blood)
-                    HStack(spacing: 12) { Text("+\(r.xp) XP").font(.chunky(15)); CoinLabel(r.coins, size: 15) }
-                    Text("\(Ro.count(r.kills, "dușman", "dușmani")) în \(Int(r.time) / 60):\(String(format: "%02d", Int(r.time) % 60))").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.7))
-                    if !r.items.isEmpty || !r.relics.isEmpty { HStack(spacing: 5) { ForEach(r.relics.prefix(2), id: \.self) { RelicCell(id: $0, size: 46) }; ForEach(r.items.prefix(3)) { ItemCell(item: $0, size: 46) } } }
-                    if !r.won { Text("Ce ai câștigat rămâne la tine.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.6)) }
-                    Button("Încă o arenă") { game.startArena() }.buttonStyle(BlockButton(wide: true))
-                    Button("Meniu") { game.screen = .menu }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)).padding(.bottom, 6)
-                }.foregroundStyle(.white).padding(.horizontal, 5)
+                let small = g.size.height < 190
+                VStack(spacing: small ? 3 : 6) {
+                    CarvedTitle(r.won ? "Victorie" : r.left ? "Ai ieșit" : "Ai căzut", small ? 20 : 23, cold: !r.won && !r.left)
+                    HStack(spacing: 12) { HStack(spacing: 3) { Symbol("putere", 18); Text("+\(r.xp)").font(.chunky(14)) }; CoinLabel(r.coins, size: 14); HStack(spacing: 3) { Symbol("craniu", 18); Text("\(r.kills)").font(.chunky(14)) } }
+                    if !r.items.isEmpty || !r.relics.isEmpty { HStack(spacing: 5) { ForEach(r.relics.prefix(1), id: \.self) { RelicCell(id: $0, size: small ? 40 : 48) }; ForEach(r.items.prefix(3)) { ItemCell(item: $0, size: small ? 40 : 48, fresh: false) } } }
+                    else { Text("\(Ro.count(r.kills, "dușman", "dușmani")) în \(Int(r.time) / 60):\(String(format: "%02d", Int(r.time) % 60))").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.8)) }
+                    Button { game.startArena() } label: { Text("Încă o arenă").font(.chunky(16)).frame(maxWidth: .infinity, minHeight: 40) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
+                    Button { game.screen = .menu } label: { Text("Meniu").font(.chunky(15)).frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(WatchButton())
+                }.frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white).padding(.horizontal, 6)
             }
-        }
+        }.background(WatchBackdrop())
     }
 }

@@ -16,8 +16,8 @@
 - [x] E1. Lupta din Galerii și HUD-ul nou: în cod, previzualizate local; de confirmat pe capturile din CI
 - [ ] E2. Lume, materiale, lumină: scrise pentru toate zonele, de finisat după capturi
 - [ ] E3. Personaje, arme, VFX: scrise, de finisat după capturi
-- [ ] E4. Meniuri: componentele comune sunt noi; urmează inventarul cu erou 3D, fierarul, negustorul, harta ilustrată, titlul
-- [ ] E5. Ceasul
+- [ ] E4. Meniuri: toate rescrise (erou 3D, fierar cu forjare, negustor, harta adâncurilor, titlu, încărcare, setări, pauză, rezultat); de confirmat pe capturi
+- [ ] E5. Ceasul: arena, avertizările, meniul pe o pagină, echipamentul și rezultatul rescrise; de confirmat pe capturi
 - [ ] E6. Optimizare, comparația finală, build publicat
 
-Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-tool ui <dosar> <lățime> <înălțime> <dreapta> <jos>`.
+Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-tool ui <dosar> <lățime> <înălțime> <dreapta> <jos>`. Scenele din meniuri: `vatra-tool vitrina <dosar>`; harta: `vatra-tool harta <fișier> <lățime> <înălțime>`; arena de ceas: `vatra-tool watch <fișier> <zonă>`.

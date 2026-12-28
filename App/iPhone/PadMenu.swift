@@ -6,6 +6,8 @@ import UIKit
     static let shared = PadMenu()
     @Published private(set) var current: ObjectIdentifier?
     @Published private(set) var active = false
+    /// Vibrația scurtă de la orice atingere de buton.
+    var feedback: (() -> Void)?
     private let spots = NSHashTable<PadSpotView>.weakObjects()
 
     func add(_ v: PadSpotView) { spots.add(v) }
@@ -82,7 +84,7 @@ extension View {
 struct Button<Label: View>: View {
     private let action: () -> Void, label: Label
     init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) { self.action = action; self.label = label() }
-    var body: some View { SwiftUI.Button(action: action) { label }.padTarget(action) }
+    var body: some View { SwiftUI.Button(action: { PadMenu.shared.feedback?(); action() }) { label }.padTarget(action) }
 }
 extension Button where Label == Text {
     init(_ title: String, action: @escaping () -> Void) { self.init(action: action) { Text(title) } }

@@ -33,3 +33,6 @@
 | **Interfața e desenată din cod** (`UIArt`, `Symbols`): 1 pixel = 1 punct, aceeași piatră și bronz ca în lume | Un singur stil pe telefon și ceas, fără simboluri Apple și fără fișiere imagine |
 | **Așezarea butoanelor stă în pachet** (`HUDLayout`) | Un test verifică pe Linux că nu se ating și au minimum 44 pt, inclusiv pe iPhone SE |
 | **Shaderele se verifică pe Linux** cu `scripts/check-shaders.sh` | Prinde greșelile de tip în secunde, nu după o oră de CI |
+| **Scena din meniuri** (`Showcase`) trece prin același motor ca jocul | Eroul de pe piedestal, fierarul și negustorul au aceeași lumină și aceleași materiale; lumea nu se mai desenează cât e deschis meniul |
+| **Avertizările de pe ceas** se desenează cu funcția shaderului de pe telefon (`Sprites.telegraph`), în 8 trepte de umplere păstrate în memorie | Același simbol pe ambele ecrane; fiecare treaptă se calculează o singură dată |
+| **Podeaua arenei de pe ceas are contrast redus**, iar camera nu iese din fundal | Personajele ies în față; nu mai apare banda goală de jos |

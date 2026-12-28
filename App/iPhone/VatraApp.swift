@@ -57,14 +57,15 @@ struct RootView: View {
     }
     @ViewBuilder private var content: some View {
         switch game.screen {
-        case .title: TitleView().transition(.opacity)
+        case .title: TitleView().padding(.horizontal, Style.side).transition(.opacity)
         case .loading: LoadingView().transition(.opacity)
         case .result: ResultView().transition(.opacity)
         case .playing: if game.panel == nil { HUDView() }
         }
         if let p = game.panel {
             ZStack {
-                Color.black.opacity(p == .pause ? 0.55 : 0.72).ignoresSafeArea()
+                if [.inventory, .smith, .merchant].contains(p) { LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .leading, endPoint: .trailing).ignoresSafeArea().allowsHitTesting(false) }
+                else { Color.black.opacity(p == .pause ? 0.5 : 0.66).ignoresSafeArea() }
                 switch p {
                 case .inventory: InventoryView(smith: false)
                 case .smith: InventoryView(smith: true)
@@ -73,7 +74,7 @@ struct RootView: View {
                 case .settings: SettingsView()
                 case .pause: PauseView()
                 }
-            }.environment(\.padLayer, 1).transition(.opacity)
+            }.padding(.horizontal, Style.side).environment(\.padLayer, 1).transition(.opacity.combined(with: .scale(scale: 0.985)))
         }
     }
 }

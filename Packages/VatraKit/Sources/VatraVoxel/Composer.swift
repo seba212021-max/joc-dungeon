@@ -34,6 +34,9 @@ public final class SceneComposer {
     public var framing = SIMD2<Float>(0, 0)
     /// Câte zone au fost terminate: tabăra crește odată cu ele.
     public var campStage = 0
+    /// Când e pusă, cadrul arată alcovul din meniuri în locul lumii.
+    public var showcase: Showcase?
+    var forgeT: Float = -1, forgeHits = 0
 
     public init(_ s: GameSim) { theme = Theme.of(s.dungeon.zone); rebuild(s); focus = w3(s.hero.pos); heroPrev = s.hero.pos; buckets = Array(repeating: [], count: lib.meshes.count) }
     private var builtTiles: [Tile] = []
@@ -145,10 +148,9 @@ public final class SceneComposer {
     }
 
     // MARK: Avans în timp
-    public func update(_ dt64: Double, _ s: GameSim) {
-        let dt = Float(dt64)
+    /// Ceasul și particulele, comune jocului și scenei din meniuri.
+    func advance(_ dt: Float) {
         time += dt
-        if s.dungeon.version != worldVersion { rebuild(s) }
         for i in particles.indices.reversed() {
             var q = particles[i]
             q.life -= dt; if q.life <= 0 { particles.swapAt(i, particles.count - 1); particles.removeLast(); continue }
@@ -156,6 +158,11 @@ public final class SceneComposer {
             if q.p.y < 0.04 && q.gravity > 0 { q.p.y = 0.04; q.v = F3(q.v.x * 0.6, abs(q.v.y) * 0.35, q.v.z * 0.6) }
             particles[i] = q
         }
+    }
+    public func update(_ dt64: Double, _ s: GameSim) {
+        let dt = Float(dt64)
+        advance(dt)
+        if s.dungeon.version != worldVersion { rebuild(s) }
         func tick<T>(_ a: inout [T], _ f: (inout T) -> Bool) { for i in a.indices.reversed() where !f(&a[i]) { a.remove(at: i) } }
         tick(&slashes) { $0.t += dt; $0.pos = s.hero.pos; return $0.t < $0.dur * 0.95 }
         tick(&rings) { $0.t += dt; return $0.t < $0.dur }; tick(&bolts) { $0.t += dt; return $0.t < $0.dur }; tick(&flashes) { $0.t += dt; return $0.t < $0.dur }
@@ -220,6 +227,7 @@ public final class SceneComposer {
 
     // MARK: Compunerea cadrului
     public func frame(_ s: GameSim, aspect: Float) -> RenderFrame {
+        if let showcase { return showcaseFrame(showcase, aspect: aspect) }
         for i in buckets.indices { buckets[i].removeAll(keepingCapacity: true) }
         ghosts.removeAll(keepingCapacity: true); outlines.removeAll(keepingCapacity: true)
         var lights: [PointLight] = [], blend: [FXVertex] = [], add: [FXVertex] = []
@@ -577,7 +585,7 @@ public final class SceneComposer {
     func tri(_ o: inout [FXVertex], _ a: F3, _ b: F3, _ c: F3, _ k: F4) { o += [FXVertex(a, k), FXVertex(b, k), FXVertex(c, k)] }
     private func quad(_ o: inout [FXVertex], _ a: F3, _ b: F3, _ c: F3, _ d: F3, _ k: F4) { o += [FXVertex(a, k), FXVertex(b, k), FXVertex(c, k), FXVertex(a, k), FXVertex(c, k), FXVertex(d, k)] }
     func band(_ o: inout [FXVertex], _ a: F3, _ b: F3, _ n: F3, _ k: F4) { let v = [FXVertex(a - n, k, 0, -1, kind: 2), FXVertex(b - n, k, 1, -1, kind: 2), FXVertex(b + n, k, 1, 1, kind: 2), FXVertex(a + n, k, 0, 1, kind: 2)]; o += [v[0], v[1], v[2], v[0], v[2], v[3]] }
-    private func disc(_ o: inout [FXVertex], _ p: F3, _ r: Float, _ k: F4, hard: Float = 0, billboard: (F3, F3)? = nil) { let x = (billboard?.0 ?? F3(1, 0, 0)) * r, z = (billboard?.1 ?? F3(0, 0, 1)) * r; let v = [FXVertex(p - x - z, k, -1, -1, kind: 1, z: hard), FXVertex(p + x - z, k, 1, -1, kind: 1, z: hard), FXVertex(p + x + z, k, 1, 1, kind: 1, z: hard), FXVertex(p - x + z, k, -1, 1, kind: 1, z: hard)]; o += [v[0], v[1], v[2], v[0], v[2], v[3]] }
+    func disc(_ o: inout [FXVertex], _ p: F3, _ r: Float, _ k: F4, hard: Float = 0, billboard: (F3, F3)? = nil) { let x = (billboard?.0 ?? F3(1, 0, 0)) * r, z = (billboard?.1 ?? F3(0, 0, 1)) * r; let v = [FXVertex(p - x - z, k, -1, -1, kind: 1, z: hard), FXVertex(p + x - z, k, 1, -1, kind: 1, z: hard), FXVertex(p + x + z, k, 1, 1, kind: 1, z: hard), FXVertex(p - x + z, k, -1, 1, kind: 1, z: hard)]; o += [v[0], v[1], v[2], v[0], v[2], v[3]] }
     func ringFlat(_ o: inout [FXVertex], _ p: F3, _ r: Float, _ w: Float, _ k: F4) { arc(&o, p, r, w, 0, 6.2832, k) }
     private func arc(_ o: inout [FXVertex], _ p: F3, _ r: Float, _ w: Float, _ a0: Float, _ sweep: Float, _ k: F4) {
         let n = max(6, Int(abs(sweep) / 6.2832 * 32))

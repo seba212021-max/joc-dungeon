@@ -73,7 +73,7 @@ final class Renderer {
                     p.withUnsafeBytes { t.replace(region: MTLRegionMake2D(0, 0, w, w), mipmapLevel: m, slice: k, withBytes: $0.baseAddress!, bytesPerRow: w * 4, bytesPerImage: w * w * 4) }
                     guard w > 1 else { break }
                     let h = w / 2; var o = [UInt8](repeating: 0, count: h * h * 4)
-                    for y in 0..<h { for x in 0..<h { for c in 0..<4 { let a = ((y * 2) * w + x * 2) * 4 + c, b = a + w * 4; o[(y * h + x) * 4 + c] = UInt8((Int(p[a]) + Int(p[a + 4]) + Int(p[b]) + Int(p[b + 4]) + 2) / 4) } } }
+                    for y in 0..<h { for x in 0..<h { for c in 0..<4 { let a: Int = (y * 2 * w + x * 2) * 4 + c, b: Int = a + w * 4; var s: Int = Int(p[a]); s += Int(p[a + 4]); s += Int(p[b]); s += Int(p[b + 4]); o[(y * h + x) * 4 + c] = UInt8((s + 2) / 4) } } }
                     p = o; w = h
                 }
             }

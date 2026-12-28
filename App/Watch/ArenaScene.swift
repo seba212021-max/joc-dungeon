@@ -5,9 +5,11 @@ import VatraVoxel
 /// Imaginile arenei: fundalul randat o singură dată și sprite-urile, pregătite în fundal.
 final class ArenaArt: @unchecked Sendable {
     static let pixels: Float = 50, points = 25.0 // pixeli și puncte per unitate de lume
-    struct Key: Hashable { var id: String, dir: Int, pose: SpritePose }
+    struct Key: Hashable { var id: String, dir: Int, pose: SpritePose, elite = false }
+    private struct Mark: Hashable { var shape: String, angle: Int, fill: Int, style: Int }
     let background: SKTexture, size: CGSize, center: Vec2
     private var cache: [Key: SKTexture] = [:]
+    private var marks: [Mark: SKTexture] = [:]
     private let lock = NSLock(), loadout: Loadout
 
     init(_ m: MissionConfig, _ l: Loadout, warm: Bool = true) {
@@ -32,9 +34,25 @@ final class ArenaArt: @unchecked Sendable {
     func texture(_ k: Key) -> SKTexture {
         lock.lock(); if let t = cache[k] { lock.unlock(); return t }; lock.unlock()
         let n = Int(Self.pixels * Sprites.span)
-        let t = Self.texture(k.id.isEmpty ? Sprites.hero(loadout, dir: k.dir, pose: k.pose, size: n) : Sprites.enemy(k.id, dir: k.dir, pose: k.pose, size: n))
+        let t = Self.texture(k.id.isEmpty ? Sprites.hero(loadout, dir: k.dir, pose: k.pose, size: n) : Sprites.enemy(k.id, dir: k.dir, pose: k.pose, size: n, elite: k.elite))
         lock.lock(); cache[k] = t; lock.unlock()
         return t
+    }
+    /// Umplerea unui semn de avertizare are atâtea trepte; fiecare se desenează o singură dată.
+    static let steps = 8
+    /// Semnul de pe telefon, la o treaptă de umplere. Unghiurile se rotunjesc la 3 grade, ca imaginile să se refolosească.
+    func mark(_ s: TelegraphShape, _ angle: Double, _ fill: Double, _ style: Int) -> SKTexture {
+        let deg: Int, name: String
+        switch s {
+        case .circle(let r): deg = 0; name = "o\(Int(r * 20))"
+        case .cone(let r, let a): deg = Int((angle * 60 / .pi).rounded()); name = "c\(Int(r * 20))-\(Int(a * 50))"
+        case .rect(let l, let w): deg = Int((angle * 60 / .pi).rounded()); name = "r\(Int(l * 20))-\(Int(w * 20))"
+        }
+        let step = min(Self.steps, max(0, Int((fill * Double(Self.steps)).rounded()))), key = Mark(shape: name, angle: deg, fill: step, style: style)
+        if let t = marks[key] { return t }
+        if marks.count > 160 { marks.removeAll() }
+        let t = Self.texture(Sprites.telegraph(s, angle: Double(deg) * .pi / 60, fill: Float(step) / Float(Self.steps), style: style, pixelsPerUnit: Float(Self.points)))
+        marks[key] = t; return t
     }
 }
 private func color(_ f: F3, _ a: CGFloat = 1) -> SKColor { SKColor(red: CGFloat(min(1, f.x)), green: CGFloat(min(1, f.y)), blue: CGFloat(min(1, f.z)), alpha: a) }
@@ -51,7 +69,7 @@ final class ArenaScene: SKScene {
     private var last = 0.0, walk = 0.0, hudT = 0.0, shake = 0.0, frames = 0
     private let hero = SKSpriteNode(), heroShadow = ArenaScene.shadow(0.42)
     private var bodies: [Int: (node: SKSpriteNode, shadow: SKNode, bar: SKSpriteNode, walk: Double)] = [:]
-    private var dyn: [Int: SKNode] = [:], marks: [Int: (outer: SKShapeNode, inner: SKShapeNode)] = [:], beams: [SKShapeNode] = []
+    private var dyn: [Int: SKNode] = [:], marks: [Int: SKSpriteNode] = [:], beams: [SKShapeNode] = []
     private var cubes = 0, labels = 0
 
     init(sim: GameSim, art: ArenaArt) {
@@ -86,7 +104,7 @@ final class ArenaScene: SKScene {
 
     // MARK: Cadru
     override func update(_ now: TimeInterval) {
-        if frozen { frames += 1; if frames < 4 { eye.position = at(sim.hero.pos); draw(0); MainActor.assumeIsolated { hud(1) } }; return }
+        if frozen { frames += 1; if frames < 4 { eye.position = hold(at(sim.hero.pos)); draw(0); MainActor.assumeIsolated { hud(1) } }; return }
         guard !asleep else { return }
         let dt = last == 0 ? 1.0 / 30 : min(0.07, now - last); last = now
         var i = Input()
@@ -133,12 +151,12 @@ final class ArenaScene: SKScene {
             var b = bodies[e.id]!
             let v = e.vel.length; if v > 0.2 { b.walk += dt * v * 0.55; bodies[e.id]!.walk = b.walk }
             let p: SpritePose = e.state == .windup ? .windup : e.state == .act ? .strike : v > 0.2 ? .walk(Int(b.walk * 4) % 4) : .walk(0)
-            b.node.texture = art.texture(.init(id: e.def.id, dir: Sprites.direction(e.facing), pose: p))
+            b.node.texture = art.texture(.init(id: e.def.id, dir: Sprites.direction(e.facing), pose: p, elite: e.elite != nil))
             let side = Double(Sprites.span) * ArenaArt.points * e.scale; b.node.size = CGSize(width: side, height: side)
             let lift = e.flying ? 0.55 + sin(sim.time * 3 + Double(e.id)) * 0.12 : 0
             b.node.position = at(e.pos, 0.62 * e.scale + lift); b.node.zPosition = depth(e.pos); b.shadow.position = at(e.pos)
             b.node.isHidden = e.state == .burrowed; b.shadow.alpha = e.state == .burrowed ? 0.5 : 1; b.node.alpha = e.state == .spawning ? 0.5 : 1
-            let tint: (SKColor, CGFloat) = e.flash > 0 ? (.white, 0.75) : e.freezeT > 0 || e.frostT > 0 ? (.cyan, 0.45) : e.burnT > 0 ? (.orange, 0.4) : e.poisonT > 0 ? (.green, 0.35) : (.white, 0)
+            let tint: (SKColor, CGFloat) = e.flash > 0 ? (.white, 0.45) : e.freezeT > 0 || e.frostT > 0 ? (.cyan, 0.45) : e.burnT > 0 ? (.orange, 0.4) : e.poisonT > 0 ? (.green, 0.35) : (.white, 0)
             b.node.color = tint.0; b.node.colorBlendFactor = tint.1
             b.bar.isHidden = e.hp >= e.maxHP; b.bar.xScale = max(0.02, e.hp / e.maxHP); let q = at(e.pos, 1.55 * e.scale + lift); b.bar.position = CGPoint(x: q.x - 11, y: q.y)
         }
@@ -147,14 +165,13 @@ final class ArenaScene: SKScene {
         var t = Set<Int>()
         for x in sim.telegraphs where !x.peaceful {
             t.insert(x.id)
-            if marks[x.id] == nil {
-                let o = SKShapeNode(path: Self.shape(x.shape, x.angle, 1)), i = SKShapeNode(path: Self.shape(x.shape, x.angle, 1)), c = x.hitsEnemies ? SKColor.cyan : x.harmless ? SKColor(red: 1, green: 0.62, blue: 0.15, alpha: 1) : .red
-                o.fillColor = c.withAlphaComponent(0.2); o.strokeColor = c.withAlphaComponent(0.95); o.lineWidth = 1.5; i.fillColor = c.withAlphaComponent(0.45); i.strokeColor = .clear
-                for n in [o, i] { n.zPosition = 3; world.addChild(n) }; marks[x.id] = (o, i)
-            }
-            let m = marks[x.id]!, p = at(x.pos); m.outer.position = p; m.inner.position = p; m.inner.setScale(CGFloat(max(0.02, min(1, x.t / max(0.05, x.duration)))))
+            let m: SKSpriteNode
+            if let old = marks[x.id] { m = old } else { m = SKSpriteNode(); m.zPosition = 3; world.addChild(m); marks[x.id] = m }
+            let tex = art.mark(x.shape, x.angle, x.t / max(0.05, x.duration), x.hitsEnemies ? 1 : x.harmless ? 2 : 0)
+            if m.texture !== tex { m.texture = tex; m.size = tex.size() }
+            m.position = at(x.pos)
         }
-        for (id, m) in marks where !t.contains(id) { m.outer.removeFromParent(); m.inner.removeFromParent(); marks[id] = nil }
+        for (id, m) in marks where !t.contains(id) { m.removeFromParent(); marks[id] = nil }
         // proiectile, bălți, pradă, spirite
         var d = Set<Int>()
         func node(_ id: Int, _ make: () -> SKNode) -> SKNode { d.insert(id); if let n = dyn[id] { return n }; let n = make(); dyn[id] = n; world.addChild(n); return n }
@@ -172,7 +189,13 @@ final class ArenaScene: SKScene {
         // camera urmărește eroul
         shake = max(0, shake - dt * 5)
         let g = at(h.pos, 0.3), k = CGFloat(min(1, dt * 7)), j = CGFloat(shake) * 3
-        eye.position = CGPoint(x: eye.position.x + (g.x - eye.position.x) * k + CGFloat.random(in: -1...1) * j, y: eye.position.y + (g.y - eye.position.y) * k + CGFloat.random(in: -1...1) * j)
+        eye.position = hold(CGPoint(x: eye.position.x + (g.x - eye.position.x) * k + CGFloat.random(in: -1...1) * j, y: eye.position.y + (g.y - eye.position.y) * k + CGFloat.random(in: -1...1) * j))
+    }
+
+    /// Camera nu iese din fundal: scena umple tot ecranul, până în colțuri.
+    private func hold(_ p: CGPoint) -> CGPoint {
+        let c = at(art.center), x = max(0, (art.size.width - size.width) / 2 - 2), y = max(0, (art.size.height - size.height) / 2 - 2)
+        return CGPoint(x: min(c.x + x, max(c.x - x, p.x)), y: min(c.y + y, max(c.y - y, p.y)))
     }
 
     // MARK: Efecte
@@ -219,7 +242,9 @@ final class ArenaScene: SKScene {
         switch e {
         case .swing(_, _, let a, let r, let arc, let dur):
             let n = 12, out = (0...n).map { Vec2.fromAngle(a - arc / 2 + arc * Double($0) / Double(n)) }
-            let s = SKShapeNode(path: Self.path(out.map { $0 * r } + out.reversed().map { $0 * (r * 0.62) })); s.fillColor = SKColor(red: 1, green: 0.9, blue: 0.65, alpha: 0.6); s.strokeColor = .clear; s.blendMode = .add; s.position = at(sim.hero.pos, 0.6); s.zPosition = 250; world.addChild(s)
+            let s = SKShapeNode(path: Self.path(out.map { $0 * r } + out.reversed().map { $0 * (r * 0.62) })); let rare = sim.loadout.melee.rarity, c = rare == .unic ? SKColor(red: 1, green: 0.55, blue: 0.2, alpha: 0.65) : rare == .rar ? SKColor(red: 0.4, green: 0.72, blue: 1, alpha: 0.65) : SKColor(red: 1, green: 0.86, blue: 0.6, alpha: 0.6)
+            s.fillColor = c; s.strokeColor = .clear; s.blendMode = .add; s.position = at(sim.hero.pos, 0.6); s.zPosition = 250; world.addChild(s)
+            let rim = SKShapeNode(path: Self.path(out.map { $0 * r } + out.reversed().map { $0 * (r * 0.9) })); rim.fillColor = SKColor(red: 1, green: 0.97, blue: 0.88, alpha: 0.9); rim.strokeColor = .clear; rim.blendMode = .add; s.addChild(rim)
             s.run(.sequence([.wait(forDuration: dur * 0.25), .fadeOut(withDuration: 0.16), .removeFromParent()]))
         case .hit(_, let p, let v, let crit, let el, let heavy): number(p, v, crit ? .yellow : el == .physical ? .white : color(elementColor(el)), crit ? 15 : 11); burst(p, color(elementColor(el)), heavy ? 6 : 3); if crit { shake = max(shake, 0.4) }
         case .heroHit(let p, let v): number(p, v, SKColor(red: 1, green: 0.35, blue: 0.3, alpha: 1), 14); burst(p, .red, 6); shake = 1

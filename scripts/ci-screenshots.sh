@@ -42,7 +42,7 @@ watch() {
   local id=ro.vatra.joc.watchkitapp; start "$W" ceas
   LIM=180 sim install "$W" "$DD/Build/Products/Release-watchsimulator/VatraWatch.app"; say "Ceas: instalat"
   LIM=120 sim launch "$W" $id -demo meniu >/dev/null || say "prima lansare pe ceas a expirat"; sleep 15
-  for d in 1-meniu:meniu 2-arena:arena 3-echipament:echipament 4-rezultat:rezultat 5-arena-bolta:arena2; do
+  for d in 1-meniu:meniu 2-arena:arena 3-echipament:echipament 4-rezultat:rezultat 5-arena-bolta:arena2 6-arena-forja:arena3 7-optiuni:optiuni; do
     sim launch --terminate-running-process "$W" $id -demo "${d#*:}" >/dev/null || say "lansarea ${d%%:*} a eșuat"; sleep 7
     shot "$W" "$OUT/ceas-${d%%:*}.png"; say "Ceas: ${d%%:*}"
   done
@@ -55,7 +55,7 @@ small() {
   start "$S" "iPhone SE"
   LIM=180 sim install "$S" "$DD/Build/Products/Release-iphonesimulator/Vatra.app"
   LIM=120 sim launch "$S" $id -demo titlu >/dev/null || true; sleep 10
-  for n in tabara boss inventar harta negustor; do
+  for n in tabara boss inventar fierar harta negustor setari rezultat; do
     sim launch --terminate-running-process "$S" $id -demo $n >/dev/null || say "lansarea se-$n a eșuat"; sleep 4
     shot "$S" "$OUT/se-$n.png"; say "SE: $n"
   done
@@ -71,5 +71,5 @@ for f in "$OUT"/iphone-*.png "$OUT"/se-*.png; do
   sips -Z 1600 "$f" >/dev/null
 done
 N=$(ls "$OUT"/iphone-*.png "$OUT"/ceas-*.png | wc -l | tr -d ' '); say "$N capturi"
-[ "$N" -eq 33 ] || { echo "Lipsesc capturi: $N din 33"; R=1; }
+[ "$N" -eq 35 ] || { echo "Lipsesc capturi: $N din 35"; R=1; }
 exit $R

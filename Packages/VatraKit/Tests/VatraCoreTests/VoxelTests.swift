@@ -39,6 +39,24 @@ final class VoxelTests: XCTestCase {
     func testWorldMeshCoversEveryZone() {
         for z in GameData.shared.zones { let d = Dungeon.generate(MissionConfig(zone: z.id, difficulty: "scanteie", threat: 1, seed: 5)); let n = WorldMesher(d).build().reduce(0) { $0 + $1.mesh.indices.count / 3 }; XCTAssertGreaterThan(n, 5000); XCTAssertLessThan(n, 210_000) }
     }
+    /// Scenele din spatele meniurilor, harta și semnele de pe ceas se desenează pentru fiecare obiect și fiecare formă.
+    func testMenuScenes() {
+        let (s, c) = Demo.scene("tabara")
+        for d in GameData.shared.items {
+            c.showcase = Showcase(kind: d.slot == .armor ? .merchant : .smith, loadout: s.loadout, item: Item(id: "x", def: d.id, rarity: .unic, power: 5))
+            let f = c.frame(s, aspect: 2)
+            XCTAssertGreaterThan(f.instanceCount, 8, d.id); XCTAssertTrue(f.chunks.isEmpty); XCTAssertLessThanOrEqual(f.lights.count, c.quality.lights)
+        }
+        c.showcase = Showcase(kind: .smith, loadout: s.loadout, item: s.loadout.melee); c.startForging()
+        for _ in 0..<120 { c.updateShowcase(1.0 / 60) }
+        XCTAssertEqual(c.forgeHits, 3); XCTAssertLessThan(c.forgeT, 0)
+        c.showcase = nil; XCTAssertFalse(c.frame(s, aspect: 2).chunks.isEmpty)
+        XCTAssertEqual(DepthMap.zones, GameData.shared.zones.map(\.id)); XCTAssertEqual(DepthMap.nodes.count, DepthMap.zones.count)
+        for shape in [TelegraphShape.circle(2), .cone(radius: 3, angle: 1.2), .rect(length: 5, width: 1)] {
+            func ink(_ f: Float) -> Int { let b = Sprites.telegraph(shape, angle: 0.7, fill: f, style: 0, pixelsPerUnit: 25); return stride(from: 3, to: b.data.count, by: 4).reduce(0) { $0 + Int(b.data[$1]) } }
+            XCTAssertGreaterThan(ink(0), 0); XCTAssertGreaterThan(ink(1), ink(0), "semnul se umple")
+        }
+    }
     /// Interfața: fiecare simbol există, ramele au mijlocul care se repetă, butoanele încap și nu se ating între ele.
     func testInterfaceArt() {
         for s in Icons.symbolIDs { XCTAssertNotNil(ModelLibrary.shared.models["s_" + s], s) }
