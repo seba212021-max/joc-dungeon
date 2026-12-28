@@ -56,7 +56,9 @@ jobs:
           xcodebuild -project App/Vatra.xcodeproj -scheme Vatra -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/dev CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build-dev.log | grep -E 'error:|BUILD|\*\*' || { tail -60 build-dev.log; exit 1; }
           mkdir -p build/ipa/Payload && cp -R build/dev/Build/Products/Release-iphoneos/Vatra.app build/ipa/Payload/
           (cd build/ipa && zip -qry ../../JocDungeon.ipa Payload)
-          unzip -l JocDungeon.ipa | grep -q 'Payload/Vatra.app/Watch/VatraWatch.app/VatraWatch' && echo 'Folderul Watch este în IPA.'
+          unzip -l JocDungeon.ipa > ipa.txt
+          grep 'Payload/Vatra.app/Watch/VatraWatch.app/VatraWatch$' ipa.txt || { echo 'Aplicația de ceas lipsește din IPA'; cat ipa.txt; exit 1; }
+          file build/ipa/Payload/Vatra.app/Vatra build/ipa/Payload/Vatra.app/Watch/VatraWatch.app/VatraWatch
           shasum -a 256 JocDungeon.ipa | tee JocDungeon.ipa.sha256
       - uses: actions/upload-artifact@v4
         with: { name: ipa, path: 'JocDungeon.ipa*' }
