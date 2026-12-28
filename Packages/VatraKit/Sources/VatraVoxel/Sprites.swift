@@ -34,21 +34,30 @@ public enum Sprites {
     public static let span: Float = 2.3 // câte unități de lume acoperă un sprite de dușman
     public static let heroSpan: Float = 4.8 // eroul are nevoie de loc pentru arma ridicată
 
-    public static func enemy(_ id: String, dir: Int, pose: SpritePose, size: Int, elite: Bool = false) -> Bitmap {
+    /// Locul de care are nevoie un model: boșii și dușmanii înalți primesc imagini mai mari. `center` = înălțimea mijlocului imaginii.
+    public static func frame(_ id: String) -> (span: Float, center: Float) {
+        let m = ModelLibrary.shared.model(id), h = m.height
+        if GameData.shared.boss(id) != nil { return (h * 1.7, h * 0.46) }
+        return h > 1.6 ? (h * 1.55, h * 0.48) : (span, 0.62)
+    }
+    public static func enemy(_ id: String, dir: Int, pose: SpritePose, size: Int, elite: Bool = false, phase: Int = 0) -> Bitmap {
         let lib = ModelLibrary.shared, m = lib.model(id), root = Affine.rotY(angle(dir))
         var p = pose.pose; p.style = "sword"
         let s = Animator.solve(m, root: root, p)
-        // doar piesele primei faze, cu lumina rece a dușmanilor pe margini
-        let on = m.parts.indices.filter { m.parts[$0].from <= 0 && 0 <= m.parts[$0].to }
+        // doar piesele fazei, cu lumina rece a dușmanilor pe margini
+        let on = m.parts.indices.filter { m.parts[$0].from <= phase && phase <= m.parts[$0].to }
         var ids = on.map { m.parts[$0].mesh }, l = on.map { Instance(s.parts[$0]) }
         func add(_ n: String, _ t: Affine) { ids.append(lib.mesh(n)); l.append(Instance(t)) }
         switch id {
         case "pandar", "vanatoare": add("w_bow", s.offhand * .rotX(1.4))
         case "scufar": add("scut", root * .move(0.1, 0.72, 0.42)); add("w_spear", s.hand * .rotX(1.5) * .scale(0.85))
         case "cioplitor": add("w_pick", s.hand * .rotX(1.0))
+        case "ocnasul": add("w_boss_pick", s.hand * .rotX(0.9))
+        case "mesterul": add("w_boss_hammer", s.hand * .rotX(0.9))
         default: break
         }
-        return Icons.outlined(draw(l, ids, size), width: max(1, size / 60), color: elite ? (255, 206, 92) : (255, 116, 96))
+        let f = frame(id)
+        return Icons.outlined(draw(l, ids, size, f.span, f.center), width: max(1, Int(Float(size) / 60 * Self.span / f.span)), color: elite ? (255, 206, 92) : (255, 116, 96))
     }
     public static func hero(_ l: Loadout, dir: Int, pose: SpritePose, size: Int) -> Bitmap {
         let lib = ModelLibrary.shared, m = lib.model("hero_" + l.armor.definition().style)
@@ -67,7 +76,7 @@ public enum Sprites {
     /// Direcția privirii: 0 = +x în lume, apoi din 45 în 45 de grade.
     public static func direction(_ a: Double) -> Int { ((Int((a / (.pi / 4)).rounded()) % 8) + 8) % 8 }
     static func angle(_ d: Int) -> Float { yaw(Double(d) * .pi / 4) }
-    static func draw(_ l: [Instance], _ ids: [Int], _ size: Int, _ span: Float = span) -> Bitmap { Icons.render(l, meshes: ids, size: size, center: F3(0, 0.62, 0), span: span, dir: Iso.dir, supersample: 1) }
+    static func draw(_ l: [Instance], _ ids: [Int], _ size: Int, _ span: Float = span, _ mid: Float = 0.62) -> Bitmap { Icons.render(l, meshes: ids, size: size, center: F3(0, mid, 0), span: span, dir: Iso.dir, supersample: 1) }
 
     /// Fundalul arenei, randat o singură dată. `center` = punctul din lume aflat în mijlocul imaginii.
     public static func arena(_ d: Dungeon, pixelsPerUnit k: Float, margin: Float = 3) -> (image: Bitmap, center: Vec2) {

@@ -73,11 +73,11 @@ struct ResultView: View {
         ZStack {
             LinearGradient(colors: [.black.opacity(0.45), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             if let r = game.result {
-                let good = r.victory || r.left || r.tutorial, loot = r.items.count + r.relics.count
+                let good = r.victory || r.left || r.tutorial || r.record, loot = r.items.count + r.relics.count
                 VStack(spacing: 9) {
-                    CarvedTitle(r.tutorial ? "Ești gata de drum" : r.victory ? "Vatra arde din nou" : r.left ? "Înapoi la suprafață" : "Jarul s-a stins", 32, cold: !good)
+                    CarvedTitle(r.title, 32, cold: !good)
                     RuneDivider()
-                    Text(r.tutorial ? "Tabăra te așteaptă: hartă, fierar, negustor." : r.victory ? GameData.shared.zone(r.mission.zone).name : "Tot ce ai adunat rămâne la tine.").font(.chunky(15, .semibold)).foregroundStyle(.white.opacity(0.85))
+                    Text(r.subtitle).font(.chunky(15, .semibold)).foregroundStyle(.white.opacity(0.85))
                     HStack(spacing: 8) {
                         stat("putere", "XP", "+\(r.xp)"); stat("moneda", "Monede", "+\(r.coins)"); stat("craniu", "Dușmani", "\(r.kills)"); stat("timp", "Timp", String(format: "%d:%02d", Int(r.time) / 60, Int(r.time) % 60))
                         if r.levels > 0 { stat("stea", "Niveluri", "+\(r.levels)") }
@@ -92,7 +92,7 @@ struct ResultView: View {
                     }
                     HStack(spacing: 12) {
                         Button("În tabără") { game.enterCamp() }.buttonStyle(BlockButton(wide: true))
-                        if !r.tutorial { Button(r.victory ? "Încă o dată" : "Încearcă din nou") { var m = r.mission; m.seed = UInt64.random(in: 1 ... .max); game.startMission(m) }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
+                        if !r.tutorial { Button(r.victory ? "Încă o dată" : "Încearcă din nou") { game.again(r.mission) }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
                     }.frame(maxWidth: 380).padding(.top, 2)
                 }.foregroundStyle(.white).framed(.panel, h: 30, v: 20).padding(.horizontal, 10)
                     .task {
@@ -144,13 +144,21 @@ struct MapView: View {
     @State private var zone = "galerii"
     @State private var difficulty = "scanteie"
     @State private var threat = 1
+    @State private var kind = MissionKind.drum
+    @State private var risks: Set<String> = []
+    @State private var start = 1
     private let d = GameData.shared
     var body: some View {
         VStack(spacing: 8) {
             PanelHeader(title: "Harta adâncurilor")
             HStack(alignment: .top, spacing: 10) {
-                GeometryReader { depths($0.size) }.padding(5).background(ArtFrame(.inset)).frame(maxWidth: .infinity)
-                details.frame(width: Style.wide ? 316 : 270).slab(12)
+                GeometryReader { g in
+                    ScrollViewReader { r in
+                        ScrollView(showsIndicators: false) { depths(CGSize(width: g.size.width, height: max(g.size.height * 2, 620))) }.softEdges(12)
+                            .onAppear { r.scrollTo(zone, anchor: .center) }.onChange(of: zone) { _, z in withAnimation(.easeInOut(duration: 0.3)) { r.scrollTo(z, anchor: .center) } }
+                    }
+                }.padding(5).background(ArtFrame(.inset)).frame(maxWidth: .infinity)
+                details.frame(width: Style.wide ? 330 : 276).slab(12)
             }
         }.padding(.vertical, 10).foregroundStyle(.white).onAppear(perform: pick)
     }
@@ -160,12 +168,19 @@ struct MapView: View {
         let open = d.zones.filter { game.save.isUnlocked(zone: $0.id, difficulty: difficulty) }
         zone = open.last?.id ?? "galerii"
         threat = (1...6).last { mission($0).power() <= game.save.loadout.power + 1 } ?? 1
+        start = game.save.depthStarts.last { MissionConfig.depth($0, seed: 1).power() <= game.save.loadout.power + 1 } ?? 1
+        if game.frozen, let k = game.demoMap { kind = k; if k != .drum { risks = ["oviata", "graba"] } }
     }
-    private func mission(_ t: Int) -> MissionConfig { MissionConfig(zone: zone, difficulty: difficulty, threat: t, seed: 1, rebirth: game.save.rebirths) }
+    private func mission(_ t: Int) -> MissionConfig {
+        if kind == .adancul { return MissionConfig.depth(start, seed: 1, rebirth: game.save.rebirths) }
+        return MissionConfig(zone: zone, difficulty: difficulty, threat: t, seed: 1, rebirth: game.save.rebirths, kind: kind, risks: d.risks.map(\.id).filter(risks.contains))
+    }
     @ViewBuilder private func depths(_ s: CGSize) -> some View {
         let w = max(40, Int(s.width)), h = max(40, Int(s.height))
         ZStack {
             Image(uiImage: IconCache.depths(w, h)).interpolation(.none)
+            // repere pentru derulare, câte unul la fiecare zonă
+            VStack(spacing: 0) { ForEach(d.zones) { z in Color.clear.frame(maxHeight: .infinity).id(z.id) } }
             ForEach(Array(d.zones.enumerated()), id: \.element.id) { k, z in node(k, z, s) }
         }.frame(width: s.width, height: s.height).clipped()
     }
@@ -194,35 +209,95 @@ struct MapView: View {
         }.shadow(color: .black, radius: 1).shadow(color: .black, radius: 3).shadow(color: .black, radius: 3).opacity(open ? 1 : 0.8)
     }
     private var details: some View {
-        let z = d.zone(zone), m = mission(threat), p = m.power(), mine = game.save.loadout.power, w = LootRoller.weights(m, luck: 0), open = game.save.isUnlocked(zone: zone, difficulty: difficulty)
+        let z = d.zone(zone), m = mission(threat), p = m.power(), mine = game.save.loadout.power, w = LootRoller.weights(m, luck: 0), open = game.save.isUnlocked(zone: zone, difficulty: difficulty), deep = kind == .adancul
         return VStack(alignment: .leading, spacing: 7) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(z.name).font(.carved(19)).foregroundStyle(Color.gold).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(z.desc).font(.chunky(12, .semibold)).foregroundStyle(.white.opacity(0.85)).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 4) {
-                        ForEach(d.difficulties) { x in
-                            let can = d.zones.contains { game.save.isUnlocked(zone: $0.id, difficulty: x.id) }
-                            TabButton(text: x.name, on: difficulty == x.id, locked: !can) { difficulty = x.id; if !game.save.isUnlocked(zone: zone, difficulty: x.id) { zone = d.zones.last { game.save.isUnlocked(zone: $0.id, difficulty: x.id) }?.id ?? zone } }.disabled(!can)
+                VStack(alignment: .leading, spacing: 8) {
+                    kinds
+                    Text(d.mission(kind).desc).font(.chunky(12, .semibold)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+                    if deep { depthStart } else {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(z.name).font(.carved(18)).foregroundStyle(Color.gold).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(z.desc).font(.chunky(12, .semibold)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+                            (Text(z.mechanic.name + ": ").foregroundColor(.gold) + Text(z.mechanic.desc)).font(.chunky(12, .semibold)).fixedSize(horizontal: false, vertical: true)
+                            Text("Boss: \(d.boss(z.boss)?.name ?? "")").font(.chunky(12)).foregroundStyle(.white.opacity(0.8))
                         }
-                    }
-                    HStack(spacing: 4) { Text("Amenințare: \(threat)").font(.chunky(13)); Spacer(minLength: 4); Text("Boss: \(d.bosses.first { $0.id == z.boss }?.name ?? "")").font(.chunky(12)).foregroundStyle(.white.opacity(0.8)) }.lineLimit(1).minimumScaleFactor(0.75)
-                    HStack(spacing: 3) {
-                        ForEach(1...6, id: \.self) { k in
-                            Button { threat = k } label: { Symbol("craniu", k <= threat ? 26 : 20).saturation(k <= threat ? 1 : 0).opacity(k <= threat ? 1 : 0.4).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(k <= threat ? .danger : .tab)).overlay { if k == threat { ArtFrame(.selected) } }.contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel("Amenințare \(k)").accessibilityAddTraits(k == threat ? .isSelected : [])
+                        FlowRow(spacing: 4) {
+                            ForEach(d.difficulties) { x in
+                                let can = d.zones.contains { game.save.isUnlocked(zone: $0.id, difficulty: x.id) }
+                                TabButton(text: x.name, on: difficulty == x.id, locked: !can) { difficulty = x.id; if !game.save.isUnlocked(zone: zone, difficulty: x.id) { zone = d.zones.last { game.save.isUnlocked(zone: $0.id, difficulty: x.id) }?.id ?? zone } }.disabled(!can)
+                            }
                         }
+                        if let t = d.difficulty(difficulty).desc { Text(t).font(.chunky(12, .semibold)).foregroundStyle(Color.ember).fixedSize(horizontal: false, vertical: true) }
+                        Text("Amenințare: \(threat)").font(.chunky(13))
+                        HStack(spacing: 3) {
+                            ForEach(1...6, id: \.self) { k in
+                                Button { threat = k } label: { Symbol("craniu", k <= threat ? 26 : 20).saturation(k <= threat ? 1 : 0).opacity(k <= threat ? 1 : 0.4).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(k <= threat ? .danger : .tab)).overlay { if k == threat { ArtFrame(.selected) } }.contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel("Amenințare \(k)").accessibilityAddTraits(k == threat ? .isSelected : [])
+                            }
+                        }
+                        if game.save.risksUnlocked { riskList }
                     }
-                    HStack(spacing: 6) {
-                        value("Cere putere", "\(Int(p.rounded())) / \(Int(mine.rounded()))", p > mine + 3 ? .blood : p > mine + 1 ? .gold : .leaf)
-                        value("Pradă rară", "\(Int((w[.rar] ?? 0) * 100))%", Rarity.rar.color)
-                        value("Pradă unică", "\(Int((w[.unic] ?? 0) * 100))%", Rarity.unic.color)
-                    }.framed(.inset, h: 9, v: 6)
                 }.padding(.bottom, 10)
             }.softEdges(10)
-            Button { var q = m; q.seed = UInt64.random(in: 1 ... .max); game.startMission(q) } label: { Text("Coboară").font(.chunky(18, .black)) }.buttonStyle(BlockButton(wide: true)).disabled(!open)
+            // ce câștigi și cât de greu e rămân mereu la vedere, deasupra butonului
+            HStack(spacing: 6) {
+                value("Cere putere", "\(Int(p.rounded())) / \(Int(mine.rounded()))", p > mine + 3 ? .blood : p > mine + 1 ? .gold : .leaf)
+                value("Rar", "\(Int((w[.rar] ?? 0) * 100))%", Rarity.rar.color)
+                value("Unic", "\(Int((w[.unic] ?? 0) * 100))%", Rarity.unic.color)
+                if let y = w[.mitic], y > 0 { value("Mitic", String(format: y < 0.01 ? "%.1f%%" : "%.0f%%", y * 100).replacingOccurrences(of: ".", with: ","), Rarity.mitic.color) }
+            }.framed(.inset, h: 9, v: 6)
+            Button { var q = m; let s = UInt64.random(in: 1 ... .max); if deep { q = MissionConfig.depth(start, seed: s, rebirth: game.save.rebirths) } else { q.seed = s }; game.startMission(q) } label: { Text(deep ? "Coboară la etajul \(start)" : "Coboară").font(.chunky(18, .black)).lineLimit(1).minimumScaleFactor(0.7) }.buttonStyle(BlockButton(wide: true)).disabled(!open && !deep)
         }
     }
-    private func value(_ n: String, _ v: String, _ c: Color) -> some View { VStack(alignment: .leading, spacing: 0) { Text(v).font(.chunky(16, .black)).foregroundStyle(c); Text(n).font(.chunky(11, .semibold)).foregroundStyle(.white.opacity(0.75)) }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine) }
+    private static let signs: [MissionKind: String] = [.drum: "viata", .supravietuire: "scut", .escorta: "inima", .vanatoare: "craniu", .labirint: "harta", .bosi: "sabie", .adancul: "jos"]
+    private var kinds: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 3) {
+                ForEach(d.missions) { x in
+                    let can = game.save.isUnlocked(x.id), on = kind == x.id
+                    Button { kind = x.id } label: {
+                        Symbol(can ? Self.signs[x.id] ?? "harta" : "lacat", can ? 26 : 20).opacity(can ? 1 : 0.6).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(on ? .tabOn : .tab)).overlay { if on { ArtFrame(.selected) } }.contentShape(Rectangle())
+                    }.buttonStyle(CellButton()).disabled(!can).accessibilityLabel(x.name + (can ? "" : ", se deschide după \(Ro.count(x.after, "zonă terminată", "zone terminate"))")).accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            Text(d.mission(kind).name).font(.carved(19)).foregroundStyle(Color.gold).lineLimit(1).minimumScaleFactor(0.7)
+            if let next = d.missions.first(where: { !game.save.isUnlocked($0.id) }) { Text("Următorul tip de misiune: după \(Ro.count(next.after, "zonă terminată", "zone terminate")).").font(.chunky(11, .semibold)).foregroundStyle(.white.opacity(0.7)) }
+        }
+    }
+    private var depthStart: some View {
+        let all = game.save.depthStarts
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) { value("Record", game.save.depthRecord == 0 ? "niciunul" : "etajul \(game.save.depthRecord)", .gold); value("Primul boss", "etajul \((start - 1) / 10 * 10 + 10)", .ember) }.framed(.inset, h: 9, v: 6)
+            Text("Pornește de la etajul \(start)").font(.chunky(13))
+            HStack(spacing: 6) {
+                Button { start = all.last { $0 < start } ?? start } label: { Symbol("stanga", 24).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(.tab)).contentShape(Rectangle()) }.buttonStyle(CellButton()).disabled(start == all.first).opacity(start == all.first ? 0.4 : 1).accessibilityLabel("Mai sus")
+                Button { start = all.first { $0 > start } ?? start } label: { Symbol("dreapta", 24).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(.tab)).contentShape(Rectangle()) }.buttonStyle(CellButton()).disabled(start == all.last).opacity(start == all.last ? 0.4 : 1).accessibilityLabel("Mai jos")
+            }
+            Text("Viața, esența și săgețile trec cu tine de la un etaj la altul. După fiecare boss poți porni de acolo.").font(.chunky(12, .semibold)).foregroundStyle(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    private var riskList: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            let b = mission(threat).bonus()
+            HStack { Text("Riscuri: \(risks.count) din \(d.rules.modes.riskMax)").font(.chunky(13)); Spacer(); if !risks.isEmpty { Text("noroc +\(Int(b.luck * 100))%  XP +\(Int((b.xp - 1) * 100))%").font(.chunky(12)).foregroundStyle(Color.leaf) } }.lineLimit(1).minimumScaleFactor(0.7)
+            ForEach(d.risks) { r in
+                let on = risks.contains(r.id)
+                Button { if on { risks.remove(r.id) } else if risks.count < d.rules.modes.riskMax { risks.insert(r.id) } else { game.sound.play(.denied) } } label: {
+                    HStack(spacing: 7) {
+                        Symbol(on ? "bifa" : "plus", 20).opacity(on ? 1 : 0.55)
+                        VStack(alignment: .leading, spacing: 1) { Text(r.name).font(.chunky(13)).foregroundStyle(on ? Color.gold : .white); Text(r.desc).font(.chunky(11, .semibold)).foregroundStyle(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true) }.multilineTextAlignment(.leading)
+                        Spacer(minLength: 2)
+                    }.padding(.horizontal, 8).padding(.vertical, 5).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).background(ArtFrame(on ? .danger : .tab)).opacity(on || risks.count < d.rules.modes.riskMax ? 1 : 0.55).contentShape(Rectangle())
+                }.buttonStyle(CellButton()).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+    private func value(_ n: String, _ v: String, _ c: Color) -> some View { VStack(alignment: .leading, spacing: 0) { Text(v).font(.chunky(16, .black)).foregroundStyle(c); Text(n).font(.chunky(11, .semibold)).foregroundStyle(.white.opacity(0.75)) }.lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine) }
+}
+/// Butoane pe câte rânduri e nevoie, trei pe rând.
+struct FlowRow<Content: View>: View {
+    var spacing: CGFloat = 4; @ViewBuilder var content: Content
+    var body: some View { LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: 3), spacing: spacing) { content } }
 }
 
 struct MerchantView: View {

@@ -85,7 +85,7 @@ final class SimTests: XCTestCase {
     }
     func testEveryEnemyCanHurtTheHero() {
         let bad = parallel(d.enemies.count) { k in
-            let def = self.d.enemies[k]; if def.behavior == .dummy { return nil }
+            let def = self.d.enemies[k]; if def.behavior == .dummy || def.damage == 0 { return nil } // pecețile doar apără
             let s = self.camp(); s.spawn(def.id, at: s.hero.pos + Vec2(2.5, 0), room: 0, elite: nil, asleep: false)
             var hurt = false
             for _ in 0..<2400 where !hurt { s.step(self.dt, Input()); for e in s.drainEvents() { if case .heroHit = e { hurt = true } } }
@@ -114,7 +114,7 @@ final class SimTests: XCTestCase {
     }
     /// C5: bossul trece prin toate fazele.
     func testBossGoesThroughAllPhases() {
-        let bad = parallel(5) { z in
+        let bad = parallel(self.d.zones.count) { z in
             let m = MissionConfig(zone: self.d.zones[z].id, difficulty: "scanteie", threat: 1, seed: 77)
             let s = GameSim(mode: .mission, mission: m, loadout: BotRun.gear(power: m.power()))
             var b = Bot(seed: 1, skill: 0.9), phases: [Int] = [], won = false, big = 0
@@ -122,14 +122,14 @@ final class SimTests: XCTestCase {
                 s.step(1.0 / 30, b.input(s, 1.0 / 30))
                 for e in s.drainEvents() { switch e { case .bossPhase(let p, _): phases.append(p); case .bossDefeated: won = true; case .telegraph(_, true): big += 1; default: break } }
             }
-            return phases == [1, 2] && won && big > 5 ? nil : "\(m.zone) faze \(phases) învins \(won) avertizări \(big)"
+            return phases == Array(1..<self.d.boss(self.d.zones[z].boss)!.phases.count) && won && big > 5 ? nil : "\(m.zone) faze \(phases) învins \(won) avertizări \(big)"
         }
         XCTAssertEqual(bad, [])
     }
     /// C7: misiuni întregi, fără blocaje.
     func testBotFinishesMissionsInEveryZone() {
-        let bad = parallel(60) { k in
-            let m = MissionConfig(zone: self.d.zones[k % 5].id, difficulty: self.d.difficulties[(k / 5) % 3].id, threat: k % 6 + 1, seed: UInt64(k * 71 + 3))
+        let bad = parallel(100) { k in
+            let m = MissionConfig(zone: self.d.zones[k % 10].id, difficulty: self.d.difficulties[(k / 10) % 5].id, threat: k % 6 + 1, seed: UInt64(k * 71 + 3))
             let r = BotRun.play(m, loadout: BotRun.gear(power: m.power() + 4, seed: UInt64(k)), skill: 0.9, limit: 900).0
             return r.outcome == .running ? "\(m) blocat" : nil
         }
@@ -151,7 +151,7 @@ final class SimTests: XCTestCase {
     /// F1, F2
     func testWatchArena() {
         let bad = parallel(40) { k in
-            let m = MissionConfig(zone: self.d.zones[k % 5].id, difficulty: "scanteie", threat: k % 6 + 1, seed: UInt64(k))
+            let m = MissionConfig(zone: self.d.zones[k % 10].id, difficulty: "scanteie", threat: k % 6 + 1, seed: UInt64(k))
             let s = GameSim(mode: .arena, mission: m, loadout: BotRun.gear(power: m.power(), seed: UInt64(k)), tuning: .watch())
             var b = Bot(seed: UInt64(k), skill: 0.4), most = 0
             while s.outcome == .running && s.time < 300 {

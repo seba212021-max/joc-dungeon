@@ -59,6 +59,14 @@
 | **Combinațiile se declanșează și înainte de a fi descoperite**; numele și explicația apar la prima folosire în luptă | Se descoperă jucând, nu citind o listă |
 | **Prețul runelor stă în aceleași date ca efectul** și apare cu roșu pe rună | Jucătorul vede dezavantajul înainte să plătească |
 | **Prețul de sânge nu poate omorî eroul** | O apăsare de buton nu trebuie să încheie misiunea |
+| **Mecanica zonei lovește și dușmanii** (daune × 1,4), cu semn portocaliu propriu | Devine o unealtă, nu doar o pedeapsă |
+| **Fiecare zonă are camerele, bossul și muzica ei**, iar camerele comune sunt folosite doar ca umplutură | Zonele nu sunt aceeași hartă cu altă culoare |
+| **Tipurile de misiuni se deschid după câte zone au fost terminate vreodată** și rămân deschise după renaștere | O viață nouă nu ia înapoi varietatea |
+| **Numai Drumul deblochează zona următoare** | Labirintul sau vânătoarea nu pot sări peste boși |
+| **Riscuri: cel mult 3 deodată** | Suma lor rămâne un pariu, nu o fermă de pradă |
+| **În Adânc, etajul următor pornește cu viața, săgețile și prada curente**; începutul se alege din 10 în 10 | Coborârea e o singură luptă lungă, iar recordul nu cere reluarea de la zero |
+| **Pe ceas, Adâncul se joacă pe etaje scurte de arenă**; recordul se trimite ca „cel mai adânc etaj” | Două recorduri făcute offline nu se bat cap în cap |
+| **Văpaie și Beznă aduc reguli** (umbre care se ridică, scuturi, lumină care scade, dușmani grăbiți), nu doar cifre | Cerința cere reguli noi |
 - Un subagent care nu a scris codul a comparat cele 42 de capturi cu cererea de redesign; cele 20 de observații au fost reparate într-un singur lot.
 - Când bossul acoperă eroul, eroul se desenează în fața lui, pe aceeași rază a camerei. O plasă transparentă pe boss strica silueta bossului și tot nu arăta eroul.
 - Obiectivul și lecțiile stau în coloana din stânga, sub viață; mijlocul ecranului rămâne liber pentru luptă. Butoanele se estompează când au un dușman în spate.

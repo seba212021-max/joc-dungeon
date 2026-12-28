@@ -19,6 +19,11 @@ Fantezie voxel fermecată: piatră veche, bronz, jar viu și rune care pulsează
 | Ocna Albă | sare bătătorită, scânduri | sare stratificată, grinzi | portocaliu de felinar `FFAE5C` | prun `4A2A40` | cristale de sare translucide |
 | Forja | bazalt, plăci de fontă | bazalt cu nituri și țevi | lavă `FF8A34` | violet-cărbune `2A1620` | roți dințate, jgheaburi de lavă |
 | Bolta Stinsă | lespezi cu rune, covoare | cărămidă violet, coloane | violet `C070FF` | indigo `1A1238` | rune plutitoare, fragmente suspendate |
+| Ghețarul Adormit | lespezi cu chiciură, zăpadă, gheață vie | cărămidă de gheață, țurțuri | chihlimbar `FFB866` | bleumarin `0A1C34` | cristale de gheață, luciu de râu înghețat |
+| Stupul de Chihlimbar | ceară roșcată, faguri | faguri cu celule pline | miere `FFB03C` | maro ars `261204` | cascade de miere, faguri uriași |
+| Arhiva Scufundată | marmură verzuie, covoare | rafturi cu cărți | lumânare `FFC070` | verde de apă `061A20` | cărți care plutesc, cerneală |
+| Orologiul Îngropat | plăci de alamă, covor | lambriuri cu cadrane | alamă `FFCF7E` | bleu-noapte `100E1E` | roți dințate și cadrane uriașe |
+| Inima Stinsă | cenușă, os | piatră arsă cu vene | alb cald `FFE2C8` | vișiniu `18060C` | coaste uriașe, vene care pulsează |
 
 Accentul eroului (jar `FF9A3C`) nu apare ca lumină dominantă în nicio zonă în afară de vetre, ca eroul să rămână ușor de găsit. În Forja, unde tot decorul e portocaliu, eroul și bossul primesc contur rece.
 
@@ -40,6 +45,7 @@ Fiecare strat are 32×32, culoare proprie, trei variante și patru date pe pixel
 - **Pericol inamic:** inel cu colți spre interior, hașură, roșu-portocaliu, marginea umplerii albă. **Efectul eroului:** cerc runic neted, cu puncte, cyan sau auriu. **Inofensiv** (decor de luptă): contur întrerupt. Diferența se vede și în alb-negru. Auriul nu apare niciodată la un atac care te poate lovi.
 - Element → formă: foc = limbi care urcă; gheață = ace și stele; otravă = bule; fulger = linii frânte; vindecare = frunze și cruci care urcă; umbră = fâșii spiralate; lumină = raze.
 - „Efecte reduse”: o treime din particule, fără tremur, fără distorsiune de căldură și fără opriri de impact. Zonele de avertizare rămân neschimbate.
+- Mecanica zonei are semn portocaliu cu margine zimțată (`FF7008`): lovește pe oricine, deci arată altfel și decât pericolul dușmanilor, și decât efectele eroului.
 
 ## 6. Personaje
 - Siluetă întâi: eroul se recunoaște după glugă și pelerină; fiecare armură schimbă coiful, umerii, pelerina și centura.

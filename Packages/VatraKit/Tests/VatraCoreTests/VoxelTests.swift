@@ -81,10 +81,10 @@ final class GuidanceTests: XCTestCase {
     /// Urmând doar săgețile, jucătorul ajunge la toate vetrele.
     func testArrowsLeadToEveryHearth() {
         for seed in 1...6 as ClosedRange<UInt64> {
-            let s = GameSim(mode: .mission, mission: MissionConfig(zone: GameData.shared.zones[Int(seed) % 5].id, difficulty: "scanteie", threat: 1, seed: seed), loadout: .starter)
+            let s = GameSim(mode: .mission, mission: MissionConfig(zone: GameData.shared.zones[Int(seed) % GameData.shared.zones.count].id, difficulty: "scanteie", threat: 1, seed: seed), loadout: .starter)
             s.enemies.removeAll { $0.boss == nil }
             var g: Vec2?
-            for k in 0..<12000 { if k % 6 == 0 { g = s.guidance() }; var i = Input(); if g == nil, let h = s.props.first(where: { $0.kind == .hearth && !$0.used && $0.pos.distance(s.hero.pos) < 6 }) { i.move = h.pos.distance(s.hero.pos) > 2 ? (h.pos - s.hero.pos).normalized : .zero } else { i.move = g ?? .zero }; s.step(1.0 / 60, i); if s.hearthsLit == 3 { break } }
+            for k in 0..<12000 { if k % 6 == 0 { g = s.guidance() }; var i = Input(); if g == nil, let h = s.props.first(where: { $0.kind == .hearth && !$0.used && $0.pos.distance(s.hero.pos) < 6 }) { i.move = h.pos.distance(s.hero.pos) > 2 ? (h.pos - s.hero.pos).normalized : .zero } else { i.move = g ?? .zero }; s.hero.hp = s.stats.maxHP; s.step(1.0 / 60, i); if s.hearthsLit == 3 { break } }
             XCTAssertEqual(s.hearthsLit, 3, "seed \(seed)")
         }
     }

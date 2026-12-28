@@ -17,7 +17,7 @@ struct WatchRoot: View {
     var body: some View {
         switch game.screen {
         case .menu: MenuView()
-        case .loading: VStack(spacing: 8) { VoxelLogo(unit: 5); Text("Se aprinde arena").font(.chunky(14)).foregroundStyle(.white.opacity(0.85)) }.frame(maxWidth: .infinity, maxHeight: .infinity).background(WatchBackdrop())
+        case .loading: VStack(spacing: 8) { VoxelLogo(unit: 5); Text(game.loadingText).font(.chunky(14)).foregroundStyle(.white.opacity(0.85)) }.frame(maxWidth: .infinity, maxHeight: .infinity).background(WatchBackdrop())
         case .arena: ArenaView()
         case .result: ArenaResultView()
         }
@@ -59,15 +59,15 @@ struct MenuView: View {
                     Spacer(minLength: 0)
                 }.frame(height: 48)
             }.buttonStyle(CellButton()).accessibilityLabel("Echipament. Nivel \(s.level), putere \(Int(s.loadout.power.rounded())), monede \(s.coins)")
-            Button { game.startArena() } label: { HStack(spacing: 6) { Symbol("sabie", 24); Text("Luptă").font(.chunky(19, .black)) } .frame(maxWidth: .infinity, minHeight: row) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
-            stepper("stanga", "dreapta", row, "zona", { game.nextZone(-1) }, { game.nextZone() }, enabled: game.openZones.count > 1) {
-                Text(GameData.shared.zone(game.zone).name).font(.chunky(13)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.65)
+            Button { game.startArena() } label: { HStack(spacing: 6) { Symbol("sabie", 24); Text(game.deep ? "Etajul \(game.startFloor)" : "Luptă").font(.chunky(19, .black)).lineLimit(1).minimumScaleFactor(0.7) } .frame(maxWidth: .infinity, minHeight: row) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
+            stepper("stanga", "dreapta", row, "zona", { game.nextZone(-1) }, { game.nextZone() }, enabled: game.openZones.count > 1 && !game.deep) {
+                Text(game.deep ? "Adâncul fără Sfârșit" : GameData.shared.zone(game.zone).name).font(.chunky(13)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.65)
             }
-            stepper("jos", "sus", row, "amenințarea", { game.threat = max(1, game.threat - 1) }, { game.threat = min(6, game.threat + 1) }, enabled: true) {
-                VStack(spacing: 2) {
+            stepper("jos", "sus", row, "amenințarea", { game.threat = max(1, game.threat - 1) }, { game.threat = min(6, game.threat + 1) }, enabled: !game.deep) {
+                if game.deep { Text(game.view.depthRecord == 0 ? "Fără record încă" : "Record: etajul \(game.view.depthRecord)").font(.chunky(13)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7) } else { VStack(spacing: 2) {
                     HStack(spacing: 2) { ForEach(1...6, id: \.self) { k in Symbol("craniu", 13).saturation(k <= game.threat ? 1 : 0).opacity(k <= game.threat ? 1 : 0.3) } }
                     Text("Amenințare \(game.threat)").font(.chunky(10, .semibold)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.8)
-                }
+                } }
             }
         }
     }
@@ -75,7 +75,8 @@ struct MenuView: View {
         let s = game.view
         return VStack(spacing: 6) {
             if s.rebirths > 0 || s.ashEarned > 0 { line("cenusa", s.rebirths > 0 ? "Viața \(s.rebirths + 1)" : "Cenușă", s.ashFree > 0 ? "\(s.ashFree) de pus" : "\(s.ashEarned)") }
-            if game.openDifficulties.count > 1 { Button { game.nextDifficulty() } label: { line("esenta", "Dificultate", GameData.shared.difficulty(game.difficulty).name) }.buttonStyle(CellButton()).accessibilityHint("Schimbă dificultatea") }
+            if game.deepOpen { Button { game.nextMode() } label: { line("harta", "Mod", game.deep ? "Adâncul" : "Arene") }.buttonStyle(CellButton()).accessibilityHint("Schimbă între arene și Adânc") }
+            if game.openDifficulties.count > 1, !game.deep { Button { game.nextDifficulty() } label: { line("esenta", "Dificultate", GameData.shared.difficulty(game.difficulty).name) }.buttonStyle(CellButton()).accessibilityHint("Schimbă dificultatea") }
             Button { game.buyChest() } label: { HStack(spacing: 6) { Symbol("moneda", 20); Text("Cufăr").font(.chunky(14)); Spacer(minLength: 0); CoinLabel(game.chestPrice, size: 13) }.padding(.horizontal, 11).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(.stone)) }.buttonStyle(CellButton()).opacity(s.coins < game.chestPrice ? 0.5 : 1)
             if let i = game.lastChest { HStack(spacing: 6) { ItemCell(item: i, size: 40); Text(i.name()).font(.chunky(12)).foregroundStyle(i.rarity.color).lineLimit(2); Spacer(minLength: 0) } }
             NavigationLink(value: WatchGame.Route.options) { line("rotita", "Opțiuni", "") }.buttonStyle(CellButton())
@@ -221,11 +222,12 @@ struct ArenaResultView: View {
             if let r = game.result {
                 let small = g.size.height < 190
                 VStack(spacing: small ? 3 : 6) {
-                    CarvedTitle(r.won ? "Victorie" : r.left ? "Ai ieșit" : "Ai căzut", small ? 20 : 23, cold: !r.won && !r.left)
+                    CarvedTitle(r.floor > 0 ? "Etajul \(r.floor)" : r.won ? "Victorie" : r.left ? "Ai ieșit" : "Ai căzut", small ? 20 : 23, cold: !r.won && !r.left)
                     HStack(spacing: 12) { HStack(spacing: 3) { Symbol("putere", 18); Text("+\(r.xp)").font(.chunky(14)) }; CoinLabel(r.coins, size: 14); HStack(spacing: 3) { Symbol("craniu", 18); Text("\(r.kills)").font(.chunky(14)) } }
+                    if r.record { Text("Record nou").font(.chunky(14)).foregroundStyle(Color.gold) }
                     if !r.items.isEmpty || !r.relics.isEmpty { HStack(spacing: 5) { ForEach(r.relics.prefix(1), id: \.self) { RelicCell(id: $0, size: small ? 40 : 48) }; ForEach(r.items.prefix(3)) { ItemCell(item: $0, size: small ? 40 : 48, fresh: false) } } }
                     else { Text("\(Ro.count(r.kills, "dușman", "dușmani")) în \(Int(r.time) / 60):\(String(format: "%02d", Int(r.time) % 60))").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.8)) }
-                    Button { game.startArena() } label: { Text("Încă o arenă").font(.chunky(16)).frame(maxWidth: .infinity, minHeight: 40) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
+                    Button { game.startArena() } label: { Text(r.floor > 0 ? "Coboară iar" : "Încă o arenă").font(.chunky(16)).frame(maxWidth: .infinity, minHeight: 40) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
                     Button { game.screen = .menu } label: { Text("Meniu").font(.chunky(15)).frame(maxWidth: .infinity, minHeight: 36) }.buttonStyle(WatchButton())
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white).padding(.horizontal, 6)
             }

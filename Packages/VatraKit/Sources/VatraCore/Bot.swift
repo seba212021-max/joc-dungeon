@@ -126,6 +126,7 @@ public struct Bot {
             return h.pos.tile
         }
         if let b = s.enemies.first(where: { $0.boss != nil }) { return b.pos.tile }
+        if s.mode == .arena, let e = s.enemies.filter({ $0.alive }).min(by: { $0.pos.distance(s.hero.pos) < $1.pos.distance(s.hero.pos) }) { return reach(e) }
         return nil
     }
     mutating func route(_ s: GameSim, _ g: IPoint) -> Vec2 {

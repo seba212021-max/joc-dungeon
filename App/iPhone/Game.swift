@@ -6,17 +6,31 @@ import VatraVoxel
 
 /// Ce afișează HUD-ul; se publică de câteva ori pe secundă, doar când se schimbă.
 struct HUDState: Equatable {
-    struct Boss: Equatable { var id: String, name: String, title: String, hp: Double, phase: Int }
+    struct Boss: Equatable { var id: String, name: String, title: String, hp: Double, phase: Int, marks: [Double] = [] }
     var hp = 1.0, maxHP = 100.0, shield = 0.0, essence = 0.0, lives = 3, coins = 0, level = 1, levelProgress = 0.0
     var boss: Boss?, objective = "", prompt: String?, tutorial: String?, dps: Int?
 }
 struct Toast: Identifiable, Equatable { let id = UUID(); var text: String, color: Color, icon: UIImage?; static func == (a: Toast, b: Toast) -> Bool { a.id == b.id } }
-struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins: Int, items: [Item], relics: [String], kills: Int, time: Double, levels: Int, tutorial = false, left = false }
+struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins: Int, items: [Item], relics: [String], kills: Int, time: Double, levels: Int, tutorial = false, left = false, floor = 0, record = false
+    var title: String {
+        if tutorial { return "Ești gata de drum" }
+        if mission.kind == .adancul { return floor > 0 ? "Ai ajuns la etajul \(mission.floor)" : left ? "Înapoi la suprafață" : "Adâncul nu te-a lăsat" }
+        if !victory { return left ? "Înapoi la suprafață" : "Jarul s-a stins" }
+        return switch mission.kind { case .supravietuire: "S-a făcut ziuă"; case .escorta: "Jarul a ajuns la vatră"; case .vanatoare: "Vânătoarea s-a încheiat"; case .labirint: "Ai găsit drumul"; case .bosi: "Sfatul a tăcut"; default: "Vatra arde din nou" }
+    }
+    var subtitle: String {
+        if tutorial { return "Tabăra te așteaptă: hartă, fierar, negustor." }
+        if mission.kind == .adancul { return record ? "Record nou: \(Ro.count(floor, "etaj", "etaje"))." : "Tot ce ai adunat rămâne la tine." }
+        return victory ? GameData.shared.zone(mission.zone).name + (mission.kind == .drum ? "" : ". " + GameData.shared.mission(mission.kind).name) : "Tot ce ai adunat rămâne la tine."
+    }
+}
 
 @MainActor final class Game: ObservableObject {
     enum Screen: Equatable { case title, playing, loading, result }
     enum Panel: String { case inventory, smith, merchant, map, settings, pause, tree, rebirth }
 
+    /// Tipul de misiune arătat în capturile hărții.
+    private(set) var demoMap: MissionKind?
     @Published var screen = Screen.title
     @Published var panel: Panel? { didSet { if panel != oldValue { panelChanged(oldValue) } } }
     @Published private(set) var save: SaveGame
@@ -36,8 +50,8 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     let sound = SoundPlayer(), haptics = Haptics(), link = PhoneLink(), pad = PadInput()
     weak var controls: ControlsView?
     private let store: SaveStore, disk = DispatchQueue(label: "vatra.salvare", qos: .utility)
-    private var hudT = 0.0, saveT = 0.0, dirty = false, finishT = 0.0, startXP = 0, bannerT = 0.0, titleTime = 0.0, transition = 0
-    private var held = Input(), written: SaveGame?, gateTold = false, fromPause = false, repeatT = 0.0, menuDir = (0, 0)
+    private var hudT = 0.0, saveT = 0.0, dirty = false, finishT = 0.0, startXP = 0, floorKills = 0, deepest = 0, record = false, bannerT = 0.0, titleTime = 0.0, transition = 0
+    private var held = Input(), written: SaveGame?, gateTold = false, tideTold = false, fromPause = false, repeatT = 0.0, menuDir = (0, 0)
     private(set) var frozen = false
     let demo: String?
 
@@ -134,6 +148,11 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         case .gateOpened: if sim.mode == .mission && !gateTold { gateTold = true; toast("Poarta bossului s-a deschis", .orange) }
         case .hearthLit(_, let n): if sim.mode == .mission { let t = sim.props.filter { $0.kind == .hearth }.count; toast(n < t ? "Vatră aprinsă: \(n) din \(t)" : "Toate vetrele ard!", .orange) }
         case .respawn: updateMusic(boss: false); toast("Vieți rămase: \(sim.lives)", .red)
+        case .goal(let k, let n): toast("\(sim.mission.kind == .bosi ? "Boși învinși" : "Elite învinse"): \(k) din \(n)", .orange, IconCache.symbol("craniu"))
+        case .nextBoss: toast("Următorul boss se apropie", .red, IconCache.symbol("craniu"))
+        case .allyDied: toast("Ucenicul a căzut", .red)
+        case .tide(let up): if up, !tideTold { tideTold = true; toast("Apa urcă! Caută mijlocul camerei", .cyan) }
+        case .wave(let n): if sim.mission.kind == .supravietuire, n == 1 { show("Asediul", "Rezistă până se face ziuă") }
         case .noArrows: toast("Nu mai ai săgeți", .gray)
         default: break
         }
@@ -161,16 +180,19 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         let s = sim, d = GameData.shared
         h.hp = max(0, s.hero.hp); h.maxHP = s.stats.maxHP; h.shield = s.hero.shield; h.essence = s.hero.essence / d.progression.hero.essenceMax; h.lives = s.lives; h.coins = save.coins
         let l = Formula.level(xp: save.xp); h.level = l.level; h.levelProgress = Double(l.into) / Double(max(1, l.need))
-        if s.bossActive, let id = s.bossID, let b = s.enemies.first(where: { $0.id == id }), let def = b.boss { h.boss = .init(id: def.id, name: def.name, title: def.title, hp: (b.hp / b.maxHP * 200).rounded() / 200, phase: b.phase) }
+        if s.bossActive, let id = s.bossID, let b = s.enemies.first(where: { $0.id == id }), let def = b.boss { h.boss = .init(id: def.id, name: def.name, title: def.title, hp: (b.hp / b.maxHP * 200).rounded() / 200, phase: b.phase, marks: def.phases.dropFirst().map(\.below)) }
         switch s.mode {
         case .mission:
-            let all = s.props.filter { $0.kind == .hearth }, lit = all.filter(\.used).count
-            h.objective = s.props.contains { $0.kind == .exit } ? "Intră în portal" : h.boss != nil ? "Învinge bossul" : s.hearthGuarded ? "Învinge paznicii vetrei" : lit < all.count ? "Aprinde vetrele: \(lit) din \(all.count)" : "Caută bossul"
+            let exit = s.props.contains { $0.kind == .exit }
+            if let o = s.objective {
+                let count = o.time.map { ": \(Int($0) / 60):" + String(format: "%02d", Int($0) % 60) } ?? (s.mission.kind == .escorta && !exit ? ", viața lui \(o.count)%" : o.total > 1 ? ": \(o.count) din \(o.total)" : "")
+                h.objective = (s.mission.kind == .adancul ? "Etajul \(s.mission.floor). " : "") + (s.hearthGuarded && !exit ? "Învinge paznicii vetrei" : o.text + count)
+            }
         case .tutorial: h.tutorial = s.tutorial.text
         case .camp: if s.dummyTime > 0.5 { h.dps = Int(s.dummyDamage / max(1, s.dummyTime)) }
         case .arena: break
         }
-        if let n = s.nearby { h.prompt = switch n.kind { case .blacksmith: "Fierar"; case .merchant: "Negustor"; case .map: "Hartă"; case .hearth: "Vatra"; case .exit: "Ieși la suprafață"; default: nil } }
+        if let n = s.nearby { h.prompt = switch n.kind { case .blacksmith: "Fierar"; case .merchant: "Negustor"; case .map: "Hartă"; case .hearth: "Vatra"; case .exit: s.mission.kind == .adancul ? "Coboară la etajul \(s.mission.floor + 1)" : "Ieși la suprafață"; default: nil } }
         controls?.prompt = h.prompt
         if h != hud { hud = h }
     }
@@ -190,25 +212,36 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     }
     func startTutorial() { go(.tutorial, MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 7), "Primii pași", "Mai puțin de un minut") }
     func skipTutorial() { panel = nil; edit { $0.tutorialDone = true }; enterCamp() }
-    func startMission(_ m: MissionConfig) { let d = GameData.shared, z = d.zone(m.zone); go(.mission, m, z.name, "\(d.difficulty(m.difficulty).name), amenințare \(m.threat)") }
+    func startMission(_ m: MissionConfig) {
+        let d = GameData.shared, z = d.zone(m.zone), hard = "\(d.difficulty(m.difficulty).name), amenințare \(m.threat)"
+        if m.kind == .adancul { go(.mission, m, "Etajul \(m.floor)", "\(z.name). \(m.isBossFloor ? "Aici așteaptă un boss" : "Adâncul fără Sfârșit")") }
+        else { go(.mission, m, z.name, (m.kind == .drum ? "" : d.mission(m.kind).name + ". ") + hard + (m.risks.isEmpty ? "" : ", \(Ro.count(m.risks.count, "risc", "riscuri"))")) }
+    }
+    /// Etajul următor din Adânc: eroul păstrează viața, esența și săgețile pe care le are.
+    private func descend() {
+        let done = sim.mission.floor, last = sim
+        sound.play(.hearth); go(.mission, MissionConfig.depth(done + 1, seed: last.mission.seed, rebirth: last.mission.rebirth), "Etajul \(done + 1)", (done + 1) % Int(GameData.shared.mission(.adancul).every ?? 10) == 0 ? "Aici așteaptă un boss" : GameData.shared.zone(MissionConfig.depth(done + 1, seed: 1).zone).name, after: last)
+    }
     func enterCamp() { go(.camp, sim.mission, "Tabăra", "Focul nu s-a stins") }
-    private static let tips = ["A treia lovitură din combo e cea mai puternică.", "Zidurile crăpate ascund încăperi secrete.", "Reciclarea unui obiect îți dă înapoi toate punctele de rune.", "Rostogolirea trece prin atacuri, dacă o pornești la timp.", "Cercul roșu plin înseamnă că lovitura cade acum.", "Esența vine de la dușmanii învinși și pornește relicvele puternice.", "Vatra aprinsă vindecă și devine loc de revenire.", "Pe ceas joci arene scurte. Tot ce câștigi ajunge și aici."]
-    private func go(_ mode: SimMode, _ m: MissionConfig, _ title: String, _ sub: String) {
+    private static let tips = ["A treia lovitură din combo e cea mai puternică.", "Zidurile crăpate ascund încăperi secrete.", "Reciclarea unui obiect îți dă înapoi toate punctele de rune.", "Rostogolirea trece prin atacuri, dacă o pornești la timp.", "Cercul roșu plin înseamnă că lovitura cade acum.", "Esența vine de la dușmanii învinși și pornește relicvele puternice.", "Vatra aprinsă vindecă și devine loc de revenire.", "Pe ceas joci arene scurte. Tot ce câștigi ajunge și aici.", "Riscurile alese pe hartă îți aduc pradă mai bună.", "O pecete întreagă îi apără pe toți din jur. Sparge-o întâi.", "Lângă o lumină, bătaia inimii nu te atinge.", "Mierea te ține pe loc, dar rostogolirea te scapă.", "În Adânc, după fiecare boss poți porni de acolo."]
+    private func go(_ mode: SimMode, _ m: MissionConfig, _ title: String, _ sub: String, after last: GameSim? = nil) {
         if screen == .playing { sim.collectRemaining(); collect() } // prada rămasă pe jos vine cu tine
         flush(); transition += 1
         let token = transition, l = save.loadout, chest = save.campChestReady, owned = Set(save.relics), combos = save.combos, q = settings
         loading = (title, sub, Self.tips.randomElement()!, mode == .mission ? m.zone : nil)
         withAnimation(.easeOut(duration: 0.2)) { screen = .loading; panel = nil; banner = nil; result = nil }
         struct Box: @unchecked Sendable { let s: GameSim, c: SceneComposer }
+        struct Last: @unchecked Sendable { let s: GameSim? }
+        let old = Last(s: last), started = startXP
         Task.detached(priority: .userInitiated) {
             let t0 = Date()
-            let s = GameSim(mode: mode, mission: m, loadout: l, campChest: chest); s.ownedRelics = owned; s.knownCombos = combos
+            let s = old.s?.descend() ?? GameSim(mode: mode, mission: m, loadout: l, campChest: chest); s.ownedRelics = owned; s.knownCombos = combos
             let b = Box(s: s, c: SceneComposer(s))
             let left = (mode == .camp ? 0.5 : 1.3) - Date().timeIntervalSince(t0)
             if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1e9)) }
             await MainActor.run {
                 guard token == self.transition else { return }
-                self.sim = b.s; self.composer = b.c; self.finishT = 0; self.gateTold = false; self.held = Input(); self.startXP = self.save.level
+                self.sim = b.s; self.composer = b.c; self.finishT = 0; self.gateTold = false; self.held = Input(); self.startXP = old.s == nil ? self.save.level : started; self.tideTold = false
                 self.apply(q); self.hud = HUDState(); self.refreshHUD(); self.updateMusic()
                 withAnimation(.easeIn(duration: 0.35)) { self.screen = .playing }
                 if mode == .mission { self.show(title, sub) }
@@ -220,14 +253,27 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     func abandon() { panel = nil; sim.abandon(); collect(); finishMission(left: true) }
     private func finishMission(left: Bool = false) {
         collect()
+        if sim.mode == .mission, sim.mission.kind == .adancul, sim.outcome == .victory {
+            let n = sim.mission.floor, k = sim.kills - floorKills; floorKills = sim.kills
+            record = record || n > save.depthRecord; deepest = n
+            edit { $0.floorCleared(n); $0.kills += k }; descend(); return
+        }
         let win = sim.outcome == .victory, tut = sim.mode == .tutorial
         if tut { edit { $0.tutorialDone = true } }
         else if win { let seed = UInt64.random(in: 1 ... .max), m = sim.mission; edit { $0.missionCompleted(m, seed: seed); $0.kills += sim.kills } }
+        else if sim.mission.kind == .adancul, deepest > 0 { let seed = UInt64.random(in: 1 ... .max); var m = sim.mission; m.floor = deepest; edit { $0.missionCompleted(m, seed: seed); $0.kills += sim.kills - floorKills }; sound.play(record ? .levelUp : .defeat) }
         else if !left { sound.play(.defeat) }
         let e = sim.earned
-        result = MissionResult(victory: win, mission: sim.mission, xp: e.xp, coins: e.coins, items: e.items, relics: e.relics, kills: sim.kills, time: sim.time, levels: save.level - startXP, tutorial: tut, left: left)
+        result = MissionResult(victory: win, mission: sim.mission, xp: e.xp, coins: e.coins, items: e.items, relics: e.relics, kills: sim.kills, time: sim.earlier + sim.time, levels: save.level - startXP, tutorial: tut, left: left, floor: deepest, record: record)
+        deepest = 0; record = false; floorKills = 0
         sound.play(.tabara); flush()
         withAnimation(.easeOut(duration: 0.35)) { screen = .result; panel = nil }
+    }
+    /// Aceeași misiune, cu altă hartă; în Adânc se reia de la ultimul etaj de pornire atins.
+    func again(_ m: MissionConfig) {
+        var q = m; q.seed = UInt64.random(in: 1 ... .max)
+        if m.kind == .adancul { q = MissionConfig.depth(save.depthStarts.last { $0 <= m.floor } ?? 1, seed: q.seed, rebirth: save.rebirths) }
+        startMission(q)
     }
     private func openCampChest(at p: Vec2) {
         guard save.campChestReady else { return }
@@ -320,7 +366,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     // MARK: Scene pentru capturi
     private func startDemo(_ name: String, zone: String) {
         settings.quality = 2
-        let world = name == "arbore" || name.hasPrefix("renastere") ? "tabara" : name == "pauza" ? "lupta" : ["lupta", "viata", "boss", "cufar", "nivel", "vatra", "vindecare"].contains(name) || name.hasPrefix("efect-") || name.hasPrefix("relicva-") ? name : "tabara"
+        let world = name == "arbore" || name.hasPrefix("renastere") ? "tabara" : name == "pauza" ? "lupta" : ["lupta", "viata", "boss", "cufar", "nivel", "vatra", "vindecare", "mecanica"].contains(name) || name.hasPrefix("misiune-") || name.hasPrefix("efect-") || name.hasPrefix("relicva-") ? name : "tabara"
         let (s, c) = Demo.scene(world, zone: zone)
         sim = s; composer = c; composer.quality = .high
         screen = name == "titlu" ? .title : .playing
@@ -332,6 +378,9 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         case "fierar": panel = .smith
         case "negustor": panel = .merchant
         case "harta": panel = .map
+        case "misiuni": demoMap = .vanatoare; panel = .map
+        case "adanc": demoMap = .adancul; panel = .map
+        case "rezultat-adanc": result = MissionResult(victory: false, mission: MissionConfig.depth(24, seed: 1), xp: 2140, coins: 960, items: Array(save.inventory.suffix(6)), relics: [], kills: 171, time: 1310, levels: 2, floor: 23, record: true); screen = .result
         case "setari": panel = .settings
         case "arbore": panel = .tree
         case "renastere", "renastere-sigur": panel = .rebirth

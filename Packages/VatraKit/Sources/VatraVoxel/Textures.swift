@@ -187,10 +187,10 @@ public enum Textures {
             let wall = l == .combWall, cw: Float = l == .honeyPool ? 16 : 32 / 3, ch: Float = 8, row = Int(Y / ch), off: Float = row % 2 == 0 ? 0 : cw / 2, cx = ((X + off) / cw).rounded(.down), dx = abs(X + off - (cx + 0.5) * cw), dy = abs(Y - (Float(row) + 0.5) * ch)
             let e = max(dx * 2 / cw * 1.02, (dy * 1.5 + dx * 0.55) / (ch * 0.86)), id = hash(Int(cx) % (l == .honeyPool ? 2 : 3) + v * 7, row, s)
             if l == .honeyPool { // baltă de miere: suprafață lucioasă, celulele se ghicesc dedesubt
-                t.c = mix(hex(0xC8720C), hex(0xF4AC2A), 0.55 * n4 + 0.3 * n8) * (e > 0.86 ? 0.82 : 1); t.h = 0.4 + 0.2 * n4; t.gloss = 1; t.glow = 0.12
-                if n8 > 0.74 { t.c = hex(0xFFDC7A) }
-            } else if e > 0.8 { t.c = hex(wall ? 0xC08836 : 0xB48038) * (0.9 + 0.2 * grain); t.h = 0.92; t.gloss = 0.35 }
-            else if id > (wall ? 0.62 : 0.74) { t.c = mix(hex(0xE08A10), hex(0xFFC840), n8); t.h = 0.6; t.gloss = 1; t.glow = wall ? 0.42 : 0.2 }
+                t.c = mix(hex(0x8E4208), hex(0xC87414), 0.55 * n4 + 0.3 * n8) * (e > 0.86 ? 0.8 : 1); t.h = 0.4 + 0.2 * n4; t.gloss = 1; t.glow = 0.05
+                if n8 > 0.8 { t.c = hex(0xF0B044) }
+            } else if e > 0.8 { t.c = hex(wall ? 0xB07A30 : 0x8E6234) * (0.9 + 0.2 * grain); t.h = 0.92; t.gloss = 0.35 }
+            else if id > (wall ? 0.62 : 0.74) { t.c = wall ? mix(hex(0xE08A10), hex(0xFFC840), n8) : mix(hex(0x9C5210), hex(0xC47C1C), n8); t.h = 0.6; t.gloss = 1; t.glow = wall ? 0.34 : 0.06 }
             else { t.c = hex(id > 0.3 ? 0x5E3C18 : 0x7A5222) * (0.8 + 0.3 * n8); t.h = 0.12; t.gloss = 0.1 }
         case .marble: // tablă de marmură verde-albastră, cu fir de aur
             let half = 16, lx = x % half, ly = y % half, odd = (x / half + y / half + v) % 2 == 0, vein = abs(noise(X, Y, 4, s) - 0.5 + 0.35 * (noise(X, Y, 8, s + 1) - 0.5))

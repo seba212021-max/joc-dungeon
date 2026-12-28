@@ -77,7 +77,7 @@ private struct BossBar: View {
                 Text(b.name).font(.carved(16)).foregroundStyle(.white).shadow(color: .black, radius: 1).shadow(color: .black, radius: 2)
                 Meter(value: b.hp, accent: .blood, height: 20).frame(width: Style.wide ? 268 : 212)
                     // cele două praguri de fază: rombul se aprinde când a fost trecut
-                    .overlay { GeometryReader { g in ForEach(1..<3) { k in Rectangle().fill(b.phase >= k ? Color.ember : Color.ink).frame(width: 9, height: 9).overlay(Rectangle().stroke(Color.gold, lineWidth: 1.5)).rotationEffect(.degrees(45)).position(x: g.size.width * (1 - CGFloat(k) / 3), y: g.size.height / 2) } } }
+                    .overlay { GeometryReader { g in ForEach(Array(b.marks.enumerated()), id: \.offset) { n, at in let k = n + 1; Rectangle().fill(b.phase >= k ? Color.ember : Color.ink).frame(width: 9, height: 9).overlay(Rectangle().stroke(Color.gold, lineWidth: 1.5)).rotationEffect(.degrees(45)).position(x: g.size.width * at, y: g.size.height / 2) } } }
             }
         }.accessibilityElement(children: .ignore).accessibilityLabel("\(b.name), faza \(b.phase + 1), viață \(Int(b.hp * 100))%")
     }

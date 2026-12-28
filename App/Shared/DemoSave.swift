@@ -16,6 +16,10 @@ enum DemoSave {
             for z in GameData.shared.zones { for k in ["scanteie", "flacara"] { s.completed["\(z.id)-\(k)-4"] = 1 }; s.everCleared.insert(z.id) }
             for id in ["taisul", "taisul", "taisul", "ritm", "ritm", "ochi_rece", "coarda", "crestatura", "coaja", "coaja", "coaja", "piatra", "gura_calda", "alambic", "buzunar", "ochi_aur", "ochi_aur"] { s.investAsh(id) }
         }
+        if ["misiuni", "adanc", "harta"].contains(scene) { // la jumătatea drumului: șapte zone, câteva etaje din Adânc
+            s.xp = Formula.totalXP(toReach: 21) + 400; s.bestPower = 17; s.depthRecord = 23
+            for (k, z) in GameData.shared.zones.prefix(7).enumerated() { s.completed["\(z.id)-scanteie-\(max(1, 6 - k))"] = 1; s.everCleared.insert(z.id) }
+        }
         if scene == "mitic" || scene == "rune" { // două piese din același set, una Mitică, și o combinație descoperită
             let g = GameData.shared.sets.first { $0.items.contains("sabia") } ?? GameData.shared.sets[0]
             for (k, id) in g.items.prefix(2).enumerated() { let x = GameData.shared.item(id)!, mythic = x.mythicFX != nil

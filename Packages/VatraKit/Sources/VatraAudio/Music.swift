@@ -2,7 +2,7 @@ import Foundation
 
 /// Bucle muzicale originale, compuse din câteva reguli: mod, progresie, arpegiu, melodie și percuție.
 public enum Track: String, CaseIterable, Sendable {
-    case tabara, galerii, cisterne, ocna, forja, bolta, boss
+    case tabara, galerii, cisterne, ocna, forja, bolta, ghetar, stup, arhiva, orologiu, inima, boss
 
     struct Style { var bpm: Double, root: Int, mode: [Int], chords: [Int], arp: [Int], melody: [Int?], lead: Synth.Wave, pluck: Synth.Wave, drums: Int, pad: Double, bass: Synth.Wave }
     // melodia: 32 de optimi peste 4 măsuri, trepte ale modului; nil = pauză
@@ -15,6 +15,11 @@ public enum Track: String, CaseIterable, Sendable {
         case .ocna: return Style(bpm: 98, root: 43, mode: [0, 1, 4, 5, 7, 8, 10], chords: [0, 1, 0, 6, 3, 1, 6, 0], arp: [0, 2, 4, 5, 4, 2, 1, 2], melody: [4, n, 5, 4, 3, 2, n, n, 1, n, 2, n, 0, n, n, n, 4, 5, 7, n, 5, 4, 3, n, 2, n, 1, n, 0, n, n, n], lead: .triangle, pluck: .soft, drums: 3, pad: 0.10, bass: .triangle)
         case .forja: return Style(bpm: 118, root: 40, mode: [0, 2, 3, 5, 7, 8, 10], chords: [0, 0, 5, 6, 0, 0, 3, 4], arp: [0, 0, 4, 0, 2, 0, 4, 7], melody: [0, n, 0, 2, 3, n, 2, n, 4, n, 3, 2, 0, n, n, n, 5, n, 4, n, 3, 4, 5, n, 4, n, 2, n, 0, n, n, n], lead: .square, pluck: .saw, drums: 4, pad: 0.07, bass: .saw)
         case .bolta: return Style(bpm: 88, root: 42, mode: [0, 2, 3, 6, 7, 8, 11], chords: [0, 5, 3, 4, 0, 5, 6, 4], arp: [0, 4, 7, 9, 7, 4, 2, 4], melody: [7, n, n, n, 6, n, 4, n, 5, n, n, n, 3, n, n, n, 4, n, 5, n, 7, n, 9, n, 8, n, 7, n, 6, n, n, n], lead: .sine, pluck: .triangle, drums: 2, pad: 0.16, bass: .soft)
+        case .ghetar: return Style(bpm: 80, root: 49, mode: [0, 2, 3, 5, 7, 8, 10], chords: [0, 5, 2, 6, 0, 3, 5, 4], arp: [0, 4, 7, 11, 9, 7, 4, 2], melody: [7, n, n, n, 9, n, 8, n, 7, n, n, 4, 5, n, n, n, 6, n, n, n, 8, n, 7, n, 4, n, n, n, 2, n, n, n], lead: .sine, pluck: .sine, drums: 1, pad: 0.12, bass: .soft)
+        case .stup: return Style(bpm: 112, root: 46, mode: [0, 2, 4, 5, 7, 9, 10], chords: [0, 0, 6, 3, 0, 4, 6, 0], arp: [0, 1, 2, 1, 4, 2, 1, 2], melody: [4, 5, 4, n, 2, n, 4, n, 5, 6, 5, n, 4, n, n, n, 7, n, 6, 5, 4, n, 5, n, 2, 3, 2, 1, 0, n, n, n], lead: .triangle, pluck: .saw, drums: 3, pad: 0.07, bass: .triangle)
+        case .arhiva: return Style(bpm: 76, root: 44, mode: [0, 2, 3, 5, 7, 9, 10], chords: [0, 3, 6, 2, 5, 1, 4, 0], arp: [0, 2, 4, 6, 8, 6, 4, 2], melody: [n, n, 4, n, 6, n, 5, n, 4, n, n, n, 2, n, 3, n, n, n, 5, n, 7, n, 6, n, 4, n, 3, n, 1, n, n, n], lead: .triangle, pluck: .sine, drums: 1, pad: 0.13, bass: .soft)
+        case .orologiu: return Style(bpm: 120, root: 45, mode: [0, 2, 3, 5, 7, 8, 11], chords: [0, 0, 3, 3, 4, 4, 0, 4], arp: [0, 4, 0, 4, 2, 4, 2, 4], melody: [0, n, 2, n, 4, n, 2, n, 5, n, 4, n, 3, n, n, n, 4, n, 6, n, 7, n, 6, n, 4, 3, 2, 1, 0, n, n, n], lead: .square, pluck: .triangle, drums: 4, pad: 0.06, bass: .triangle)
+        case .inima: return Style(bpm: 66, root: 38, mode: [0, 1, 3, 5, 7, 8, 10], chords: [0, 0, 1, 0, 5, 0, 6, 1], arp: [0, 0, 4, 0, 0, 2, 0, 1], melody: [4, n, n, n, 5, n, 4, n, 1, n, n, n, 0, n, n, n, 7, n, n, n, 5, n, 4, 3, 1, n, n, n, 0, n, n, n], lead: .sine, pluck: .soft, drums: 2, pad: 0.15, bass: .saw)
         case .boss: return Style(bpm: 138, root: 38, mode: [0, 1, 3, 5, 7, 8, 11], chords: [0, 0, 1, 0, 5, 6, 1, 0], arp: [0, 4, 0, 7, 0, 4, 2, 1], melody: [0, 0, n, 3, 4, n, 3, 1, 0, n, 1, n, 3, n, 4, n, 7, n, 6, n, 4, 5, 4, 3, 1, n, 3, 1, 0, n, n, n], lead: .square, pluck: .saw, drums: 5, pad: 0.08, bass: .saw)
         }
     }

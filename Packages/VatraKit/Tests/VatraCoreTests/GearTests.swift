@@ -82,14 +82,14 @@ final class GearTests: XCTestCase {
         for n in d.rebirth.nodes { used.insert(n.fx) }
         XCTAssertEqual(used.union(outside), Set(FX.allCases), "efecte nefolosite sau neverificate")
         let list = Array(used.subtracting(outside)).sorted { $0.rawValue < $1.rawValue }
-        let print0 = fingerprint(nil)
-        let bad = parallel(list.count) { k in self.fingerprint(list[k]) == print0 ? list[k].rawValue : nil }
+        let print0 = fingerprint(nil), sharp = fingerprint(.crit)
+        let bad = parallel(list.count) { k in self.fingerprint(list[k]) == (list[k] == .critDamage ? sharp : print0) ? list[k].rawValue : nil }
         XCTAssertEqual(bad, [])
     }
     private func fingerprint(_ f: FX?) -> String {
         let whole: Set<FX> = [.pierce, .multishot, .arrows]
         var fx: FXMap = [.burn: 0.2, .poison: 0.2, .frost: 0.4, .chain: 0.3, .blastArrow: 0]
-        fx[.blastArrow] = nil
+        fx[.blastArrow] = nil; if f == .critDamage { fx[.crit] = 0.4 }
         if let f { fx[f, default: 0] += whole.contains(f) ? 3 : f == .homing ? 6 : f == .emberShots ? 2 : 0.4 }
         var l = Loadout.starter; l.bonus = fx; l.relics = ["corn", "toiag", nil]; l.melee.rarity = .rar
         let s = GameSim(mode: .mission, mission: m, loadout: l); s.lives = 99

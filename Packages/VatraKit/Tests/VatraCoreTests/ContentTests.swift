@@ -16,13 +16,13 @@ final class ContentTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(d.items.filter { $0.slot == .armor }.count, 6)
         XCTAssertGreaterThanOrEqual(d.relics.count, 10)
         XCTAssertGreaterThanOrEqual(d.runes.count, 20)
-        XCTAssertEqual(d.zones.count, 5)
+        XCTAssertEqual(d.zones.count, 10)
         XCTAssertGreaterThanOrEqual(d.elites.count, 5)
         let real = d.enemies.filter { $0.behavior != .dummy }
         XCTAssertGreaterThanOrEqual(real.count, 12)
         XCTAssertGreaterThanOrEqual(Set(real.map(\.behavior)).count, 12, "comportamente diferite")
-        XCTAssertEqual(Set(d.zones.map(\.boss)).count, 5)
-        XCTAssertEqual(d.difficulties.count, 3)
+        XCTAssertEqual(Set(d.zones.map(\.boss)).count, 10)
+        XCTAssertEqual(d.difficulties.count, 5)
     }
     func testReferencesAreValid() {
         for z in d.zones { XCTAssertNotNil(d.boss(z.boss)); for e in z.enemies.keys { XCTAssertNotNil(d.enemy(e), e) } }
@@ -36,7 +36,7 @@ final class ContentTests: XCTestCase {
     /// C5: trei faze, fiecare cu alt set de atacuri.
     func testBossesHaveThreeDistinctPhases() {
         for b in d.bosses {
-            XCTAssertEqual(b.phases.count, 3)
+            XCTAssertGreaterThanOrEqual(b.phases.count, 3)
             XCTAssertEqual(b.phases.map(\.below), b.phases.map(\.below).sorted(by: >))
             let sets = b.phases.map { Set($0.attacks.map { "\($0.kind)-\($0.size ?? 0)-\($0.count ?? 0)" }) }
             XCTAssertNotEqual(sets[0], sets[1]); XCTAssertNotEqual(sets[1], sets[2])
@@ -46,15 +46,15 @@ final class ContentTests: XCTestCase {
 }
 
 final class DungeonTests: XCTestCase {
-    /// C2, C3: 500 de seed-uri pe toate zonele, dificultățile și nivelurile de amenințare.
+    /// C2, C3, K3: 500 de seed-uri pentru fiecare zonă, pe toate dificultățile, amenințările și tipurile de misiuni.
     func testFiveHundredSeedsAreCompletable() {
         let d = GameData.shared
-        let bad = parallel(500) { s in
-            let m = MissionConfig(zone: d.zones[s % 5].id, difficulty: d.difficulties[(s / 5) % 3].id, threat: s % 6 + 1, seed: UInt64(s) &* 2654435761)
+        let bad = parallel(500 * d.zones.count) { s in
+            let q = s / d.zones.count, m = MissionConfig(zone: d.zones[s % d.zones.count].id, difficulty: d.difficulties[q % 5].id, threat: q % 6 + 1, seed: UInt64(s) &* 2654435761, kind: MissionKind.allCases[q % 6])
             let g = Dungeon.generate(m)
-            if !g.isCompletable() { return "\(m): neterminabil" }
-            if !g.objects.contains(where: { $0.kind == .secretChest }) || !g.objects.contains(where: { $0.kind == .chest }) { return "\(m): fără cufăr sau secret" }
-            if g.objects.filter({ $0.enemy != nil }).count < 12 { return "\(m): prea puțini inamici" }
+            if !g.isCompletable(for: m) { return "\(m): neterminabil" }
+            if m.kind == .drum, !g.objects.contains(where: { $0.kind == .secretChest }) || !g.objects.contains(where: { $0.kind == .chest }) { return "\(m): fără cufăr sau secret" }
+            if m.kind == .drum, g.objects.filter({ $0.enemy != nil }).count < 12 { return "\(m): prea puțini inamici" }
             if let o = g.objects.first(where: { !g.walkable($0.pos) }) { return "\(m): obiect în perete \(o)" }
             return nil
         }

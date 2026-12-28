@@ -158,8 +158,7 @@ public struct Dungeon: Sendable {
         // Fiecare încercare are propriul sub-seed, deci rezultatul rămâne determinist.
         for attempt in 0..<200 {
             var rng = SeededRNG(seed: m.seed &* 0x100_0000_01B3 &+ UInt64(attempt) &* 7919 &+ UInt64(data.zoneIndex(m.zone)))
-            let c = chain(m)
-            if var g = m.kind == .labirint ? maze(m, &rng) : attemptLayout(m, c, &rng, data), g.isCompletable(hearths: m.kind == .labirint ? 3 : c.filter { $0 == "hearth" || $0 == "siege" }.count, boss: c.contains("boss")) {
+            if var g = m.kind == .labirint ? maze(m, &rng) : attemptLayout(m, chain(m), &rng, data), g.isCompletable(for: m) {
                 g.populate(m, &rng, data)
                 g.layMechanic(data.zone(m.zone).mechanic, &rng)
                 return g
@@ -282,6 +281,10 @@ public struct Dungeon: Sendable {
     }
 
     /// Adevărat dacă nivelul poate fi terminat: vetrele fără secrete și fără poartă, bossul cu poarta deschisă, restul cu pereții sparți.
+    public func isCompletable(for m: MissionConfig) -> Bool {
+        let c = Dungeon.chain(m)
+        return isCompletable(hearths: m.kind == .labirint ? 3 : c.filter { $0 == "hearth" || $0 == "siege" }.count, boss: c.contains("boss"))
+    }
     public func isCompletable(hearths want: Int = 3, boss needsBoss: Bool = true) -> Bool {
         guard let s = objects.first(where: { $0.kind == .start }) else { return false }
         let base = flood(from: s.pos), gate = flood(from: s.pos, openGate: true), all = flood(from: s.pos, openCracked: true, openGate: true)

@@ -5,7 +5,7 @@ import VatraVoxel
 /// Imaginile arenei: fundalul randat o singură dată și sprite-urile, pregătite în fundal.
 final class ArenaArt: @unchecked Sendable {
     static let pixels: Float = 50, points = 25.0 // pixeli și puncte per unitate de lume
-    struct Key: Hashable { var id: String, dir: Int, pose: SpritePose, elite = false }
+    struct Key: Hashable { var id: String, dir: Int, pose: SpritePose, elite = false, phase = 0 }
     private struct Mark: Hashable { var shape: String, angle: Int, fill: Int, style: Int }
     let background: SKTexture, size: CGSize, center: Vec2
     private var cache: [Key: SKTexture] = [:]
@@ -33,8 +33,8 @@ final class ArenaArt: @unchecked Sendable {
     }
     func texture(_ k: Key) -> SKTexture {
         lock.lock(); if let t = cache[k] { lock.unlock(); return t }; lock.unlock()
-        let n = Int(Self.pixels * (k.id.isEmpty ? Sprites.heroSpan : Sprites.span))
-        let t = Self.texture(k.id.isEmpty ? Sprites.hero(loadout, dir: k.dir, pose: k.pose, size: n) : Sprites.enemy(k.id, dir: k.dir, pose: k.pose, size: n, elite: k.elite))
+        let n = Int(k.id.isEmpty ? Self.pixels * Sprites.heroSpan : k.id == "ucenic" ? Self.pixels * Sprites.span : min(210, Self.pixels * Sprites.frame(k.id).span))
+        let t = Self.texture(k.id.isEmpty ? Sprites.hero(loadout, dir: k.dir, pose: k.pose, size: n) : Sprites.enemy(k.id, dir: k.dir, pose: k.pose, size: n, elite: k.elite, phase: k.phase))
         lock.lock(); cache[k] = t; lock.unlock()
         return t
     }
@@ -69,7 +69,7 @@ final class ArenaScene: SKScene {
     private var last = 0.0, walk = 0.0, hudT = 0.0, shake = 0.0, frames = 0
     private let hero = SKSpriteNode(), heroShadow = ArenaScene.shadow(0.42)
     private var bodies: [Int: (node: SKSpriteNode, shadow: SKNode, bar: SKSpriteNode, walk: Double)] = [:]
-    private var dyn: [Int: SKNode] = [:], marks: [Int: SKSpriteNode] = [:], beams: [SKShapeNode] = []
+    private var dyn: [Int: SKNode] = [:], marks: [Int: SKSpriteNode] = [:], beams: [SKShapeNode] = [], flood: SKShapeNode?
     private var cubes = 0, labels = 0
 
     init(sim: GameSim, art: ArenaArt) {
@@ -151,14 +151,14 @@ final class ArenaScene: SKScene {
             var b = bodies[e.id]!
             let v = e.vel.length; if v > 0.2 { b.walk += dt * v * 0.55; bodies[e.id]!.walk = b.walk }
             let p: SpritePose = e.state == .windup ? .windup : e.state == .act ? .strike : v > 0.2 ? .walk(Int(b.walk * 4) % 4) : .walk(0)
-            b.node.texture = art.texture(.init(id: e.def.id, dir: Sprites.direction(e.facing), pose: p, elite: e.elite != nil))
-            let side = Double(Sprites.span) * ArenaArt.points * e.scale; b.node.size = CGSize(width: side, height: side)
+            b.node.texture = art.texture(.init(id: e.def.id, dir: Sprites.direction(e.facing), pose: p, elite: e.elite != nil, phase: e.boss == nil ? 0 : e.phase))
+            let fr = Sprites.frame(e.def.id), side = Double(fr.span) * ArenaArt.points * e.scale; b.node.size = CGSize(width: side, height: side)
             let lift = e.flying ? 0.55 + sin(sim.time * 3 + Double(e.id)) * 0.12 : 0
-            b.node.position = at(e.pos, 0.62 * e.scale + lift); b.node.zPosition = depth(e.pos); b.shadow.position = at(e.pos)
+            b.node.position = at(e.pos, Double(fr.center) * e.scale + lift); b.node.zPosition = depth(e.pos); b.shadow.position = at(e.pos)
             b.node.isHidden = e.state == .burrowed; b.shadow.alpha = e.state == .burrowed ? 0.5 : 1; b.node.alpha = e.state == .spawning ? 0.5 : 1
             let tint: (SKColor, CGFloat) = e.flash > 0 ? (.white, 0.45) : e.freezeT > 0 || e.frostT > 0 ? (.cyan, 0.45) : e.burnT > 0 ? (.orange, 0.4) : e.poisonT > 0 ? (.green, 0.35) : (.white, 0)
             b.node.color = tint.0; b.node.colorBlendFactor = tint.1
-            b.bar.isHidden = e.hp >= e.maxHP; b.bar.xScale = max(0.02, e.hp / e.maxHP); let q = at(e.pos, 1.55 * e.scale + lift); b.bar.position = CGPoint(x: q.x - 11, y: q.y)
+            b.bar.isHidden = e.hp >= e.maxHP; b.bar.xScale = max(0.02, e.hp / e.maxHP); let q = at(e.pos, (fr.span > Sprites.span ? Double(fr.center) * 2.2 : 1.55) * e.scale + lift); b.bar.yScale = e.boss == nil ? 1 : 1.8; b.bar.xScale *= e.boss == nil ? 1 : 2.6; b.bar.position = CGPoint(x: q.x - (e.boss == nil ? 11 : 28.6), y: q.y)
         }
         for (id, b) in bodies where !seen.contains(id) { b.shadow.removeFromParent(); b.bar.removeFromParent(); b.node.removeFromParent(); bodies[id] = nil }
         // zonele de avertizare
@@ -179,6 +179,27 @@ final class ArenaScene: SKScene {
         for z in sim.zones { let n = node(z.id) { let s = SKShapeNode(path: Self.ellipse(z.radius)); let c = color(elementColor(z.kind == .fire ? .fire : z.kind == .frost ? .frost : z.kind == .poison ? .poison : .light)); s.fillColor = c.withAlphaComponent(0.35); s.strokeColor = c.withAlphaComponent(0.7); s.zPosition = 2.5; return s }; n.position = at(z.pos); n.alpha = CGFloat(min(1, z.life * 2)) }
         for p in sim.pickups { let n = node(p.id) { self.pickup(p.kind) }; n.position = at(p.pos, 0.25 + abs(sin(p.age * 3)) * 0.12); n.zPosition = depth(p.pos) }
         for w in sim.wisps { let n = node(w.id) { Self.cube(w.totem ? SKColor(red: 1, green: 0.72, blue: 0.3, alpha: 1) : SKColor(red: 0.7, green: 0.95, blue: 1, alpha: 1), w.totem ? 12 : 6) }; n.position = at(w.pos, w.totem ? 0.4 : 0.9); n.zPosition = depth(w.pos) }
+        // mecanicile zonei, cu aceleași culori ca pe telefon
+        let kind = sim.mechanic.kind
+        for v in sim.vents {
+            let c = kind == .spori ? SKColor(red: 0.62, green: 0.85, blue: 0.25, alpha: 1) : kind == .guri ? SKColor(red: 1, green: 0.42, blue: 0.1, alpha: 1) : SKColor(red: 0.62, green: 0.56, blue: 1, alpha: 1)
+            let n = node(v.id) { let s = SKShapeNode(path: Self.ellipse(kind == .spori ? 0.34 : 0.42)); s.fillColor = c.withAlphaComponent(kind == .spori ? 0.75 : 0.25); s.strokeColor = c; s.lineWidth = 1.5; s.zPosition = 2.4; return s }
+            n.position = at(v.pos); n.setScale(kind == .spori ? 0.6 + 0.4 * CGFloat(1 - max(0, v.cd) / max(0.1, sim.mechanic.every)) : 1)
+            if let o = v.partner { let l = node(-v.id) { let s = SKShapeNode(); s.strokeColor = c.withAlphaComponent(0.35); s.lineWidth = 1; s.zPosition = 2.3; let p = CGMutablePath(); p.move(to: self.at(v.pos)); p.addLine(to: self.at(o)); s.path = p; return s }; l.alpha = 1 }
+        }
+        for h in sim.hands {
+            let n = node(h.id) { let s = SKShapeNode(); s.fillColor = SKColor(red: 1, green: 0.78, blue: 0.35, alpha: 1); s.strokeColor = SKColor(red: 0.35, green: 0.2, blue: 0.05, alpha: 1); s.lineWidth = 1; s.zPosition = 4; let r = SKShapeNode(path: Self.ellipse(h.length)); r.strokeColor = SKColor(red: 1, green: 0.8, blue: 0.35, alpha: 0.35); s.addChild(r); return s }
+            (n as? SKShapeNode)?.path = Self.shape(.rect(length: h.length, width: 0.24), h.angle, 1); n.position = at(h.pos)
+        }
+        for p in sim.pulses where p.r > 0.05 {
+            let n = node(p.id) { let s = SKShapeNode(); s.strokeColor = SKColor(red: 1, green: 0.3, blue: 0.38, alpha: 0.9); s.lineWidth = 5; s.zPosition = 3.5; return s }
+            (n as? SKShapeNode)?.path = Self.ellipse(p.r); n.position = at(p.pos)
+        }
+        for p in sim.traps { let n = node(p.id) { let s = SKShapeNode(path: Self.ellipse(p.radius)); s.strokeColor = SKColor(red: 1, green: 0.35, blue: 0.2, alpha: 0.9); s.fillColor = SKColor(red: 0.5, green: 0.4, blue: 0.25, alpha: 0.5); s.lineWidth = 1.5; s.zPosition = 2.6; return s }; n.position = at(p.pos); n.alpha = p.t > sim.data.rules.modes.trapArm ? 1 : 0.45 }
+        if kind == .maree {
+            if flood == nil { let s = SKShapeNode(), p = CGMutablePath(); for y in 0..<sim.dungeon.height { for x in 0..<sim.dungeon.width where sim.dungeon.cover(x, y) == 3 { let v = Vec2(Double(x), Double(y)); p.addPath(Self.path([v, v + Vec2(1, 0), v + Vec2(1, 1), v + Vec2(0, 1)])) } }; s.path = p; s.fillColor = SKColor(red: 0.2, green: 0.6, blue: 0.85, alpha: 0.5); s.strokeColor = .clear; s.zPosition = 2.2; world.addChild(s); flood = s }
+            flood?.alpha = CGFloat(sim.tide)
+        }
         for (id, n) in dyn where !d.contains(id) { n.removeFromParent(); dyn[id] = nil }
         for (k, b) in sim.beams.enumerated() {
             if k >= beams.count { let s = SKShapeNode(); s.fillColor = SKColor(red: 1, green: 0.45, blue: 0.2, alpha: 0.7); s.strokeColor = .clear; s.zPosition = 4; world.addChild(s); beams.append(s) }
@@ -257,6 +278,9 @@ final class ArenaScene: SKScene {
         case .roll(let p): burst(p, SKColor(white: 0.75, alpha: 1), 4, 18, height: 0.1)
         case .potion: burst(sim.hero.pos, .green, 8)
         case .summon(let p), .blink(let p): ring(p, 0.8, .purple)
+        case .bossPhase(_, let p): ring(p, 3, .orange); burst(p, .orange, 14, 50); shake = 1
+        case .trap(let p), .hatch(let p): burst(p, .orange, 6)
+        case .shielded(let p): ring(p, 0.7, SKColor(red: 0.4, green: 0.95, blue: 0.85, alpha: 1))
         case .crateBroken(let p): burst(p, .brown, 8)
         default: break
         }
