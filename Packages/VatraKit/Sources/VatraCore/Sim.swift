@@ -152,6 +152,7 @@ public final class GameSim {
             hero.pos = slide(hero.pos, hero.vel * dt, h.radius, flying: false)
             if mv.length > 0.1 && !hero.swinging && hero.drawT <= 0 { turnHero(mv.angle, dt * 14) }
         }
+        pushOutOfCamp()
         // Aură și vârtej
         if let a = stats.all[.aura], a > 0 { hero.auraTick -= dt; if hero.auraTick <= 0 { hero.auraTick = 0.5; for e in enemies.indices where enemies[e].targetable && enemies[e].pos.distance(hero.pos) < 2.2 + enemies[e].radius { hurt(e, stats.meleeDamage * a * 0.5, .dot, element: .fire) } } }
         if hero.whirlT > 0 {
@@ -259,6 +260,27 @@ public final class GameSim {
 
     // MARK: Mișcare cu coliziuni
     func open(_ p: Vec2, _ flying: Bool) -> Bool { let t = dungeon[p.tile]; return t.walkable || (flying && t == .liquid) }
+    /// Locul cortului din tabără (folosit și la desenare).
+    public static let campTent = Vec2(13.6, 3.3)
+    /// În tabără, oamenii și mobilierul nu pot fi traversați.
+    func pushOutOfCamp() {
+        guard mode == .camp else { return }
+        var solids: [(Vec2, Double)] = [(Self.campTent, 1.35)]
+        for p in props {
+            switch p.kind {
+            case .hearth: solids.append((p.pos, 1.0))
+            case .blacksmith: solids += [(p.pos, 0.45), (p.pos + Vec2(0.95, 0.75), 0.45)]
+            case .merchant: solids += [(p.pos, 0.45), (p.pos + Vec2(-0.9, -1.15), 0.6), (p.pos + Vec2(0.3, -1.15), 0.6)]
+            case .map: solids.append((p.pos, 0.6))
+            case .campChest: solids.append((p.pos, 0.5))
+            default: break
+            }
+        }
+        for (c, r) in solids {
+            let d = hero.pos - c, l = d.length, need = r + 0.3
+            if l < need { hero.pos = slide(hero.pos, (l > 0.01 ? d * (1 / l) : Vec2(0, 1)) * (need - l), 0.3, flying: false) }
+        }
+    }
     func slide(_ p: Vec2, _ d: Vec2, _ radius: Double, flying: Bool) -> Vec2 {
         let r = min(radius, 0.45), n = max(1, Int((d.length / 0.3).rounded(.up)))
         var q = p

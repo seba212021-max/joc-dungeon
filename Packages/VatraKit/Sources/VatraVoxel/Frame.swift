@@ -1,0 +1,51 @@
+import Foundation
+
+/// Datele unei instanțe, copiate direct în bufferul GPU (80 de octeți).
+public struct Instance: Sendable {
+    public var m: Affine
+    public var tint: F4 = F4(1, 1, 1, 0) // rgb × culoare, a = strălucire în plus
+    public var fx: F4 = F4(0, 0, 0, 0)   // x flash alb, y dizolvare, z contur/rim, w rezervat
+    public init(_ m: Affine, tint: F4 = F4(1, 1, 1, 0), fx: F4 = .zero) { self.m = m; self.tint = tint; self.fx = fx }
+}
+/// Vârf pentru efecte plate: dâre, raze, zone de avertizare, cifre.
+public struct FXVertex: Sendable {
+    public var p: F4 // w = tip: 0 culoare simplă, 1 disc moale, 2 bandă moale, 3 bandă de avertizare
+    public var c: F4
+    public var uv: F4 // xy uv, z parametru
+    public init(_ p: F3, _ c: F4, _ u: Float = 0, _ v: Float = 0, kind: Float = 0, z: Float = 0) { self.p = F4(p.x, p.y, p.z, kind); self.c = c; uv = F4(u, v, z, 0) }
+}
+public struct PointLight: Sendable {
+    public var p: F4, c: F4 // p.w = rază
+    public init(_ pos: F3, radius: Float, color: F3, intensity: Float) { p = F4(pos.x, pos.y, pos.z, radius); c = F4(color.x * intensity, color.y * intensity, color.z * intensity, intensity) }
+}
+/// Uniforme identice cu structura din shader.
+public struct Uniforms: Sendable {
+    public var viewProj: Mat4, shadow: Mat4
+    public var eye: F4      // w = timp
+    public var sun: F4      // direcția spre soare; w = intensitate
+    public var sunColor: F4 // w = numărul de lumini
+    public var sky: F4, ground: F4
+    public var fog: F4      // rgb; w = densitate
+    public var focus: F4    // poziția eroului; w = pulsul de rănire
+    public var params: F4   // x umbre pornite, y expunere, z bloom, w saturație
+}
+
+public struct Batch: Sendable { public var mesh: Int, instances: [Instance], castsShadow: Bool }
+
+public struct RenderFrame: Sendable {
+    public var uniforms: Uniforms
+    public var chunks: [Int] = []           // indecși în lista de bucăți a lumii
+    public var batches: [Batch] = []
+    public var lights: [PointLight] = []
+    public var blended: [FXVertex] = [], additive: [FXVertex] = [] // triunghiuri
+    public var instanceCount: Int { batches.reduce(0) { $0 + $1.instances.count } }
+}
+
+/// Buget pe nivel de calitate (E3).
+public struct Quality: Sendable, Equatable {
+    public var name: String, scale: Float, lights: Int, particles: Int, shadowSize: Int, shadows: Bool, bloom: Bool, maxInstances: Int
+    public static let low = Quality(name: "Scăzută", scale: 0.55, lights: 6, particles: 260, shadowSize: 1024, shadows: false, bloom: false, maxInstances: 1600)
+    public static let medium = Quality(name: "Medie", scale: 0.75, lights: 12, particles: 600, shadowSize: 1536, shadows: true, bloom: true, maxInstances: 2600)
+    public static let high = Quality(name: "Ridicată", scale: 1.0, lights: 20, particles: 1100, shadowSize: 2048, shadows: true, bloom: true, maxInstances: 4000)
+    public static let all = [low, medium, high]
+}

@@ -1,5 +1,6 @@
 import Foundation
 import VatraCore
+import VatraVoxel
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let args = CommandLine.arguments
@@ -45,6 +46,23 @@ case "skill":
     for (k, r) in out.sorted(by: { $0.key < $1.key }) {
         func a(_ f: (BotRun) -> Double) -> String { String(format: "%.1f", r.map(f).reduce(0, +) / Double(r.count)) }
         print("  \(k): victorii \(100 * r.filter { $0.outcome == .victory }.count / r.count)% blocate \(r.filter { $0.outcome == .running }.count) vieți \(a { Double($0.livesLeft) }) timp \(a { $0.time }) boss \(a { $0.bossTime }) obiecte \(a { Double($0.items) })")
+    }
+case "preview":
+    // vatra-tool preview <folder> [scene separate prin virgulă, ex. lupta:forja,tabara]
+    let dir = URL(fileURLWithPath: args.count > 2 ? args[2] : "out"); try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let list = (args.count > 3 ? args[3] : "tabara,lupta:galerii,lupta:cisterne,lupta:ocna,lupta:forja,lupta:bolta,boss:galerii,boss:cisterne,boss:ocna,boss:forja,boss:bolta").split(separator: ",").map(String.init)
+    let W = args.count > 4 ? Int(args[4])! : 960, H = W * 9 / 20 / 4 * 4
+    DispatchQueue.concurrentPerform(iterations: list.count) { k in
+        let p = list[k].split(separator: ":").map(String.init), t0 = Date()
+        let (s, c) = Demo.scene(p[0], zone: p.count > 1 ? p[1] : "galerii")
+        let f = c.frame(s, aspect: Float(W) / Float(H))
+        let img = SoftwareRenderer.render(f, chunks: c.chunks, width: W, height: H)
+        try! img.png().write(to: dir.appendingPathComponent(list[k].replacingOccurrences(of: ":", with: "-") + ".png"))
+        var tris = 0
+        for i in f.chunks { tris += c.chunks[i].mesh.indices.count / 3 }
+        for b in f.batches { tris += ModelLibrary.shared.meshes[b.mesh].indices.count / 3 * b.instances.count }
+        let sec = Int(Date().timeIntervalSince(t0) * 10), fx = (f.blended.count + f.additive.count) / 3
+        print("\(list[k]): \(f.instanceCount) instanțe, \(f.lights.count) lumini, \(tris) triunghiuri, fx \(fx), \(sec) zecimi s")
     }
 default: print("Comenzi: balance [n], stuck [n] [abilitate]")
 }
