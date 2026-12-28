@@ -82,6 +82,7 @@
 | Negustorul și cuferele din tabără nu trec de cel mai greu loc terminat în viața aceasta (+1) | Banii săreau peste zone: marfa creștea cu echipamentul, iar echipamentul cu marfa |
 | Furtul de viață are o rezervă: cel mult 8% deodată și 3,5% pe secundă | Armele largi cu Foame refăceau toată viața la fiecare lovitură |
 | Botul poate juca și în aplicație, dar numai cu argumentul de lansare `-auto` | Lasă CI-ul să treacă prin ecranele, salvarea și sincronizarea adevărate; pe telefon nu se poate porni din joc |
+| Ceasul trimite câștigurile pe trei căi: coada sistemului, mesaj direct și „starea” ceasului; cât ecranul e aprins, reîncearcă la 15 secunde | Fiecare eveniment are număr unic, deci dublurile nu contează; o cale blocată nu mai ține progresul pe loc. În plus, pleacă doar ce e deja sigur pe discul ceasului |
 | Limita de triunghiuri a unei hărți în test: 250 000 | Zonele mari (Ghețarul, camerele secrete) au 240 000; ecranul desenează doar bucățile vizibile |
 - Un subagent care nu a scris codul a comparat cele 42 de capturi cu cererea de redesign; cele 20 de observații au fost reparate într-un singur lot.
 - Când bossul acoperă eroul, eroul se desenează în fața lui, pe aceeași rază a camerei. O plasă transparentă pe boss strica silueta bossului și tot nu arăta eroul.

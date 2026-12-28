@@ -28,7 +28,7 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
 
     private(set) var scene: ArenaScene?
     let link = WatchLink()
-    private var state: WatchState, player: SoundPlayer?, xp = 0, coins = 0, bankT = 0.0, loadToken = 0, resent = Date.distantPast
+    private var state: WatchState, player: SoundPlayer?, xp = 0, coins = 0, bankT = 0.0, loadToken = 0, safe = 0, resent = Date.distantPast
     private let store: SaveStore, disk = DispatchQueue(label: "vatra.ceas.salvare", qos: .utility)
     let demo: String?
     private(set) var auto: WatchAuto?
@@ -39,14 +39,14 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
         store = SaveStore(directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(demo == nil ? "Vatra" : "VatraDemo"), name: "ceas")
         var s = demo == nil ? (try? store.readPayload()).flatMap { WatchState.decode($0) } ?? WatchState() : WatchState(device: "demo")
         if demo != nil { s.base = DemoSave.make() }
-        state = s; view = s.view; unsent = s.pending.count
+        state = s; view = s.view; unsent = s.pending.count; safe = s.nextSeq - 1
         zone = UserDefaults.standard.string(forKey: "zona") ?? "galerii"
         chosen = UserDefaults.standard.string(forKey: "dificultate") ?? ""
         sound = UserDefaults.standard.object(forKey: "sunet") as? Bool ?? true
         if !openZones.contains(zone) { zone = openZones.last ?? "galerii" }
         deep = UserDefaults.standard.bool(forKey: "adanc") && view.isUnlocked(.adancul)
         threat = bestThreat
-        link.pending = { [weak self] in self?.state.pending ?? [] }
+        link.pending = { [weak self] in guard let self else { return [] }; return self.state.pending.filter { $0.seq <= self.safe } } // doar ce e sigur pe disc
         link.onSave = { [weak self] in self?.receive($0) }
         if let demo { startDemo(demo) } else { persist(); link.activate(); applySound() }
         if demo == nil, let k = a.firstIndex(of: "-auto"), k + 1 < a.count { auto = WatchAuto.start(a[k + 1], self) } // probele din CI
@@ -57,10 +57,10 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
 
     // MARK: Progres
     /// Evenimentele pleacă spre telefon abia după ce sunt sigure pe disc: un număr de ordine nu se refolosește niciodată.
-    private func persist(_ then: (@Sendable () -> Void)? = nil) {
+    private func persist(_ then: (@MainActor @Sendable () -> Void)? = nil) {
         guard demo == nil else { return }
         let s = state, st = store
-        disk.async { do { try st.write(s); then.map { f in DispatchQueue.main.async(execute: f) } } catch { NSLog("VATRA salvare ceas: %@", "\(error)"); DispatchQueue.main.asyncAfter(deadline: .now() + 5) { MainActor.assumeIsolated { self.persist(then) } } } }
+        disk.async { do { try st.write(s); DispatchQueue.main.async { MainActor.assumeIsolated { self.safe = max(self.safe, s.nextSeq - 1); then?() } } } catch { NSLog("VATRA salvare ceas: %@", "\(error)"); DispatchQueue.main.asyncAfter(deadline: .now() + 5) { MainActor.assumeIsolated { self.persist(then) } } } }
     }
     private func changed() { view = state.view; unsent = state.pending.count }
     private func record(_ a: [SyncAction]) {
@@ -70,7 +70,7 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
     }
     private func receive(_ s: SaveGame) {
         guard state.receive(s) else { return }
-        persist(); changed()
+        let l = link; persist { l.mirror() }; changed()
         if !openZones.contains(zone) { zone = openZones.last ?? "galerii" }
         if screen == .menu { threat = min(threat, 6) }
         // cel mult o retrimitere la 10 secunde, ca un eveniment neconfirmat să nu țină legătura ocupată

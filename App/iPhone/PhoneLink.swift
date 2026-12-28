@@ -18,11 +18,12 @@ final class PhoneLink: NSObject, WCSessionDelegate {
         guard let d = m[Wire.events] as? Data, let e = Wire.unpackEvents(d), !e.isEmpty else { return }
         DispatchQueue.main.async { self.onEvents?(e) }
     }
-    func session(_ s: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) { pushCurrent() }
+    func session(_ s: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) { take(s.receivedApplicationContext); pushCurrent() }
     func sessionDidBecomeInactive(_ s: WCSession) {}
     func sessionDidDeactivate(_ s: WCSession) { s.activate() }
     func sessionWatchStateDidChange(_ s: WCSession) { pushCurrent() }
     func sessionReachabilityDidChange(_ s: WCSession) { if s.isReachable { pushCurrent() } }
     func session(_ s: WCSession, didReceiveUserInfo m: [String: Any] = [:]) { take(m) }
+    func session(_ s: WCSession, didReceiveApplicationContext m: [String: Any]) { take(m) }
     func session(_ s: WCSession, didReceiveMessage m: [String: Any]) { take(m) }
 }

@@ -4,8 +4,9 @@ import VatraCore
 
 /// Legătura cu telefonul. Ceasul trimite doar evenimente; starea oficială vine de la telefon.
 final class WatchLink: NSObject, WCSessionDelegate {
+    private var clock: Timer?
     var onSave: ((SaveGame) -> Void)?, pending: (() -> [SyncEvent])?
-    func activate() { guard WCSession.isSupported() else { return }; WCSession.default.delegate = self; WCSession.default.activate() }
+    func activate() { guard WCSession.isSupported() else { return }; WCSession.default.delegate = self; WCSession.default.activate(); clock = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.remind() } }
 
     /// Evenimentele noi intră în coada sistemului, care le livrează și cu aplicația închisă.
     func queue(_ e: [SyncEvent]) {
@@ -13,7 +14,18 @@ final class WatchLink: NSObject, WCSessionDelegate {
         for part in stride(from: 0, to: e.count, by: 80).map({ Array(e[$0..<min($0 + 80, e.count)]) }) {
             if let d = Wire.pack(part) { WCSession.default.transferUserInfo([Wire.events: d]) }
         }
-        nudge(e)
+        mirror(); nudge(e)
+    }
+    /// A doua cale, pe lângă coadă: tot ce așteaptă confirmare stă și în „starea” ceasului. Golită după confirmare, ca un telefon cu alt progres să nu ia ce nu e al lui.
+    func mirror() {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated, let e = pending?() else { return }
+        if e.isEmpty && WCSession.default.applicationContext.isEmpty { return }
+        try? WCSession.default.updateApplicationContext(e.isEmpty ? [:] : Wire.pack(Array(e.prefix(80))).map { [Wire.events: $0] } ?? [:])
+    }
+    /// Cât ecranul e aprins și ceva așteaptă, telefonul e întrebat din nou.
+    private func remind() {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated, let e = pending?(), !e.isEmpty else { return }
+        mirror(); nudge(e)
     }
     /// Cu telefonul aproape, calea directă e mai rapidă. Dublurile sunt ignorate de telefon.
     private func nudge(_ e: [SyncEvent]) {
@@ -24,7 +36,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
     func resend() {
         DispatchQueue.main.async {
             guard WCSession.isSupported(), WCSession.default.activationState == .activated, let e = self.pending?(), !e.isEmpty else { return }
-            if WCSession.default.outstandingUserInfoTransfers.isEmpty { self.queue(e) } else { self.nudge(e) }
+            if WCSession.default.outstandingUserInfoTransfers.isEmpty { self.queue(e) } else { self.mirror(); self.nudge(e) }
         }
     }
     private func take(_ m: [String: Any]) {

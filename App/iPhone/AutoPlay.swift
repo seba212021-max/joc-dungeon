@@ -18,7 +18,7 @@ import VatraCore
         let a = AutoPlay(g)
         Task { @MainActor in
             await a.wait(1); a.state("pornire")
-            switch name { case "joc": await a.firstHour(); case "tur": await a.tour(); case "legatura": await a.stay(180); case "renaste": await a.reborn(); await a.stay(180); default: break }
+            switch name { case "joc": await a.firstHour(); case "tur": await a.tour(); case "legatura": if g.save.level < 30 { await a.advanced() }; await a.stay(900); case "renaste": await a.reborn(); await a.stay(900); default: break }
             a.state("stare"); a.log("GATA \(name)")
         }
         return a
@@ -99,12 +99,15 @@ import VatraCore
         }
         manage(); await panels(); await wait(6); state("după prima oră")
     }
-    /// Un jucător avansat: toate zonele, toate tipurile de misiuni, Adâncul, renașterea și întoarcerea la copie.
-    private func tour() async {
-        var s = DemoSave.make("renastere"); let g = BotRun.gear(power: 30), d = GameData.shared
+    private func advanced() async {
+        var s = DemoSave.make("renastere"); let g = BotRun.gear(power: 30)
         for i in [g.melee, g.ranged, g.armor] { s.apply(Reward.item(i)); s.equip(i.id) }
         s.saveID = game.save.saveID; s.revision = game.save.revision
         game.edit { $0 = s }; await camp(); state("salvare avansată")
+    }
+    /// Un jucător avansat: toate zonele, toate tipurile de misiuni, Adâncul, renașterea și întoarcerea la copie.
+    private func tour() async {
+        await advanced(); let d = GameData.shared
         var lost = 0
         for (k, z) in d.zones.enumerated() { if await !mission(MissionConfig(zone: z.id, difficulty: k % 2 == 0 ? "scanteie" : "flacara", threat: 2, seed: UInt64(70 + k), rebirth: 2)) { lost += 1 }; if k % 3 == 2 { await camp() } }
         for (k, x) in [MissionKind.supravietuire, .escorta, .vanatoare, .labirint, .bosi].enumerated() { if await !mission(MissionConfig(zone: d.zones[k * 2].id, difficulty: "scanteie", threat: 2, seed: UInt64(90 + k), rebirth: 2, kind: x, risks: Array(d.risks.prefix(2).map(\.id)))) { lost += 1 } }

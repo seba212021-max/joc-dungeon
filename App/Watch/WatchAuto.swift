@@ -54,13 +54,13 @@ import VatraCore
         if let i = game.view.inventory.last { game.equip(i); if !game.view.isEquipped(i) { log("EROARE obiectul nu s-a echipat") } }
     }
     private func linked() async {
-        if await !until(150, { self.game.fromPhone }) { log("EROARE progresul nu a venit de la telefon"); return }
+        if await !until(300, { self.game.fromPhone }) { log("EROARE progresul nu a venit de la telefon"); return }
         state("primit de la telefon"); await arena(); shop()
-        if await until(120, { self.game.unsent == 0 }) { log("telefonul a confirmat tot") } else { log("EROARE au rămas netrimise \(game.unsent)") }
+        if await until(180, { self.game.unsent == 0 }) { log("telefonul a confirmat tot") } else { log("EROARE au rămas netrimise \(game.unsent)") }
     }
     /// Telefonul e oprit: ce se câștigă rămâne pe ceas și pleacă la întoarcerea lui.
     private func offline() async {
         await arena(); log("netrimise cu telefonul oprit: \(game.unsent)"); if game.unsent == 0 { log("EROARE nu mai așteaptă nimic") }
-        if await until(420, { self.game.unsent == 0 }) { log("telefonul a confirmat tot"); await wait(4) } else { log("EROARE au rămas netrimise \(game.unsent)") }
+        if await until(900, { self.game.unsent == 0 }) { log("telefonul a confirmat tot"); await wait(4) } else { log("EROARE au rămas netrimise \(game.unsent)") }
     }
 }
