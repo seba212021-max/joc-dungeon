@@ -17,6 +17,7 @@ import VatraCore
             if name != "tur" { Task { @MainActor in var last = ""; while true { let l = g.link.status; if l != last { last = l; a.log("sesiune: \(l)") }; await a.wait(3) } } }
             switch name { case "tur": await a.tour(); case "legatura": await a.linked(); default: await a.offline() }
             a.state("stare"); a.log("GATA \(name)")
+            if name != "tur" { var last = g.view.digest; while true { let d = g.view.digest; if d != last { last = d; a.state("legătură") }; await a.wait(1) } }
         }
         return a
     }
@@ -59,9 +60,9 @@ import VatraCore
         state("primit de la telefon"); await arena(); shop()
         if await until(180, { self.game.unsent == 0 }) { log("telefonul a confirmat tot") } else { log("EROARE au rămas netrimise \(game.unsent)") }
     }
-    /// Telefonul e oprit: ce se câștigă rămâne pe ceas și pleacă la întoarcerea lui.
+    /// Telefonul e departe: ce se câștigă rămâne pe ceas și pleacă la întoarcerea lui.
     private func offline() async {
-        await arena(); log("netrimise cu telefonul oprit: \(game.unsent)"); if game.unsent == 0 { log("EROARE nu mai așteaptă nimic") }
+        await arena(); log("netrimise cu telefonul departe: \(game.unsent)"); if game.unsent == 0 { log("EROARE nu mai așteaptă nimic") }
         if await until(900, { self.game.unsent == 0 }) { log("telefonul a confirmat tot"); await wait(4) } else { log("EROARE au rămas netrimise \(game.unsent)") }
     }
 }

@@ -20,7 +20,7 @@ import VatraCore
         let a = AutoPlay(g)
         Task { @MainActor in
             await a.wait(1); a.state("pornire")
-            switch name { case "joc": await a.firstHour(); case "tur": await a.tour(); case "legatura": if g.save.level < 30 { await a.advanced() }; await a.stay(900); case "renaste": await a.reborn(); await a.stay(900); default: break }
+            switch name { case "joc": await a.firstHour(); case "tur": await a.tour(); case "legatura": if g.save.level < 30 { await a.advanced() }; await a.stay(900); case "renaste": await a.rebornApart(); await a.stay(900); default: break }
             a.state("stare"); a.log("GATA \(name)")
         }
         return a
@@ -128,6 +128,13 @@ import VatraCore
         _ = await until(60) { self.game.screen == .playing && self.game.sim.mode == .camp }; await wait(5)
         if game.save.rebirths != s.rebirths + 1 || game.save.level != 1 || !keep.allSatisfy({ game.save.item($0) != nil }) || game.save.relics != s.relics { fail("renașterea nu a păstrat ce trebuia") }
         state("după renaștere")
+    }
+    /// Ceasul joacă departe de telefon, iar telefonul renaște înainte să afle.
+    private func rebornApart() async {
+        await camp(); quiet = true
+        if await !until(900, { self.game.link.missed > 0 }) { fail("ceasul nu a trimis nimic") }
+        await wait(20); log("evenimente ratate de telefon înainte de renaștere: \(game.link.missed)")
+        await reborn(); game.link.deaf = false; game.link.pushCurrent()
     }
     /// Stă în tabără și notează ce vine de la ceas.
     private func stay(_ limit: Double) async {

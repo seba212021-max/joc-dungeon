@@ -72,7 +72,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         applySettings()
         link.currentSave = { [weak self] in self?.written }
         link.onEvents = { [weak self] in self?.receive($0) }
-        if let demo { startDemo(demo, zone: arg("-zona") ?? "galerii") } else { dirty = true; flush(); link.activate(); IconCache.warmUp() }
+        if let demo { startDemo(demo, zone: arg("-zona") ?? "galerii") } else { dirty = true; flush(); link.deaf = arg("-auto") == "renaste"; link.activate(); IconCache.warmUp() }
         hasSnapshot = store.readSnapshot() != nil
         haptics.prepare(); PadMenu.shared.feedback = { [weak self] in self?.haptics.tap() }
         // pornire directă și joc automat, folosite de probele din CI
