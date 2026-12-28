@@ -91,7 +91,7 @@ extension SceneComposer {
     }
     /// Cufăr deschis: capacul sare, un semn de raritate se desenează pe sol și lumina iese în evantai.
     func chestMoment(_ p: Vec2, _ rar: Rarity?) {
-        let c = rar.map(rarityColor) ?? F3(1, 0.78, 0.3), big = rar == .unic
+        let c = rar.map(rarityColor) ?? F3(1, 0.78, 0.3), big = (rar ?? .comun) >= .unic
         mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: 0.3, r1: big ? 2 : 1.5, dur: 2, c: c, a: 0.95, z: big ? 2 : rar == .rar ? 1 : 0, spin: 0.9, hold: 0.65))
         for k in 0..<(big ? 7 : 5) { let t = Float(k) / Float(big ? 6 : 4) - 0.5; mark(Mark(kind: FX.shaft, p: w3(p, 0.35), r0: 0.1, r1: 0.3, dur: 1.5, c: c, a: 0.85, z: Float(k) * 2.7, w: t * 1.5, height: big ? 3.6 : 2.7, delay: 0.1 + abs(t) * 0.15, hold: 0.55)) }
         ringMark(p, c, 2.2, dur: 0.5); burst(w3(p, 0.7), c, big ? 36 : 22, speed: 1.8, size: 0.09, life: 1.1, up: 6, e: 1); for _ in 0..<22 { mote(w3(p, 0.5) + F3(r(-0.3, 0.3), 0, r(-0.3, 0.3)), mix(c, F3(1, 1, 1), r(0, 0.5)), size: 0.08, life: 1.5, up: 2) }

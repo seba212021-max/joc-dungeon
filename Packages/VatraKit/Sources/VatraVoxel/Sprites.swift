@@ -42,7 +42,7 @@ public enum Sprites {
         var ids = on.map { m.parts[$0].mesh }, l = on.map { Instance(s.parts[$0]) }
         func add(_ n: String, _ t: Affine) { ids.append(lib.mesh(n)); l.append(Instance(t)) }
         switch id {
-        case "pandar": add("w_bow", s.offhand * .rotX(1.4))
+        case "pandar", "vanatoare": add("w_bow", s.offhand * .rotX(1.4))
         case "scufar": add("scut", root * .move(0.1, 0.72, 0.42)); add("w_spear", s.hand * .rotX(1.5) * .scale(0.85))
         case "cioplitor": add("w_pick", s.hand * .rotX(1.0))
         default: break
@@ -53,8 +53,9 @@ public enum Sprites {
         let lib = ModelLibrary.shared, m = lib.model("hero_" + l.armor.definition().style)
         var p = pose.pose; p.style = l.melee.definition().style
         let s = Animator.solve(m, root: .rotY(angle(dir)), p)
-        func glow(_ r: Rarity) -> F4 { F4(0, 0, 0, r == .unic ? 1 : r == .rar ? -0.8 : 0) }
+        func glow(_ r: Rarity) -> F4 { F4(0, 0, 0, charm(r)) }
         var ids = m.parts.map(\.mesh), li = s.parts.map { Instance($0) }
+        for (id, t, c) in lib.honors(l.rebirths, s.parts, 0) { ids.append(lib.mesh(id)); li.append(Instance(t, tint: c)) }
         if case .shoot = pose { ids.append(lib.mesh("w_" + l.ranged.definition().style)); li.append(Instance(s.offhand * .rotX(1.55), fx: glow(l.ranged.rarity))) } else {
             let a: Float; if case .attack = pose { a = 2.75 } else { a = 1.15 }
             ids.append(lib.mesh("w_" + p.style)); li.append(Instance(s.hand * .rotX(a), fx: glow(l.melee.rarity)))

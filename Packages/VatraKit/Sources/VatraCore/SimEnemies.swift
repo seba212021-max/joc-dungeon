@@ -5,26 +5,31 @@ extension GameSim {
     func spawn(_ id: String, at p: Vec2, room: Int, elite: EliteDef?, asleep: Bool, mini: Bool = false, summonedBy: Int? = nil) -> Int {
         guard let d = data.enemy(id) else { return -1 }
         let th = Double(mission.threat - 1), dummy = d.behavior == .dummy, R = data.rules.enemies
-        let hpK = dummy ? 1 : growth * diff.enemyHP * (1 + data.threat.hpPerThreat * th) * tuning.enemyHP
-        let dmgK = growth * diff.enemyDamage * (1 + data.threat.damagePerThreat * th)
+        let hpK = dummy ? 1 : growth * diff.enemyHP * (1 + data.threat.hpPerThreat * th) * tuning.enemyHP * lifeHP
+        let dmgK = growth * diff.enemyDamage * (1 + data.threat.damagePerThreat * th) * lifeDamage, swift = rules.contains(.graba)
         let hp = d.hp * hpK * (elite?.hp ?? 1) * (mini ? R.miniHP : 1)
         var e = Enemy(id: newID(), def: d, boss: nil, elite: elite, pos: p, hp: hp, maxHP: hp, room: room,
-                      damage: d.damage * dmgK * (elite?.damage ?? 1) * (mini ? R.miniDamage : 1), speed: d.speed * (elite?.speed ?? 1) * tuning.enemySpeed * (mini ? R.miniSpeed : 1),
-                      windup: d.windup * (elite?.windup ?? 1) * tuning.windup)
+                      damage: d.damage * dmgK * (elite?.damage ?? 1) * (mini ? R.miniDamage : 1), speed: d.speed * (elite?.speed ?? 1) * tuning.enemySpeed * (mini ? R.miniSpeed : 1) * (swift ? data.rules.modes.hasteSpeed : 1),
+                      windup: d.windup * (elite?.windup ?? 1) * tuning.windup * (swift ? data.rules.modes.hasteWindup : 1))
         e.scale = (elite != nil ? R.eliteScale : 1) * (mini ? R.miniScale : 1); e.mini = mini
         e.state = asleep ? .asleep : .spawning; e.t = 0.55; e.facing = rng.range(0, 6.28)
         if dummy { e.state = .chase; e.facing = .pi / 4 }
         e.orbit = rng.chance(0.5) ? 1 : -1; e.summonedBy = summonedBy
+        if elite != nil, rules.contains(.firiDuble) { e.elite2 = rng.pick(data.elites.filter { $0.id != elite!.id && ($0.trail != nil || $0.leech != nil || $0.storm != nil || $0.blast != nil) }) }
+        if !dummy, !mini, summonedBy == nil, rules.contains(.scuturi), rng.chance(data.rules.modes.wardChance) { e.ward = hp * data.rules.modes.wardShare }
         enemies.append(e)
         if !asleep && !dummy { emit(.summon(pos: p)) }
         return enemies.count - 1
     }
+    /// Dușmanii se întăresc puțin cu fiecare renaștere, ca bonusurile permanente să nu golească lupta.
+    var lifeHP: Double { 1 + data.rebirth.hpPerRebirth * Double(mission.rebirth) }
+    var lifeDamage: Double { 1 + data.rebirth.damagePerRebirth * Double(mission.rebirth) }
     func spawnBoss(at p: Vec2, room: Int) {
         guard let b = data.boss(data.zone(mission.zone).boss) else { return }
         let th = Double(mission.threat - 1)
-        let hp = b.hp * growth * diff.enemyHP * (1 + data.threat.hpPerThreat * th) * tuning.enemyHP
+        let hp = b.hp * growth * diff.enemyHP * (1 + data.threat.hpPerThreat * th) * tuning.enemyHP * lifeHP
         let base = EnemyDef(id: b.id, name: b.name, behavior: .boss, hp: b.hp, damage: b.damage, speed: b.speed, radius: b.radius, range: 3, windup: 1, recover: 0.8, cooldown: 1, xp: b.xp, coins: b.coins, essence: data.rules.enemies.bossEssence, knock: 0, area: nil, projectile: nil, count: nil, summon: nil, hazard: nil)
-        var e = Enemy(id: newID(), def: base, boss: b, elite: nil, pos: p, hp: hp, maxHP: hp, room: room, damage: b.damage * growth * diff.enemyDamage * (1 + data.threat.damagePerThreat * th), speed: b.speed * tuning.enemySpeed, windup: tuning.windup)
+        var e = Enemy(id: newID(), def: base, boss: b, elite: nil, pos: p, hp: hp, maxHP: hp, room: room, damage: b.damage * growth * diff.enemyDamage * (1 + data.threat.damagePerThreat * th) * lifeDamage, speed: b.speed * tuning.enemySpeed, windup: tuning.windup)
         e.facing = .pi / 4
         bossID = e.id; enemies.append(e)
     }
@@ -69,9 +74,11 @@ extension GameSim {
     }
 
     private func eliteEffects(_ i: Int, _ dt: Double) {
-        guard let e = enemies[i].elite, enemies[i].state != .burrowed else { return }
+        guard enemies[i].elite != nil, enemies[i].state != .burrowed else { return }
+        for e in enemies[i].natures {
         if let k = e.trail { enemies[i].trailT -= dt; if enemies[i].trailT <= 0 && enemies[i].vel.length > 0.5 { enemies[i].trailT = 0.45; addZone(enemies[i].pos, radius: 0.55, life: 2, dps: enemies[i].damage * 0.35, hostile: true, kind: k) } }
         if let r = e.storm { enemies[i].stormT -= dt; if enemies[i].stormT <= 0 { enemies[i].stormT = 4.5; telegraph(.circle(r * 0.5), at: hero.pos, windup: 1.0 * tuning.windup, damage: enemies[i].damage * 0.8, owner: enemies[i].id, element: .lightning) } }
+        }
     }
 
     private func separate() {

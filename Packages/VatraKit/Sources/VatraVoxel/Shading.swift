@@ -75,8 +75,8 @@ enum Shade {
         }
         let fx = inst.fx
         if fx.w != 0 { // obiect fermecat: vene care urcă de-a lungul armei
-            let k = abs(fx.w), w = vn(i.local.y * 9 - time * 2.4, (i.local.x + i.local.z) * 14), r = 1 - abs(w - 0.5) * 7, g = max(0, r) * k * (0.6 + 0.4 * sin(time * 3 + i.local.y * 6))
-            c += (fx.w > 0 ? F3(1, 0.45, 0.08) : F3(0.2, 0.6, 1)) * (g * 1.5) + c * (0.15 * k)
+            let k = min(1, abs(fx.w)), w = vn(i.local.y * 9 - time * 2.4, (i.local.x + i.local.z) * 14), r = 1 - abs(w - 0.5) * 7, g = max(0, r) * k * (0.6 + 0.4 * sin(time * 3 + i.local.y * 6))
+            c += (fx.w > 1.5 ? F3(1, 0.16, 0.62) : fx.w > 0 ? F3(1, 0.45, 0.08) : F3(0.2, 0.6, 1)) * (g * 1.5) + c * (0.15 * k)
         }
         let rim = pow(1 - max(0, dot(i.n, v)), 2) * abs(fx.z)
         c += (fx.z >= 0 ? F3(1, 0.72, 0.42) : F3(0.45, 0.75, 1)) * (rim * 0.32)

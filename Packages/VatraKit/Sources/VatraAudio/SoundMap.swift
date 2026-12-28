@@ -20,7 +20,7 @@ public enum SoundMap {
         case .potion: (.potion, 1, nil)
         case .noArrows, .notReady: (.denied, 1, nil)
         case .relic(let id, _, _): (relic(id), 1, nil)
-        case .pickup(let k, _): switch k { case .coin: (.coin, 1, nil); case .arrows: (.arrows, 1, nil); case .heart: (.heal, 0.8, nil); case .essence: nil; case .item(let i): (i.rarity == .unic ? .itemUnique : i.rarity == .rar ? .itemRare : .item, 1, nil); case .relic: (.relicFound, 1, nil) }
+        case .pickup(let k, _): switch k { case .coin: (.coin, 1, nil); case .arrows: (.arrows, 1, nil); case .heart: (.heal, 0.8, nil); case .essence: nil; case .item(let i): (i.rarity >= .unic ? .itemUnique : i.rarity == .rar ? .itemRare : .item, 1, nil); case .relic: (.relicFound, 1, nil) }
         case .chestOpened(let p, _): (.chest, 1, p)
         case .crateBroken(let p): (.crate, 1, p)
         case .wallBroken(let p): (.wall, 1, p)
@@ -28,9 +28,10 @@ public enum SoundMap {
         case .gateOpened, .gateClosed: (.gate, 1, nil)
         case .bossIntro: (.bossRoar, 1, nil)
         case .bossPhase: (.bossPhase, 1, nil)
-        case .summon(let p), .burrow(let p): (.summon, 0.6, p)
+        case .rising(let p), .summon(let p), .burrow(let p): (.summon, 0.6, p)
         case .blink(let p): (.blink, 0.8, p)
         case .telegraph(_, let big): big ? (.warn, 0.8, nil) : nil
+        case .lastStand: (.relicHoly, 1, nil)
         case .heroDied: (.heroDie, 1, nil)
         case .respawn: (.hearth, 0.6, nil)
         case .missionComplete: (.victory, 1, nil)

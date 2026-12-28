@@ -165,6 +165,30 @@ extension ModelLibrary {
             let base = part(.still, 17, 7, 17, s, pivot: F3(8.5, 0, 8.5), joint: .zero) { b in b.ball(8.5, 0, 8.5, 8.4, 4, 8.4, Vox(0x4A4078, 0, .plain)); for k in 0..<4 { let a = Float(k) * 1.5708 + 0.785; b.tube(F3(8.5 + 6 * cos(a), 1, 8.5 + 6 * sin(a)), F3(8.5 + 5 * cos(a), 6, 8.5 + 5 * sin(a)), 1.2, 0.8, .bronze()) }; b.plate(8.5, 8.5, 3, 3.4, Vox(0xD08AFF, 1)) }
             models["prisma"] = Model(parts: [core, ring, base], gait: .crystal, height: 1.6)
         }
+        // Ecou: ce a rămas dintr-un erou stins. Glugă goală, față de porțelan crăpat, brațe cât lama
+        do {
+            let ash = Vox.cloth(0x6E7488), pale = Vox(0xF2F0EA), blue = Vox(0x8AC8FF, 1)
+            figure("ecou", Look(cloth: ash, trim: Vox(0x9ADAFF, 0.5), skin: Vox(0xC8D4E8), leg: ash), size: 0.052, wide: 9, legs: false, bulk: 3, head: { b in
+                b.ball(9.5, 7.5, 8.5, 6.4, 7.8, 6.8, ash.dim(1.1)); b.ball(9.5, 6.5, 14.2, 4.8, 6, 3, nil); b.ball(9.5, 6.5, 12.4, 4.2, 5.4, 2.2, pale); b.box(6, 7, 13, 8, 8, 14, black); b.box(11, 7, 13, 13, 8, 14, black); b[7, 7, 14] = blue; b[12, 7, 14] = blue; b.box(9, 2, 14, 10, 4, 14, black)
+                for (x, y) in [(12, 11), (12, 10), (11, 9), (12, 6), (13, 5), (12, 4)] { b[x, y, 14] = blue; b[x, y, 13] = blue }; for k in 0..<7 { b.ball(9.5, 14 + Float(k), 7 - Float(k) * 0.9, 2.6 - Float(k) * 0.28, 1, 2.6 - Float(k) * 0.28, ash.dim(0.9)) }
+            }, torso: { b in b.box(3, 5, 8, 5, 9, 8, black); b.box(4, 6, 8, 4, 8, 8, blue); b.speckle(ash.dim(0.75), 0.15) }, arm: { b, _ in b.box(2, 1, 2, 4, 3, 4, pale); for (x, y) in [(3, 0), (3, 1)] { b.box(x, y, 4, x, y, 6, Vox(0xBFE6FF, 0.9)) }; b.box(3, 0, 2, 3, 4, 6, Vox(0xBFE6FF, 0.9)) }, extra: { q in [q.part(.robe, 13, 11, 11, 0.052, pivot: F3(6.5, 0, 5.5), joint: F3(0, -0.02, 0)) { b in for y in 0..<11 { let r = 1.4 + Float(y) * 0.34; b.ball(6.5, Float(y) + 0.5, 5.5, r, 0.7, max(0.8, r - 0.8), ash.dim(0.55 + 0.045 * Float(y))) }; b.speckle(Vox(0x9ADAFF, 0.7), 0.08) }, q.cape(0.052, 13, 15, ash.dim(0.8), Vox(0x9ADAFF, 0.4), ragged: true)] })
+        }
+        // Vânătoarea de Jar: arcaș cu craniu de cerb și coarne aprinse
+        do {
+            let hide = Vox(0x4A3530, 0, .fur), bone = Vox(0xEBD9BC), hot = Vox(0xFF7A22, 1)
+            figure("vanatoare", Look(cloth: hide, trim: .leather(0x9A5A2E), skin: .leather(0x2E2220), leg: hide), size: 0.054, wide: 11, bulk: 4, head: { b in
+                b.ball(9.5, 7, 8, 5.4, 6.4, 5.8, hide); b.ball(9.5, 7.5, 12, 3.8, 4.2, 3.6, bone); b.box(8, 1, 12, 11, 5, 18, bone.dim(0.95)); b.box(8, 1, 18, 11, 2, 18, black); b.box(6, 7, 14, 7, 9, 15, black); b.box(12, 7, 14, 13, 9, 15, black); b.box(6, 7, 15, 7, 8, 15, hot); b.box(12, 7, 15, 13, 8, 15, hot)
+                for m: Float in [-1, 1] { let x = 9.5 + m * 3; b.tube(F3(x, 11, 9), F3(x + m * 4, 15, 7), 1.1, 0.8, bone.dim(0.85)); b.tube(F3(x + m * 4, 15, 7), F3(x + m * 5, 21, 8), 0.8, 0.5, hot); b.tube(F3(x + m * 2.6, 13.6, 7.6), F3(x + m * 1.8, 19, 10), 0.7, 0.5, hot); b.tube(F3(x + m * 4.4, 17, 7), F3(x + m * 6, 18.5, 11), 0.6, 0.5, hot) }
+            }, torso: { b in b.box(0, 11, 0, 10, 12, 8, Vox(0x8A5A40, 0, .fur)); for y in 4...10 { b.box(10 - y + 1, y, 8, 11 - y + 1, y, 8, .leather(0xB07038)) }; b.box(4, 6, 8, 6, 7, 8, hot) }, arm: { b, _ in b.box(1, 9, 1, 6, 11, 6, Vox(0x8A5A40, 0, .fur)); b.box(2, 4, 2, 5, 4, 5, hot) }, extra: { q in [q.cape(0.054, 12, 12, hide.dim(0.8), .leather(0x9A5A2E), ragged: true)] })
+        }
+        // Colos de Cenușă: munte de zgură răcită, cu cuptorul în piept și fără gât
+        do {
+            let ash = Vox(0x5E5862), crust = Vox(0x8E8892), hot = Vox(0xFF6A1E, 1), core = Vox(0xFFD070, 1)
+            figure("colos", Look(cloth: ash, trim: crust, skin: ash.dim(0.85), leg: ash.dim(0.8)), size: 0.072, wide: 18, bulk: 8, head: { b in
+                b.ball(9.5, 4.5, 9, 6.2, 5.6, 5.8, crust); b.box(4, 6, 12, 14, 8, 15, ash.dim(0.8)); b.eyes(9, 4, 14, gap: 2, w: 3, h: 2, hot); b.box(6, 0, 13, 13, 2, 15, crust.dim(0.8)); for x in [7, 9, 11] { b[x, 2, 15] = hot }
+                for (x, h) in [(5, 12), (9, 15), (13, 11)] as [(Float, Float)] { b.tube(F3(x, 8, 7), F3(x + 0.6, h, 5), 1.8, 0.8, ash.dim(0.9)) }
+            }, torso: { b in b.speckle(crust, 0.18); b.box(4, 4, 8, 13, 11, 8, .metal(0x3E3A44)); b.box(5, 5, 8, 12, 10, 8, hot); b.box(6, 5, 8, 11, 7, 8, core); for x in [6, 8, 10] { b.box(x, 5, 8, x, 10, 8, .metal(0x3E3A44)) }; b.box(0, 11, 0, 17, 12, 8, crust) }, arm: { b, _ in b.ball(6, 10, 6, 6, 3.6, 6, crust); b.speckle(ash, 0.2); b.ball(6, 3, 6, 5.2, 3.6, 5.2, ash.dim(0.85)); for (x, y, z) in [(3, 3, 11), (6, 2, 11), (8, 4, 11), (5, 8, 11), (7, 9, 11)] { b.box(x, y, z - 1, x + 1, y, z, hot) } }, leg: { b in b.box(0, 0, 0, 4, 2, 6, ash.dim(0.7)); b.box(1, 3, 4, 3, 3, 4, hot) })
+        }
         // Manechin de paie, cu țintă pictată
         do {
             let straw = Vox(0xDDB55E, 0, .fur), sack = Vox.cloth(0xD8BC8C)

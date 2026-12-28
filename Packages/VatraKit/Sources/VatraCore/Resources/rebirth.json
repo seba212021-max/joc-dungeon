@@ -1,0 +1,114 @@
+{
+ "level": 30,
+ "zoneDifficulty": "flacara",
+ "keep": 3,
+ "startPower": 3,
+ "zoneStep": 2,
+ "ash": {
+  "base": 10,
+  "perLevel": 0.6,
+  "perClear": 0.5,
+  "perRebirth": 4,
+  "xpPerAsh": 6000,
+  "coinsPerAsh": 1500
+ },
+ "hpPerRebirth": 0.1,
+ "damagePerRebirth": 0.05,
+ "lootPerRebirth": 0.05,
+ "branches": [
+  {
+   "id": "lupta",
+   "name": "Lupta"
+  },
+  {
+   "id": "viata",
+   "name": "Supraviețuirea"
+  },
+  {
+   "id": "noroc",
+   "name": "Norocul"
+  }
+ ],
+ "cycles": [
+  {
+   "at": 1,
+   "name": "Umbrele țin minte",
+   "desc": "Ecouri ale eroilor vechi urcă în fiecare zonă. Unii dușmani uciși se ridică încă o dată.",
+   "rules": [
+    "umbre"
+   ],
+   "enemies": {
+    "ecou": 1.4
+   }
+  },
+  {
+   "at": 2,
+   "name": "Firi duble",
+   "desc": "Elitele au două firi deodată. Vânătorii de jar te simt de departe.",
+   "rules": [
+    "firiDuble"
+   ],
+   "enemies": {
+    "vanatoare": 1.1
+   }
+  },
+  {
+   "at": 3,
+   "name": "Boșii treji",
+   "desc": "Boșii încep lupta din a doua fază. Colosul de cenușă coboară în adânc.",
+   "rules": [
+    "bosiTreji"
+   ],
+   "enemies": {
+    "colos": 0.7
+   }
+  },
+  {
+   "at": 4,
+   "name": "Cenușa vie",
+   "desc": "Dușmanii uciși lasă în urmă foc.",
+   "rules": [
+    "cenusaVie"
+   ],
+   "enemies": {}
+  }
+ ],
+ "nodes": [
+  {"id": "taisul", "branch": "lupta", "col": 1, "row": 0, "name": "Tăișul Vechi", "desc": "+{%} la toate daunele.", "fx": "damage", "value": 0.05, "ranks": 3, "cost": 1, "needs": []},
+  {"id": "ritm", "branch": "lupta", "col": 0, "row": 1, "name": "Ritmul Nicovalei", "desc": "+{%} viteză de atac.", "fx": "attackSpeed", "value": 0.04, "ranks": 3, "cost": 2, "needs": ["taisul"]},
+  {"id": "ochi_rece", "branch": "lupta", "col": 1, "row": 1, "name": "Ochiul Rece", "desc": "+{%} șansă critică.", "fx": "crit", "value": 0.03, "ranks": 3, "cost": 2, "needs": ["taisul"]},
+  {"id": "coarda", "branch": "lupta", "col": 2, "row": 1, "name": "Coarda Întinsă", "desc": "+{%} daune cu arcul.", "fx": "arrowDamage", "value": 0.07, "ranks": 3, "cost": 2, "needs": ["taisul"]},
+  {"id": "crestatura", "branch": "lupta", "col": 1, "row": 2, "name": "Crestătura", "desc": "+{%} daune critice.", "fx": "critDamage", "value": 0.12, "ranks": 3, "cost": 2, "needs": ["ochi_rece"]},
+  {"id": "pumnal", "branch": "lupta", "col": 0, "row": 2, "name": "Prima Lovitură", "desc": "+{%} daune la dușmani cu viața plină.", "fx": "opener", "value": 0.12, "ranks": 2, "cost": 3, "needs": ["ritm"]},
+  {"id": "tolba_adanca", "branch": "lupta", "col": 2, "row": 2, "name": "Tolba Adâncă", "desc": "+{n} săgeți în tolbă.", "fx": "arrows", "value": 10, "ranks": 2, "cost": 2, "needs": ["coarda"]},
+  {"id": "vanator_uriasi", "branch": "lupta", "col": 1, "row": 3, "name": "Vânător de Uriași", "desc": "+{%} daune la elite și boși.", "fx": "bossDamage", "value": 0.08, "ranks": 3, "cost": 3, "needs": ["crestatura"]},
+  {"id": "mania", "branch": "lupta", "col": 0, "row": 3, "name": "Mânia Jarului", "desc": "+{%} daune sub jumătate de viață.", "fx": "fury", "value": 0.12, "ranks": 2, "cost": 3, "needs": ["pumnal"]},
+  {"id": "relicvar", "branch": "lupta", "col": 2, "row": 3, "name": "Relicvarul", "desc": "+{%} putere pentru relicve.", "fx": "relicDamage", "value": 0.1, "ranks": 3, "cost": 2, "needs": ["tolba_adanca"]},
+  {"id": "sfarsitul", "branch": "lupta", "col": 0, "row": 4, "name": "Sfârșitul Rapid", "desc": "+{%} daune la dușmani răniți.", "fx": "execute", "value": 0.15, "ranks": 2, "cost": 4, "needs": ["mania"]},
+  {"id": "jar_alb", "branch": "lupta", "col": 1, "row": 4, "name": "Jarul Alb", "desc": "+{%} la toate daunele. Treapta cea mai înaltă a luptei.", "fx": "damage", "value": 0.1, "ranks": 2, "cost": 6, "needs": ["vanator_uriasi"]},
+  {"id": "coaja", "branch": "viata", "col": 1, "row": 0, "name": "Coaja de Cenușă", "desc": "+{%} viață maximă.", "fx": "maxHP", "value": 0.06, "ranks": 3, "cost": 1, "needs": []},
+  {"id": "piatra", "branch": "viata", "col": 0, "row": 1, "name": "Piatra din Oase", "desc": "Primești cu {%} mai puține daune.", "fx": "reduction", "value": 0.02, "ranks": 3, "cost": 2, "needs": ["coaja"]},
+  {"id": "gura_calda", "branch": "viata", "col": 1, "row": 1, "name": "Gura Caldă", "desc": "Poțiunea vindecă {%} în plus.", "fx": "potionHeal", "value": 0.1, "ranks": 2, "cost": 2, "needs": ["coaja"]},
+  {"id": "picior", "branch": "viata", "col": 2, "row": 1, "name": "Picior Ușor", "desc": "+{%} viteză de mișcare.", "fx": "moveSpeed", "value": 0.03, "ranks": 3, "cost": 2, "needs": ["coaja"]},
+  {"id": "somn", "branch": "viata", "col": 0, "row": 2, "name": "Somnul Vetrei", "desc": "Te refaci cu {%} din viață pe secundă în afara luptei.", "fx": "regen", "value": 0.01, "ranks": 2, "cost": 3, "needs": ["piatra"]},
+  {"id": "alambic", "branch": "viata", "col": 1, "row": 2, "name": "Alambicul", "desc": "Poțiunea revine cu {%} mai repede.", "fx": "potionCooldown", "value": 0.08, "ranks": 3, "cost": 2, "needs": ["gura_calda"]},
+  {"id": "scanteie_fuga", "branch": "viata", "col": 2, "row": 2, "name": "Scânteia în Fugă", "desc": "Rostogolirea revine cu {%} mai repede.", "fx": "rollCooldown", "value": 0.07, "ranks": 3, "cost": 2, "needs": ["picior"]},
+  {"id": "spini", "branch": "viata", "col": 0, "row": 3, "name": "Spinii Rădăcinii", "desc": "Întorci {%} din daunele primite.", "fx": "thorns", "value": 0.3, "ranks": 2, "cost": 2, "needs": ["somn"]},
+  {"id": "viata_plus", "branch": "viata", "col": 1, "row": 3, "name": "Un Fitil în Plus", "desc": "+{n} viață în fiecare misiune.", "fx": "lives", "value": 1, "ranks": 1, "cost": 6, "needs": ["alambic"]},
+  {"id": "umbra_subtire", "branch": "viata", "col": 2, "row": 3, "name": "Umbra Subțire", "desc": "+{%} șansă de eschivă.", "fx": "dodge", "value": 0.03, "ranks": 2, "cost": 3, "needs": ["scanteie_fuga"]},
+  {"id": "sete_blanda", "branch": "viata", "col": 0, "row": 4, "name": "Setea Blândă", "desc": "Vindecă {%} la fiecare dușman ucis.", "fx": "killHeal", "value": 0.01, "ranks": 2, "cost": 4, "needs": ["spini"]},
+  {"id": "nu_acum", "branch": "viata", "col": 1, "row": 4, "name": "Nu Încă", "desc": "O dată la fiecare vatră aprinsă, o lovitură mortală te lasă în viață.", "fx": "lastStand", "value": 1, "ranks": 1, "cost": 8, "needs": ["viata_plus"]},
+  {"id": "buzunar", "branch": "noroc", "col": 1, "row": 0, "name": "Buzunarul Cald", "desc": "+{%} monede.", "fx": "coins", "value": 0.1, "ranks": 3, "cost": 1, "needs": []},
+  {"id": "minte", "branch": "noroc", "col": 0, "row": 1, "name": "Mintea Trează", "desc": "+{%} experiență.", "fx": "xp", "value": 0.06, "ranks": 3, "cost": 2, "needs": ["buzunar"]},
+  {"id": "ochi_aur", "branch": "noroc", "col": 1, "row": 1, "name": "Ochiul de Aur", "desc": "+{%} șansă la pradă rară.", "fx": "luck", "value": 0.06, "ranks": 3, "cost": 2, "needs": ["buzunar"]},
+  {"id": "tocmeala", "branch": "noroc", "col": 2, "row": 1, "name": "Tocmeala", "desc": "Prețurile din tabără scad cu {%}.", "fx": "discount", "value": 0.06, "ranks": 3, "cost": 2, "needs": ["buzunar"]},
+  {"id": "rune_vechi", "branch": "noroc", "col": 0, "row": 2, "name": "Rune din Cenușă", "desc": "+{n} puncte de rune, din prima clipă.", "fx": "runePoints", "value": 2, "ranks": 3, "cost": 3, "needs": ["minte"]},
+  {"id": "coaja_groasa", "branch": "noroc", "col": 1, "row": 2, "name": "Cufere Pline", "desc": "+{%} șansă ca dușmanii să lase obiecte.", "fx": "drops", "value": 0.15, "ranks": 2, "cost": 3, "needs": ["ochi_aur"]},
+  {"id": "esenta", "branch": "noroc", "col": 2, "row": 2, "name": "Respirația Adâncă", "desc": "+{%} esență de la dușmani.", "fx": "essence", "value": 0.12, "ranks": 3, "cost": 2, "needs": ["tocmeala"]},
+  {"id": "amintire", "branch": "noroc", "col": 0, "row": 3, "name": "Fierul Ține Minte", "desc": "Obiectele păstrate la renaștere pornesc cu {n} puteri mai sus.", "fx": "headstart", "value": 3, "ranks": 2, "cost": 4, "needs": ["rune_vechi"]},
+  {"id": "pana", "branch": "noroc", "col": 1, "row": 3, "name": "Pana de Mitic", "desc": "Șansa de obiecte Mitice crește cu {%}.", "fx": "mythicLuck", "value": 0.25, "ranks": 2, "cost": 5, "needs": ["coaja_groasa"]},
+  {"id": "clepsidra", "branch": "noroc", "col": 2, "row": 3, "name": "Nisip Fierbinte", "desc": "Relicvele revin cu {%} mai repede.", "fx": "relicCooldown", "value": 0.06, "ranks": 3, "cost": 3, "needs": ["esenta"]},
+  {"id": "vraf", "branch": "noroc", "col": 0, "row": 4, "name": "Cenușă Grea", "desc": "Renașterile dau cu {%} mai multă Cenușă.", "fx": "ash", "value": 0.1, "ranks": 2, "cost": 5, "needs": ["amintire"]},
+  {"id": "steaua", "branch": "noroc", "col": 1, "row": 4, "name": "Steaua Căzută", "desc": "+{%} șansă la pradă rară. Treapta cea mai înaltă a norocului.", "fx": "luck", "value": 0.15, "ranks": 2, "cost": 6, "needs": ["pana"]}
+ ]
+}

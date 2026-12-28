@@ -4,6 +4,7 @@ extension GameSim {
     func bossWake(_ i: Int) {
         guard mode == .mission, hero.alive, enemies[i].room < dungeon.rooms.count, dungeon.rooms[enemies[i].room].contains(hero.pos, margin: 2) else { return }
         enemies[i].state = .spawning; enemies[i].t = 1.8; enemies[i].cooldown = 1.0; bossActive = true
+        if rules.contains(.bosiTreji) { enemies[i].phase = max(1, enemies[i].phase) }
         setGate(open: false); checkpoint = hero.pos
         // punctul de revenire stă în afara porții
         if let g = gateTiles.first { let f = dungeon.flood(from: g.center, limit: 5); if let k = f.indices.first(where: { f[$0] == 4 && !dungeon.rooms[enemies[i].room].contains(IPoint($0 % dungeon.width, $0 / dungeon.width).center) }) { checkpoint = IPoint(k % dungeon.width, k / dungeon.width).center } }

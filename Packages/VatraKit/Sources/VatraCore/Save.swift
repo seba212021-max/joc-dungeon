@@ -16,7 +16,7 @@ public struct MerchantStock: Codable, Equatable, Sendable {
 
 /// Starea completă a progresului. Telefonul deține copia oficială; ceasul primește instantanee.
 public struct SaveGame: Codable, Equatable, Sendable {
-    public static let currentVersion = 4
+    public static let currentVersion = 5
     public var version = SaveGame.currentVersion
     public var saveID = UUID().uuidString, revision = 0
     public var xp = 0, coins = 0
@@ -33,14 +33,25 @@ public struct SaveGame: Codable, Equatable, Sendable {
     public var marks: [String: SyncMark] = [:]
     public var recycled: [String] = [] // ultimele obiecte reciclate, ca o echipare întârziată de pe ceas să poată fi confirmată
 
+    // Renașterea Jarului
+    public var rebirths = 0, ashEarned = 0, ashDustXP = 0, ashDustCoins = 0
+    public var ash: [String: Int] = [:] // nodurile din arbore
+    /// Dificultăți deblocate înainte de zonele noi: cine le avea nu le pierde.
+    public var legacyDifficulty = 0
+    /// Zonele terminate vreodată, în orice viață: tabăra crește cu ele.
+    public var everCleared: Set<String> = []
+    public var codex: Set<String> = [], secrets: Set<String> = [], combos: Set<String> = []
+    public var depthRecord = 0, missionTypes: [String: Int] = [:]
+
     public init() {
         let s = Loadout.starter
         inventory = [s.melee, s.ranged, s.armor]
         equipped = [.melee: s.melee.id, .ranged: s.ranged.id, .armor: s.armor.id]
+        codex = Set(inventory.map(\.codexKey))
     }
 
     public var level: Int { Formula.level(xp: xp).level }
-    public var runePointsTotal: Int { (level - 1) * GameData.shared.progression.runePointsPerLevel }
+    public var runePointsTotal: Int { (level - 1) * GameData.shared.progression.runePointsPerLevel + Int(ashFX[.runePoints] ?? 0) }
     public var runePointsSpent: Int { inventory.reduce(0) { $0 + $1.investedPoints() } }
     /// Punctele libere sunt derivate, nu stocate: reciclarea le returnează automat și integral.
     public var runePointsFree: Int { max(0, runePointsTotal - runePointsSpent) }
@@ -53,7 +64,7 @@ public struct SaveGame: Codable, Equatable, Sendable {
     public var loadout: Loadout {
         var r = relicSlots.map { $0.flatMap { relics.contains($0) ? $0 : nil } }
         while r.count < 3 { r.append(nil) }
-        return Loadout(melee: equippedItem(.melee), ranged: equippedItem(.ranged), armor: equippedItem(.armor), relics: r)
+        return Loadout(melee: equippedItem(.melee), ranged: equippedItem(.ranged), armor: equippedItem(.armor), relics: r, bonus: ashFX, rebirths: rebirths)
     }
     public func isEquipped(_ i: Item) -> Bool { equipped.values.contains(i.id) }
 
@@ -63,11 +74,13 @@ public struct SaveGame: Codable, Equatable, Sendable {
         switch r {
         case .xp(let v): xp += max(0, v)
         case .coins(let v): coins += v
-        case .item(let i): if item(i.id) != nil || recycled.contains(i.id) { return false }; inventory.append(i); bestPower = max(bestPower, i.power)
+        case .item(let i): if item(i.id) != nil || recycled.contains(i.id) { return false }; inventory.append(i); found(i)
         case .relic(let id): if relics.contains(id) { coins += GameData.shared.progression.economy.duplicateRelicCoins } else { relics.append(id); if merchant.relic == id { merchant.relic = nil }; if let k = relicSlots.firstIndex(where: { $0 == nil }) { relicSlots[k] = id } }
         }
         return true
     }
+    /// Un obiect nou al vieții acesteia: ridică limita de întărire și trezește obiectele păstrate.
+    mutating func found(_ i: Item) { bestPower = max(bestPower, i.power); discover(i); awaken() }
     @discardableResult
     public mutating func equip(_ id: String, at when: Double? = nil) -> Bool {
         guard let i = item(id) else { return false }
@@ -129,6 +142,22 @@ public struct SaveStore: Sendable {
         let d = try Self.encode(v)
         if let old = try? Data(contentsOf: main), (try? Self.payload(old)) != nil { try old.write(to: backup, options: .atomic) }
         try d.write(to: main, options: .atomic)
+    }
+    // MARK: Copii dinaintea renașterii
+    private func snapshotURL(_ n: String) -> URL { main.deletingLastPathComponent().appendingPathComponent(n + ".copie.json") }
+    /// Copie separată, pe care salvările obișnuite nu o ating. Se verifică după scriere.
+    public func snapshot(_ s: SaveGame, _ name: String = "renastere") throws {
+        try Self.encode(s).write(to: snapshotURL(name), options: .atomic)
+        guard let back = readSnapshot(name), back == s else { throw SaveError.corrupt }
+    }
+    public func readSnapshot(_ name: String = "renastere") -> SaveGame? {
+        (try? Data(contentsOf: snapshotURL(name))).flatMap { try? Self.payload($0) }.flatMap { try? Migration.decode($0) }
+    }
+    /// Întoarcerea la copie. Revizia trece peste cea curentă, ca ceasul să accepte starea mai veche.
+    public func restoreSnapshot(over current: SaveGame, _ name: String = "renastere") -> SaveGame? {
+        guard var s = readSnapshot(name) else { return nil }
+        s.revision = max(s.revision, current.revision) + 1
+        return s
     }
     public func readPayload() throws -> Data {
         var found = false
@@ -204,6 +233,16 @@ public enum Migration {
         3: { o in
             var o = o
             o["bestPower"] = (o["inventory"] as? [[String: Any]])?.compactMap { $0["p"] as? Int }.max() ?? 1
+            return o
+        },
+        // v4: jocul avea cinci zone, iar Bolta o deschidea pe următoarea dificultate. Dificultățile câștigate atunci rămân deschise,
+        // tabăra își păstrează trofeele, iar Codexul pornește cu tot ce e deja în inventar.
+        4: { o in
+            var o = o
+            let done = (o["completed"] as? [String: Any]).map { Array($0.keys) } ?? []
+            o["legacyDifficulty"] = done.contains { $0.hasPrefix("bolta-flacara-") || $0.contains("-infern-") } ? 2 : done.contains { $0.hasPrefix("bolta-scanteie-") || $0.contains("-flacara-") } ? 1 : 0
+            o["everCleared"] = Array(Set(done.compactMap { $0.split(separator: "-").first.map(String.init) }))
+            o["codex"] = Array(Set((o["inventory"] as? [[String: Any]] ?? []).compactMap { i in (i["d"] as? String).map { $0 + ((i["r"] as? String) == "unic" ? "!unic" : "") } }))
             return o
         },
     ]

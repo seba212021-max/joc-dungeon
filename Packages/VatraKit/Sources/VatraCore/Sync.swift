@@ -6,13 +6,17 @@ public enum SyncAction: Codable, Equatable, Sendable {
     case purchase(cost: Int, item: Item)
     case equip(itemID: String, at: Double)
     case arena(won: Bool, kills: Int)
+    /// Cel mai adânc etaj atins în Adâncul fără Sfârșit.
+    case depth(Int)
 }
 
 /// Eveniment cu ID unic: dispozitiv + număr de ordine.
 public struct SyncEvent: Codable, Equatable, Identifiable, Sendable {
     public var device: String, seq: Int, action: SyncAction
+    /// A câta viață a eroului era când s-a întâmplat (lipsește la evenimentele de dinaintea renașterilor).
+    public var life: Int?
     public var id: String { "\(device)#\(seq)" }
-    public init(device: String, seq: Int, action: SyncAction) { self.device = device; self.seq = seq; self.action = action }
+    public init(device: String, seq: Int, action: SyncAction, life: Int? = nil) { self.device = device; self.seq = seq; self.action = action; self.life = life }
 }
 
 public extension SaveGame {
@@ -22,6 +26,7 @@ public extension SaveGame {
     @discardableResult
     mutating func apply(_ e: SyncEvent) -> Bool {
         guard !hasApplied(e) else { return false }
+        if isOldLife(e) { applyOldLife(e.action); marks[e.device, default: SyncMark()].insert(e.seq); return true }
         switch e.action {
         case .reward(let r): apply(r)
         case .purchase(let cost, let item):
@@ -30,17 +35,20 @@ public extension SaveGame {
             coins -= max(0, cost); apply(Reward.item(item))
         case .equip(let id, let at): equip(id, at: at)
         case .arena(let won, let k): if won { arenaWins += 1 }; kills += k
+        case .depth(let n): depthRecord = max(depthRecord, n)
         }
         marks[e.device, default: SyncMark()].insert(e.seq)
         return true
     }
+    /// Evenimentul vine dintr-o viață încheiată între timp pe telefon.
+    func isOldLife(_ e: SyncEvent) -> Bool { (e.life ?? 0) < rebirths }
     /// Aplică un lot de la ceas. Întoarce câte evenimente au fost noi.
     @discardableResult
     mutating func apply(batch: [SyncEvent]) -> Int {
         // echipările vin după obiecte, ca o ordine greșită să nu piardă alegerea
         var n = 0
         for e in batch { if case .equip = e.action { continue }; if apply(e) { n += 1 } }
-        for e in batch { if case .equip(let id, _) = e.action { if item(id) == nil && !hasApplied(e) && recentlyMissing(id) { continue }; if apply(e) { n += 1 } } }
+        for e in batch { if case .equip(let id, _) = e.action { if item(id) == nil && !hasApplied(e) && !isOldLife(e) && recentlyMissing(id) { continue }; if apply(e) { n += 1 } } }
         if n > 0 { revision += 1 }
         return n
     }
@@ -73,7 +81,7 @@ public struct WatchState: Codable, Equatable, Sendable {
 
     @discardableResult
     public mutating func record(_ a: SyncAction) -> SyncEvent {
-        let e = SyncEvent(device: device, seq: nextSeq, action: a)
+        let e = SyncEvent(device: device, seq: nextSeq, action: a, life: base.rebirths)
         nextSeq += 1; pending.append(e)
         return e
     }

@@ -8,7 +8,11 @@ public func elementColor(_ e: Element) -> F3 {
     case .lightning: F3(0.6, 0.75, 1); case .light: F3(1, 0.85, 0.45); case .shadow: F3(0.8, 0.35, 1)
     }
 }
-public func rarityColor(_ r: Rarity) -> F3 { switch r { case .comun: F3(0.75, 0.82, 0.9); case .rar: F3(0.25, 0.6, 1); case .unic: F3(1, 0.55, 0.1) } }
+public func rarityColor(_ r: Rarity) -> F3 { switch r { case .comun: F3(0.75, 0.82, 0.9); case .rar: F3(0.25, 0.6, 1); case .unic: F3(1, 0.55, 0.1); case .mitic: F3(1, 0.24, 0.78) } }
+/// Venele de lumină ale obiectelor fermecate: albastre la rare, de jar la unice, trandafirii la mitice.
+func charm(_ r: Rarity) -> Float { switch r { case .comun: 0; case .rar: -0.8; case .unic: 1; case .mitic: 2 } }
+/// Lumina de contur a eroului: cu fiecare renaștere jarul devine tot mai alb.
+func heroRim(_ rebirths: Int) -> F3 { mix(F3(0.95, 0.62, 0.28), F3(0.86, 0.93, 1.05), min(1, Float(rebirths) / 5)) }
 
 /// Transformă starea simulării și evenimentele ei în cadre de desenat. Independent de platformă.
 public final class SceneComposer {
@@ -120,6 +124,8 @@ public final class SceneComposer {
             case .bossPhase(let n, let p): addShake(0.9); stop(0.12); bossMoment(s.enemies.first { $0.boss != nil }?.boss?.id ?? "", p, max(1, n))
             case .bossDefeated: break
             case .summon(let p), .burrow(let p): burst(w3(p, 0.15), theme.floorAlt, 14, speed: 2, size: 0.11, life: 0.6, up: 3, e: 0)
+            case .rising(let p): ringMark(p, F3(0.6, 0.4, 1), 1, dur: 0.6)
+            case .lastStand(let p): healing(p, 1.6); ringMark(p, F3(1, 0.85, 0.5), 3.2, dur: 0.7); mark(Mark(kind: FX.dome, p: w3(p, 0.8), r0: 0.3, r1: 1.7, dur: 0.7, c: F3(1, 0.8, 0.45), a: 0.9)); burst(w3(p, 0.8), F3(1, 0.75, 0.3), 50, speed: 5, up: 4, e: 1); flashes.append(Flash(p: w3(p, 1.2), c: F3(1, 0.8, 0.5), r: 8, t: 0, dur: 0.7, power: 4)); addShake(0.6); stop(0.1)
             case .blink(let p): burst(w3(p, 0.8), F3(0.75, 0.3, 1), 22, speed: 2.4, size: 0.1, life: 0.6, up: 2, e: 1, gravity: 0, spread: 0.3)
             case .respawn(let p): rings.append(Ring(p: w3(p, 0.1), r: 3, t: 0, dur: 0.6, c: F3(1, 0.7, 0.3))); burst(w3(p, 0.5), F3(1, 0.7, 0.3), 30, up: 5, e: 1); focus = w3(p)
             case .wave: rings.append(Ring(p: w3(s.hero.pos, 0.1), r: 5, t: 0, dur: 0.6, c: theme.accent))
@@ -127,7 +133,7 @@ public final class SceneComposer {
         }
     }
     static func deathColor(_ id: String) -> F3 {
-        let h: UInt32 = switch id { case "muced": 0x86B055; case "sporar": 0xB45CC4; case "pandar", "ciotar": 0x7A5636; case "licurig": 0xFFD23C; case "mazga", "matca": 0x3FB4D4; case "clontar": 0xE0703F; case "scufar": 0xC98A3C; case "meduz": 0xA08AF8; case "cartita": 0x9A7480; case "cioplitor", "vraci", "ocnasul": 0xF0D2CC; case "taciunar", "mesterul": 0xFF6A1E; case "clopotar": 0xD9A03C; case "umbrar", "stingatorul": 0x6A3FC0; case "prisma": 0xC070FF; case "garbovul": 0x6FA64A; default: 0xD9B25A }
+        let h: UInt32 = switch id { case "muced": 0x86B055; case "sporar": 0xB45CC4; case "pandar", "ciotar": 0x7A5636; case "licurig": 0xFFD23C; case "mazga", "matca": 0x3FB4D4; case "clontar": 0xE0703F; case "scufar": 0xC98A3C; case "meduz": 0xA08AF8; case "cartita": 0x9A7480; case "cioplitor", "vraci", "ocnasul": 0xF0D2CC; case "taciunar", "mesterul": 0xFF6A1E; case "clopotar": 0xD9A03C; case "ecou": 0x9CC4E8; case "vanatoare": 0xFF8A3C; case "colos": 0x8E8892; case "umbrar", "stingatorul": 0x6A3FC0; case "prisma": 0xC070FF; case "garbovul": 0x6FA64A; default: 0xD9B25A }
         return hex(h)
     }
     /// Locuri fixe în jurul țintei, ca cifrele să nu se suprapună (în unități de lume, pe planul ecranului).
@@ -252,6 +258,7 @@ public final class SceneComposer {
         hero(s, put, &blend, &lights)
         if s.hero.alive { shadowBlob(s.hero.pos, 0.48) }
         for e in s.enemies where near(e.pos) { enemy(e, put, &blend, &add, &lights, right, up); if e.state != .burrowed { shadowBlob(e.pos, Float(e.radius) * 1.35) } }
+        for q in s.rising where near(q.pos) { let k = 1 - Float(q.t) / Float(max(0.1, s.data.rules.modes.shadeDelay)), e: Float = 0.5 + 0.5 * k, p = w3(q.pos, 0.05); quadUV(&add, p + F3(-e, 0, -e), p + F3(e, 0, -e), p + F3(e, 0, e), p + F3(-e, 0, e), F4(0.6, 0.35, 1, 0.35 + 0.6 * k), FX.sigil, v0: -1, v1: 1, z: 1, w: time * (1 + 4 * k)) }
         for c in corpses where near(c.p) {
             let m = lib.model(c.model), k = c.t / c.dur; var p = Pose(); p.time = c.t; p.phase = c.phase
             var root = Affine.move(w3(c.p + c.dir * Double(c.boss ? 0 : k * 0.7), 0)) * .rotY(c.a) * .scale(c.scale), dis = smooth(0.15, 1, k)
@@ -290,6 +297,8 @@ public final class SceneComposer {
         var u = Uniforms(viewProj: vp, shadow: sm, eye: F4(eye.x, eye.y, eye.z, time), sun: F4(sunDir.x, sunDir.y, sunDir.z, theme.sunPower), sunColor: F4(theme.sun.x, theme.sun.y, theme.sun.z, Float(lights.count)), sky: F4(theme.sky.x, theme.sky.y, theme.sky.z, 0), ground: F4(theme.ground.x, theme.ground.y, theme.ground.z, 0), fog: F4(theme.fog.x, theme.fog.y, theme.fog.z, theme.fogDensity), focus: F4(focus.x, focus.y, focus.z, hurt), params: F4(quality.shadows ? 1 : 0, 0.86, quality.bloom ? 1 : 0, s.hero.alive ? 1.02 : max(0.15, 1 - Float(s.hero.deadT))))
         u.sky.w = Float(quality.shadowSize); u.mist = F4(theme.mist.x, theme.mist.y, theme.mist.z, theme.mistAmount); u.abyss = F4(theme.abyss.x, theme.abyss.y, theme.abyss.z, 0)
         u.shade = F4(theme.shade.x, theme.shade.y, theme.shade.z, theme.caustics); u.glow = F4(theme.glow.x, theme.glow.y, theme.glow.z, reduceEffects ? 0 : theme.heat)
+        let dark = 0.3 + 0.7 * Float(s.hero.light) // Beznă: lumea se stinge odată cu lumina eroului
+        if dark < 1 { u.sun.w *= dark; u.sky = F4(u.sky.x * dark, u.sky.y * dark, u.sky.z * dark, u.sky.w); u.ground = F4(u.ground.x * dark, u.ground.y * dark, u.ground.z * dark, u.ground.w) }
         var out = RenderFrame(uniforms: u)
         out.lights = lights
         let cap = FXBudget.vertices / 2 / 3 * 3 - 3 // fiecare listă are jumătate din buffer
@@ -348,10 +357,12 @@ public final class SceneComposer {
         let blink: Float = h.invulnerable > 0 && !h.rolling && h.lastHurt < 0.5 && Int(time * 24) % 2 == 0 ? 0.55 : 0
         var tint = F4(1, 1, 1, 0), fx = F4(max(blink, Float(h.hurtFlash) * 0.6), 0, 0.55, 0)
         if h.shield > 0 { tint = F4(0.95, 0.95, 1.1, 0.12); fx.z = 1.2 }
-        for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, tint, fx); ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.62, 0.25, 0.6))); contour(m.parts[i].mesh, t, F3(0.95, 0.62, 0.28)) }
+        for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, tint, fx); ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.62, 0.25, 0.6))); contour(m.parts[i].mesh, t, heroRim(s.loadout.rebirths)) }
+        for (id, t, c) in lib.honors(s.loadout.rebirths, pose.parts, time) { put(lib.mesh(id), t, c, .zero) }
+        if s.loadout.rebirths > 0, !reduceEffects, rng.chance(0.03 * Double(min(5, s.loadout.rebirths))) { mote(w3(h.pos, r(0.3, 1.3)) + F3(r(-0.3, 0.3), 0, r(-0.3, 0.3)), heroRim(s.loadout.rebirths), size: 0.04, life: 1, up: 0.8) }
         let w = s.loadout.melee, style = w.definition().style, idle = s.mode == .camp && !h.swinging
-        func charm(_ r: Rarity) -> Float { r == .unic ? 1 : r == .rar ? -0.8 : 0 } // vene de lumină: jar la unice, albastru la rare
-        func hold(_ id: String, _ t: Affine, _ r: Rarity) { put(lib.mesh(id), t, F4(1, 1, 1, 0), F4(fx.x, 0, 0.55, charm(r))); contour(lib.mesh(id), t, r == .unic ? F3(1, 0.5, 0.12) : r == .rar ? F3(0.3, 0.6, 1) : F3(0.95, 0.62, 0.28), 0.8) }
+        let rim = heroRim(s.loadout.rebirths)
+        func hold(_ id: String, _ t: Affine, _ r: Rarity) { put(lib.mesh(id), t, F4(1, 1, 1, 0), F4(fx.x, 0, 0.55, charm(r))); contour(lib.mesh(id), t, r == .comun ? rim : rarityColor(r), 0.8) }
         let back = pose.parts[0] * .move(0, 0.34, -0.33)
         if bowT > 0 { let r = s.loadout.ranged; hold("w_" + r.definition().style, pose.offhand * .rotX(1.55), r.rarity) }
         else if idle { // în tabără arma stă pe spate, în diagonală
@@ -361,10 +372,10 @@ public final class SceneComposer {
             hold("w_" + style, pose.hand * grip, w.rarity)
             if style == "daggers" { hold("w_daggers", pose.offhand * (h.swinging ? .rotX(2.75) : .rotX(0.95) * .rotZ(0.28)), w.rarity) }
         }
-        if w.rarity != .comun { let c = rarityColor(w.rarity), q = idle ? w3(h.pos, 0.8) : pose.hand.apply(F3(0, 0.3, 0.4)); lights.append(PointLight(q, radius: 2.6, color: c, intensity: w.rarity == .unic ? 1 : 0.7)); if !reduceEffects, rng.chance(0.10) { mote(q + F3(r(-0.25, 0.25), r(-0.3, 0.3), r(-0.25, 0.25)), c, size: 0.045, life: 0.8, up: 0.5) } }
+        if w.rarity != .comun { let c = rarityColor(w.rarity), q = idle ? w3(h.pos, 0.8) : pose.hand.apply(F3(0, 0.3, 0.4)); lights.append(PointLight(q, radius: 2.6, color: c, intensity: w.rarity >= .unic ? 1 : 0.7)); if !reduceEffects, rng.chance(0.10) { mote(q + F3(r(-0.25, 0.25), r(-0.3, 0.3), r(-0.25, 0.25)), c, size: 0.045, life: 0.8, up: 0.5) } }
         // jarul din piept luminează în jurul eroului
         let flick = 1 + 0.08 * sin(time * 11) + 0.05 * sin(time * 17)
-        lights.append(PointLight(w3(h.pos, 1.15), radius: 6.5, color: F3(1, 0.66, 0.36), intensity: 1.25 * flick))
+        lights.append(PointLight(w3(h.pos, 1.15), radius: 6.5 * (0.45 + 0.55 * Float(h.light)), color: mix(F3(1, 0.66, 0.36), F3(1, 0.86, 0.7), min(1, Float(s.loadout.rebirths) / 5)), intensity: 1.25 * flick))
         // săgeți care arată drumul spre obiectiv
         if guideA > 0.05 { let u = Vec2.fromAngle(Double(guideAngle)); for k in 0..<3 { let ph = (time * 1.2 + Float(k) / 3).truncatingRemainder(dividingBy: 1), a = w3(h.pos + u * (1.15 + Double(ph) * 1.1), 0.04), q = w3(u.perpendicular) * 0.17, c = F4(1, 0.72, 0.28, guideA * sin(ph * .pi) * 0.85); tri(&blend, a + q, a - q, a + w3(u) * 0.24, c) } }
         // săgeată de direcție discretă
@@ -394,6 +405,8 @@ public final class SceneComposer {
         }
         if e.def.behavior == .bomber && e.state == .windup { let q = 0.5 + 0.5 * sin(time * 38); sc *= 1 + 0.22 * p.windup; fx.x = max(fx.x, q * 0.7) }
         if e.freezeT > 0 { tint = F4(0.5, 0.85, 1.3, 0.25); p.time = 0 } else if e.frostT > 0 { tint = F4(0.7, 0.9, 1.15, 0.05) }
+        if e.shade { tint = F4(0.34, 0.30, 0.62, 0.12); fx.y = max(fx.y, 0.16 + 0.06 * sin(time * 5 + Float(e.id))); if !reduceEffects, rng.chance(0.2) { mote(w3(e.pos, r(0.2, 1.1)) + F3(r(-0.3, 0.3), 0, r(-0.3, 0.3)), F3(0.5, 0.4, 0.95), size: 0.07, life: 0.7, up: 0.7) } } // ridicat din moarte: doar conturul și ochii au rămas
+        if e.ward > 0 { let q = Self.right * (Float(e.radius) + 0.5), v = Self.up * (m.height * sc * 0.62 + 0.15), o = w3(e.pos, m.height * sc * 0.5); quadUV(&add, o - q - v, o + q - v, o + q + v, o - q + v, F4(1, 0.62, 0.2, 0.55 + 0.12 * sin(time * 4)), FX.dome, v0: -1, v1: 1) }
         if let el = e.elite { // elitele: coroană proprie, semn rotitor sub picioare, lumină
             let c = Self.eliteColor(el.id); fx.z = 1.5; fx.w = c.x > c.z ? 0.45 : -0.45
             quadUV(&add, w3(e.pos, 0.05) + F3(-1, 0, -1) * Float(e.radius) * 2, w3(e.pos, 0.05) + F3(1, 0, -1) * Float(e.radius) * 2, w3(e.pos, 0.05) + F3(1, 0, 1) * Float(e.radius) * 2, w3(e.pos, 0.05) + F3(-1, 0, 1) * Float(e.radius) * 2, F4(c.x, c.y, c.z, 0.6), FX.sigil, v0: -1, v1: 1, z: 1, w: time * 0.8)
@@ -407,15 +420,15 @@ public final class SceneComposer {
         if e.boss != nil, e.state == .windup, let b = e.boss, e.attack >= 0, b.phases[e.phase].attacks[e.attack].kind == .leap { let k = 1 - Float(e.t) / a.windMax; lift = k > 0.4 ? sin((k - 0.4) / 0.6 * .pi) * 2.6 : 0 }
         let root = Affine.move(w3(e.pos, lift + rise)) * .rotY(yaw(e.facing)) * .scale(sc) * drop
         let pose = Animator.solve(m, root: root, p)
-        for (i, t) in pose.parts.enumerated() where m.parts[i].from <= p.phase && p.phase <= m.parts[i].to { put(m.parts[i].mesh, t, tint, fx); contour(m.parts[i].mesh, t, e.elite.map { Self.eliteColor($0.id) } ?? (e.boss != nil ? Self.bossRim(id) : F3(0.42, 0.10, 0.07)), e.elite != nil || e.boss != nil ? 1.5 : 0.8); if e.boss == nil && e.state != .asleep { ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.2, 0.15, 0.32))) } }
+        for (i, t) in pose.parts.enumerated() where m.parts[i].from <= p.phase && p.phase <= m.parts[i].to { put(m.parts[i].mesh, t, tint, fx); contour(m.parts[i].mesh, t, e.elite.map { Self.eliteColor($0.id) } ?? (e.boss != nil ? Self.bossRim(id) : e.shade ? F3(0.45, 0.4, 0.95) : F3(0.42, 0.10, 0.07)), e.elite != nil || e.boss != nil ? 1.5 : 0.8); if e.boss == nil && e.state != .asleep { ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.2, 0.15, 0.32))) } }
         switch id {
-        case "pandar": put(lib.mesh("w_bow"), pose.offhand * .rotX(1.4), tint, fx)
+        case "pandar", "vanatoare": put(lib.mesh("w_bow"), pose.offhand * .rotX(1.4), tint, fx)
         case "scufar": put(lib.mesh("scut"), root * .move(0.1, 0.72, 0.42) * .rotX(-0.35 * p.windup - (e.state == .recover ? 0.6 : 0)), tint, fx); put(lib.mesh("w_spear"), pose.hand * .rotX(1.5) * .scale(0.85), tint, fx)
         case "cioplitor": put(lib.mesh("w_pick"), pose.hand * .rotX(1.0), tint, fx)
         case "ocnasul": put(lib.mesh("w_boss_pick"), pose.hand * .rotX(0.9), tint, fx)
         case "mesterul": put(lib.mesh("w_boss_hammer"), pose.hand * .rotX(0.9), tint, fx)
         case "licurig": lights.append(PointLight(w3(e.pos, 0.9), radius: 2.6, color: F3(1, 0.8, 0.25), intensity: 0.9))
-        case "taciunar": lights.append(PointLight(w3(e.pos, 1.1), radius: 3, color: F3(1, 0.45, 0.12), intensity: 0.9))
+        case "taciunar", "vanatoare", "colos": lights.append(PointLight(w3(e.pos, 1.1), radius: 3, color: F3(1, 0.45, 0.12), intensity: 0.9))
         case "prisma", "meduz": lights.append(PointLight(w3(e.pos, 1), radius: 2.8, color: F3(0.75, 0.45, 1), intensity: 0.8 + p.windup))
         case "sporar": if e.state == .windup { lights.append(PointLight(w3(e.pos, 0.8), radius: 3, color: F3(1, 0.4, 0.8), intensity: 1.6 * p.windup)) }
         default: break
@@ -448,6 +461,7 @@ public final class SceneComposer {
                     for q in 0..<(reduceEffects ? 4 : 8) { let a = Float(q) * 0.785 + 0.3, d: Float = q == 0 ? 0 : 0.42, h: Float = (q == 0 ? 1.75 : 1.05) + 0.12 * sin(time * 7 + Float(q)), b = w3(p.pos, 0.34) + F3(cos(a) * d, 0, sin(a) * d), sd = Self.right * (q == 0 ? 0.5 : 0.3); quadUV(&add, b - sd, b + sd, b + sd + F3(0, h, 0), b - sd + F3(0, h, 0), F4(1, 0.36, 0.05, 0.9), FX.flame, v0: 0, v1: 1, z: Float(q) * 3.1) }
                     if !reduceEffects, rng.chance(0.22) { mote(w3(p.pos, 1.2) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), F3(1, 0.6, 0.18), size: 0.05, life: 1.7, up: 1.2) }
                     disc(&add, w3(p.pos, 0.04), 3.4, F4(1, 0.42, 0.1, 0.16 * hot)); quadUV(&add, w3(p.pos, 0.045) + F3(-2, 0, -2), w3(p.pos, 0.045) + F3(2, 0, -2), w3(p.pos, 0.045) + F3(2, 0, 2), w3(p.pos, 0.045) + F3(-2, 0, 2), F4(1, 0.5, 0.14, 0.3 + 0.08 * sin(time * 2)), FX.sigil, v0: -1, v1: 1, z: 2, w: time * 0.12)
+                    if s.mode == .camp, s.loadout.rebirths > 0 { hearthHonors(w3(p.pos), min(5, s.loadout.rebirths), put, &add, &lights) }
                     lights.append(PointLight(w3(p.pos, 1.5), radius: 9, color: F3(1, 0.55, 0.2), intensity: 2.1 + 0.2 * sin(time * 13) + 0.15 * sin(time * 7.3)))
                 } else if k > 0 { ringFlat(&add, w3(p.pos, 0.06), 2.3, 0.1, F4(1, 0.6, 0.2, 0.35)); arc(&add, w3(p.pos, 0.07), 1.55, 0.16, 0, k * 6.283, F4(1, 0.7, 0.25, 0.9)) }
                 else { quadUV(&add, w3(p.pos, 0.05) + F3(-1.8, 0, -1.8), w3(p.pos, 0.05) + F3(1.8, 0, -1.8), w3(p.pos, 0.05) + F3(1.8, 0, 1.8), w3(p.pos, 0.05) + F3(-1.8, 0, 1.8), F4(1, 0.6, 0.2, 0.35 + 0.2 * sin(time * 3)), FX.sigil, v0: -1, v1: 1, z: 2) }
@@ -475,6 +489,19 @@ public final class SceneComposer {
             let along = s.dungeon[x - 1, y] == .gate || s.dungeon[x + 1, y] == .gate, c = F3(Float(x) + 0.5, 0, Float(y) + 0.5)
             put(lib.mesh("bariera"), .move(c) * .rotY(along ? 0 : .pi / 2) * .scale(1, 0.9 + 0.03 * sin(time * 6), 1), F4(1, 1, 1, 0.15 + 0.15 * sin(time * 5 + Float(x))), z); lights.append(PointLight(c + F3(0, 1, 0), radius: 3.5, color: F3(1, 0.5, 0.2), intensity: 1.1))
         } }
+    }
+    /// Vatra din tabără ține minte fiecare renaștere: pietre cu rune în jur, apoi o coroană de jar, apoi o coloană de foc alb.
+    private func hearthHonors(_ p: F3, _ n: Int, _ put: (Int, Affine, F4, F4) -> Void, _ add: inout [FXVertex], _ lights: inout [PointLight]) {
+        let white = heroRim(n)
+        for k in 0..<(n + 2) { // o piatră în plus la fiecare viață
+            let a = Float(k) / Float(n + 2) * 6.2832 + 0.4, q = p + F3(cos(a), 0, sin(a)) * 1.62
+            put(lib.mesh("d_menhir"), .move(q) * .rotY(-a + .pi / 2) * .scale(0.85 + 0.12 * Float(k % 3)), F4(1, 1, 1, 0.12 + 0.12 * sin(time * 2 + Float(k))), .zero)
+        }
+        for k in 0..<(2 * n) { let a = time * 0.7 + Float(k) / Float(2 * n) * 6.2832, q = p + F3(cos(a) * 0.95, 1.75 + 0.12 * sin(time * 2 + Float(k)), sin(a) * 0.95); put(lib.mesh("d_ciobjar"), .move(q) * .rotY(-a) * .scale(0.9), F4(white.x, white.y, white.z, 0.5), .zero) }
+        let h: Float = 1.7 + 0.35 * Float(n), sd = Self.right * 0.42
+        quadUV(&add, p + F3(0, 0.4, 0) - sd, p + F3(0, 0.4, 0) + sd, p + F3(0, 0.4 + h, 0) + sd, p + F3(0, 0.4 + h, 0) - sd, F4(white.x, white.y * 0.8, white.z * 0.7, 0.35 + 0.09 * Float(n)), FX.flame, v0: 0, v1: 1, z: 40)
+        if n >= 3 { let w = Self.right * 0.5; quadUV(&add, p - w, p + w, p + F3(0, 6, 0) + w, p + F3(0, 6, 0) - w, F4(white.x, white.y, white.z, 0.1 + 0.05 * Float(n)), FX.shaft, v0: 0, v1: 1, z: 7) }
+        lights.append(PointLight(p + F3(0, 2.2, 0), radius: 7, color: white, intensity: 0.35 * Float(n)))
     }
     /// Tabăra crește: la fiecare zonă terminată apare un trofeu pe soclul lui, un felinar în plus și focuri mai vii.
     private func camp(_ s: GameSim, _ put: (Int, Affine, F4, F4) -> Void, _ add: inout [FXVertex], _ lights: inout [PointLight]) {
@@ -521,7 +548,7 @@ public final class SceneComposer {
         case .heart: put(lib.mesh("inima"), m, F4(1, 1, 1, 0.2), .zero)
         case .essence: put(lib.mesh("esenta"), m, F4(1, 1, 1, 0.2), .zero)
         case .relic: put(lib.mesh("relicva"), m * .move(0, 0.2, 0) * .scale(1.2), F4(1, 1, 1, 0.2), .zero); ray(&add, p.pos, F3(0.35, 1, 0.9), 3.4); lootSign(&add, p.pos, F3(0.35, 1, 0.9), 2); lights.append(PointLight(w3(p.pos, 1), radius: 4, color: F3(0.35, 1, 0.9), intensity: 1.6))
-        case .item(let i): put(lib.mesh("prada_" + i.rarity.rawValue), m * .move(0, 0.12, 0) * .scale(1.15), F4(1, 1, 1, 0.15), .zero); let c = rarityColor(i.rarity); if i.rarity != .comun { ray(&add, p.pos, c, i.rarity == .unic ? 4.4 : 3); lootSign(&add, p.pos, c, i.rarity == .unic ? 2 : 1); lights.append(PointLight(w3(p.pos, 1), radius: 4, color: c, intensity: i.rarity == .unic ? 2 : 1.3)) } else { ringFlat(&add, w3(p.pos, 0.05), 0.35, 0.05, F4(c.x, c.y, c.z, 0.5)) }
+        case .item(let i): put(lib.mesh("prada_" + i.rarity.rawValue), m * .move(0, 0.12, 0) * .scale(1.15), F4(1, 1, 1, 0.15), .zero); let c = rarityColor(i.rarity); if i.rarity != .comun { ray(&add, p.pos, c, i.rarity == .mitic ? 5.6 : i.rarity == .unic ? 4.4 : 3); lootSign(&add, p.pos, c, i.rarity >= .unic ? 2 : 1); lights.append(PointLight(w3(p.pos, 1), radius: 4, color: c, intensity: i.rarity >= .unic ? 2 : 1.3)) } else { ringFlat(&add, w3(p.pos, 0.05), 0.35, 0.05, F4(c.x, c.y, c.z, 0.5)) }
         }
     }
 

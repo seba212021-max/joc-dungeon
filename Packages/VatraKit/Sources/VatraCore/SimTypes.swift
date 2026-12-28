@@ -52,8 +52,10 @@ public enum SimEvent: Sendable {
     case crateBroken(pos: Vec2), wallBroken(pos: Vec2)
     case hearthLit(pos: Vec2, count: Int), gateOpened(pos: Vec2), gateClosed(pos: Vec2)
     case bossIntro(id: String), bossPhase(Int, pos: Vec2), bossDefeated(id: String)
+    case rising(pos: Vec2)
     case summon(pos: Vec2), blink(pos: Vec2), burrow(pos: Vec2)
     case telegraph(id: Int, big: Bool), warn
+    case lastStand(pos: Vec2)
     case heroDied, respawn(pos: Vec2), missionComplete, missionFailed
     case interact(ObjectKind), wave(Int), tutorial(TutorialStep)
 }
@@ -66,7 +68,7 @@ public struct Hero: Sendable {
     public var relicCD = [0.0, 0.0, 0.0], relicMax = [1.0, 1.0, 1.0]
     public var shield = 0.0, shieldT = 0.0, hasteT = 0.0, haste = 0.0, quiverT = 0.0, whirlT = 0.0, whirlTick = 0.0
     public var dashT = 0.0, dashPower = 0.0, dashDir = Vec2.zero, dashHit: Set<Int> = []
-    public var lastHurt = 99.0, hurtFlash = 0.0, alive = true, deadT = 0.0, auraTick = 0.0, slowT = 0.0
+    public var lastHurt = 99.0, hurtFlash = 0.0, alive = true, light = 1.0, deadT = 0.0, auraTick = 0.0, slowT = 0.0
     public var rolling: Bool { rollT >= 0 }
     public var swinging: Bool { swingT >= 0 }
 }
@@ -76,6 +78,9 @@ public enum EnemyState: Sendable, Equatable { case asleep, spawning, chase, wind
 public struct Enemy: Sendable, Identifiable {
     public let id: Int
     public var def: EnemyDef, boss: BossDef?, elite: EliteDef?
+    /// A doua fire a elitelor; umbră ridicată din moarte; scut de jar care absoarbe lovituri.
+    public var elite2: EliteDef?, shade = false, ward = 0.0
+    public var natures: [EliteDef] { [elite, elite2].compactMap { $0 } }
     public var pos: Vec2, vel = Vec2.zero, facing = 0.0, hp: Double, maxHP: Double, scale = 1.0, mini = false
     public var state = EnemyState.asleep, t = 0.0, cooldown = 0.0, room: Int
     public var damage: Double, speed: Double, windup: Double

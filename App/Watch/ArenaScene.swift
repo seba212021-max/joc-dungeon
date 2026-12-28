@@ -242,7 +242,7 @@ final class ArenaScene: SKScene {
         switch e {
         case .swing(_, _, let a, let r, let arc, let dur):
             let n = 12, out = (0...n).map { Vec2.fromAngle(a - arc / 2 + arc * Double($0) / Double(n)) }
-            let s = SKShapeNode(path: Self.path(out.map { $0 * r } + out.reversed().map { $0 * (r * 0.62) })); let rare = sim.loadout.melee.rarity, c = rare == .unic ? SKColor(red: 1, green: 0.55, blue: 0.2, alpha: 0.65) : rare == .rar ? SKColor(red: 0.4, green: 0.72, blue: 1, alpha: 0.65) : SKColor(red: 1, green: 0.86, blue: 0.6, alpha: 0.6)
+            let s = SKShapeNode(path: Self.path(out.map { $0 * r } + out.reversed().map { $0 * (r * 0.62) })); let rare = sim.loadout.melee.rarity, c = rare == .mitic ? SKColor(red: 1, green: 0.4, blue: 0.8, alpha: 0.7) : rare == .unic ? SKColor(red: 1, green: 0.55, blue: 0.2, alpha: 0.65) : rare == .rar ? SKColor(red: 0.4, green: 0.72, blue: 1, alpha: 0.65) : SKColor(red: 1, green: 0.86, blue: 0.6, alpha: 0.6)
             s.fillColor = c; s.strokeColor = .clear; s.blendMode = .add; s.position = at(sim.hero.pos, 0.6); s.zPosition = 250; world.addChild(s)
             let rim = SKShapeNode(path: Self.path(out.map { $0 * r } + out.reversed().map { $0 * (r * 0.9) })); rim.fillColor = SKColor(red: 1, green: 0.97, blue: 0.88, alpha: 0.9); rim.strokeColor = .clear; rim.blendMode = .add; s.addChild(rim)
             s.run(.sequence([.wait(forDuration: dur * 0.25), .fadeOut(withDuration: 0.16), .removeFromParent()]))

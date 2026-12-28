@@ -38,9 +38,9 @@ struct CoinLabel: View {
     }
 }
 extension Rarity {
-    var frame: UIArt.Frame { switch self { case .comun: .common; case .rar: .rare; case .unic: .unique } }
-    /// Semn care nu depinde de culoare: un romb la rar, două la unic.
-    var pips: Int { switch self { case .comun: 0; case .rar: 1; case .unic: 2 } }
+    var frame: UIArt.Frame { switch self { case .comun: .common; case .rar: .rare; case .unic: .unique; case .mitic: .mythic } }
+    /// Semn care nu depinde de culoare: un romb la rar, două la unic, trei la mitic.
+    var pips: Int { switch self { case .comun: 0; case .rar: 1; case .unic: 2; case .mitic: 3 } }
 }
 /// Celulă de obiect. Raritatea se vede din rama tăiată diferit și din romburile de sus, nu doar din culoare.
 struct ItemCell: View {

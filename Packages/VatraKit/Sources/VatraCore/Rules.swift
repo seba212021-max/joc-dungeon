@@ -26,11 +26,19 @@ public struct RulesDef: Codable, Sendable {
         public let upgradeOverBest, upgradeOverLevel: Int
         public let threatRarity, threatToRare: Double
     }
-    public let combat: Combat, enemies: Enemies, world: World, stock: Stock
+    /// Valorile regulilor speciale (dificultăți, renașteri, riscuri).
+    public struct Modes: Codable, Sendable {
+        public let glassTaken, glassGiven, darkTime, darkDrain, darkKill, ashRadius, ashDamage, shadeChance, shadeDelay, shadeHP, wardChance, wardShare, hasteSpeed, hasteWindup, packDensity: Double
+    }
+    public let combat: Combat, enemies: Enemies, world: World, stock: Stock, modes: Modes
 }
 
 /// Numere în română: „1 monedă”, „5 monede”, „25 de monede”.
 public enum Ro {
+    /// Înlocuiește {%} și {n} dintr-o descriere cu valoarea dată.
+    public static func fill(_ s: String, _ v: Double) -> String {
+        s.replacingOccurrences(of: "{%}", with: "\(Int((abs(v) * 100).rounded()))%").replacingOccurrences(of: "{n}", with: "\(Int(abs(v).rounded()))")
+    }
     public static func count(_ n: Int, _ one: String, _ many: String) -> String {
         if n == 1 { return "1 \(one)" }
         let r = abs(n) % 100

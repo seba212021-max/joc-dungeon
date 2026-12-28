@@ -77,7 +77,7 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
         guard view.coins >= chestPrice else { play(.failure); return }
         let i = SaveGame.arenaChest(power: view.loadout.power, seed: UInt64.random(in: 1 ... .max))
         record([.purchase(cost: chestPrice, item: i)]); lastChest = i
-        play(.success); player?.play(i.rarity == .unic ? .itemUnique : .itemRare)
+        play(.success); player?.play(i.rarity >= .unic ? .itemUnique : .itemRare)
     }
 
     // MARK: Arena
@@ -86,7 +86,7 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
     var openDifficulties: [String] { GameData.shared.difficulties.map(\.id).filter { view.isUnlocked(zone: zone, difficulty: $0) } }
     var difficulty: String { openDifficulties.contains(chosen) ? chosen : openDifficulties.last ?? "scanteie" }
     func nextDifficulty() { let o = openDifficulties; guard !o.isEmpty else { return }; chosen = o[((o.firstIndex(of: difficulty) ?? 0) + 1) % o.count]; threat = bestThreat; play(.click) }
-    private func mission(_ t: Int, seed: UInt64 = 1) -> MissionConfig { MissionConfig(zone: zone, difficulty: difficulty, threat: t, seed: seed) }
+    private func mission(_ t: Int, seed: UInt64 = 1) -> MissionConfig { MissionConfig(zone: zone, difficulty: difficulty, threat: t, seed: seed, rebirth: view.rebirths) }
     var bestThreat: Int { (1...6).last { mission($0).power() <= view.loadout.power + 1 } ?? 1 }
     func nextZone(_ d: Int = 1) { let o = openZones; zone = o[((o.firstIndex(of: zone) ?? 0) + d + o.count) % o.count]; threat = bestThreat; play(.click) }
 

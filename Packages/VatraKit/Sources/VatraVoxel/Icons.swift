@@ -86,6 +86,7 @@ public enum Icons {
         var p = Pose(); p.time = 0.4
         let pose = Animator.solve(m, root: .rotY(0.35), p)
         var ids = m.parts.map(\.mesh), li = pose.parts.map { Instance($0) }
+        for (id, t, c) in lib.honors(l.rebirths, pose.parts, 0) { ids.append(lib.mesh(id)); li.append(Instance(t, tint: c)) }
         ids.append(lib.mesh("w_" + l.melee.definition().style)); li.append(Instance(pose.hand * .rotX(1.0) * .rotZ(-0.3)))
         return render(li, meshes: ids, size: size, center: F3(0, 0.82, 0.1), span: 2.15, dir: F3(0.15, 0.35, 1))
     }

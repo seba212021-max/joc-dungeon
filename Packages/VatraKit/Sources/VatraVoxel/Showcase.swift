@@ -51,7 +51,7 @@ extension SceneComposer {
             if forgeT > 1.7 { forgeT = -1 }
         }
         if rng.chance(dt64 * (s.kind == .smith ? 16 : 6)) { mote(F3(r(-1.6, 1.6), r(0, 0.6), r(-1.3, 0.8)), F3(1, 0.6, 0.22), size: 0.022, life: 2.4, up: 0.4) }
-        let i = s.item ?? s.loadout.melee; if i.rarity == .unic, rng.chance(dt64 * 9) { let at = s.kind == .hero ? F3(0.45, 1.2, 0.3) : itemSpot(s); mote(at + F3(r(-0.3, 0.3), r(-0.4, 0.4), r(-0.1, 0.3)), F3(1, 0.5, 0.12), size: 0.03, life: 0.8, up: 0.5) }
+        let i = s.item ?? s.loadout.melee; if i.rarity >= .unic, rng.chance(dt64 * 9) { let at = s.kind == .hero ? F3(0.45, 1.2, 0.3) : itemSpot(s); mote(at + F3(r(-0.3, 0.3), r(-0.4, 0.4), r(-0.1, 0.3)), rarityColor(i.rarity), size: 0.03, life: 0.8, up: 0.5) }
     }
     private func itemSpot(_ s: Showcase) -> F3 { s.kind == .smith ? (forgeT >= 0 ? F3(0.42, 1.12, 0.45) : F3(0.5, 1.72, 0.45)) : F3(0.52, 1.36, 0.95) }
 
@@ -60,11 +60,10 @@ extension SceneComposer {
         outlines.removeAll(keepingCapacity: true)
         var lights: [PointLight] = [], blend: [FXVertex] = [], add: [FXVertex] = []; let one = F4(1, 1, 1, 0)
         func put(_ id: String, _ m: Affine, _ fx: F4 = .zero) { buckets[lib.mesh(id)].append(Instance(m, tint: one, fx: fx)) }
-        func charm(_ r: Rarity) -> Float { r == .unic ? 1 : r == .rar ? -0.8 : 0 }
-        func person(_ m: Model, _ root: Affine, _ p: Pose, rim: F3) -> (hand: Affine, offhand: Affine, body: Affine) {
+        func person(_ m: Model, _ root: Affine, _ p: Pose, rim: F3) -> (hand: Affine, offhand: Affine, body: Affine, parts: [Affine]) {
             let a = Animator.solve(m, root: root, p)
             for (i, t) in a.parts.enumerated() where m.parts[i].from <= p.phase && p.phase <= m.parts[i].to { buckets[m.parts[i].mesh].append(Instance(t, tint: one, fx: F4(0, 0, 0.6, 0))); outlines[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(rim.x, rim.y, rim.z, 1), fx: F4(0.7, 0, 0, 0))) }
-            return (a.hand, a.offhand, a.parts[0])
+            return (a.hand, a.offhand, a.parts[0], a.parts)
         }
         func hold(_ i: Item, _ t: Affine) { let id = lib.mesh("w_" + i.definition().style), c = i.rarity == .comun ? F3(0.95, 0.62, 0.28) : rarityColor(i.rarity); buckets[id].append(Instance(t, tint: one, fx: F4(0, 0, 0.6, charm(i.rarity)))); outlines[id, default: []].append(Instance(t, tint: F4(c.x, c.y, c.z, 1), fx: F4(0.7, 0, 0, 0))) }
         /// Obiectul mare, plutind și rotindu-se încet deasupra unui semn runic.
@@ -76,7 +75,7 @@ extension SceneComposer {
                 let show: Affine = flat ? .rotX(1.05) : Affine.rotZ(d.slot == .melee ? -0.6 : -0.2) * Affine.rotY(d.slot == .ranged ? 1.35 : 0.2)
                 let fit: Affine = Affine.scale(k) * Affine.move((m.lo + m.hi) * -0.5), t: Affine = Affine.move(y) * turn * show * fit
                 buckets[id].append(Instance(t, tint: one, fx: F4(0, 0, 0.7, charm(i.rarity)))); outlines[id, default: []].append(Instance(t, tint: F4(c.x, c.y, c.z, 1), fx: F4(0.7, 0, 0, 0))) }
-            disc(&add, y, 0.95, F4(c.x, c.y, c.z, i.rarity == .unic ? 0.16 : 0.09), billboard: (F3(1, 0, 0), F3(0, 1, 0))); lights.append(PointLight(y + F3(0, 0.1, 0.5), radius: 3, color: c, intensity: 0.35))
+            disc(&add, y, 0.95, F4(c.x, c.y, c.z, i.rarity >= .unic ? 0.16 : 0.09), billboard: (F3(1, 0, 0), F3(0, 1, 0))); lights.append(PointLight(y + F3(0, 0.1, 0.5), radius: 3, color: c, intensity: 0.35))
         }
         put("alcov", .identity)
         for x: Float in [-1.9, 1.9] { put("felinar", .move(x, 0, -0.95) * .rotY(x < 0 ? 0.5 : -0.5)); lights.append(PointLight(F3(x * 0.95, 1.35, -0.6), radius: 4.4, color: F3(1, 0.62, 0.28), intensity: 0.62 + 0.04 * sin(time * 9 + x))) }
@@ -85,7 +84,8 @@ extension SceneComposer {
         switch s.kind {
         case .hero:
             put("piedestal", .identity); let m = lib.model("hero_" + s.loadout.armor.definition().style), top: Float = 0.47
-            let a = person(m, .move(0, top, 0) * .rotY(0.3 + s.angle), p, rim: F3(0.95, 0.62, 0.28)), w = s.loadout.melee
+            let a = person(m, .move(0, top, 0) * .rotY(0.3 + s.angle), p, rim: heroRim(s.loadout.rebirths)), w = s.loadout.melee
+            for (id, t, c) in lib.honors(s.loadout.rebirths, a.parts, time) { buckets[lib.mesh(id)].append(Instance(t, tint: c)) }
             hold(w, a.hand * .rotX(0.95) * .rotZ(-0.28)); if w.definition().style == "daggers" { hold(w, a.offhand * .rotX(0.95) * .rotZ(0.28)) }
             hold(s.loadout.ranged, a.body * .move(0, 0.36, -0.34) * .rotZ(0.6) * (lib.meshes[lib.mesh("w_" + s.loadout.ranged.definition().style)].hi.x > 0.3 ? .rotX(1.57) : .rotY(1.57)))
             do { let y = top + 0.02, q: Float = 0.78; quadUV(&add, F3(-q, y, -q), F3(q, y, -q), F3(q, y, q), F3(-q, y, q), F4(1, 0.62, 0.22, 0.5), FX.sigil, v0: -1, v1: 1, z: 1, w: time * 0.25) }

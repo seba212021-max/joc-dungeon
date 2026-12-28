@@ -16,10 +16,12 @@ public struct RuneSlot: Codable, Equatable, Sendable {
 
 public struct Item: Codable, Equatable, Identifiable, Sendable {
     public var id: String, def: String, rarity: Rarity, power: Int, slots: [RuneSlot], isNew: Bool
+    /// Puterea dinaintea renașterii, cât timp obiectul nu și-a recâștigat-o.
+    public var full: Int?
     public init(id: String, def: String, rarity: Rarity, power: Int, slots: [RuneSlot] = [], isNew: Bool = true) {
         self.id = id; self.def = def; self.rarity = rarity; self.power = power; self.slots = slots; self.isNew = isNew
     }
-    enum CodingKeys: String, CodingKey { case id = "i", def = "d", rarity = "r", power = "p", slots = "s", isNew = "n" }
+    enum CodingKeys: String, CodingKey { case id = "i", def = "d", rarity = "r", power = "p", slots = "s", isNew = "n", full = "f" }
     public func definition(_ d: GameData = .shared) -> ItemDef { d.item(def) ?? d.items[0] }
     public func name(_ d: GameData = .shared) -> String { let x = definition(d); return rarity == .unic ? x.uniqueName : x.name }
     public func investedPoints(_ d: GameData = .shared) -> Int { slots.reduce(0) { $0 + $1.invested(d) } }
@@ -56,7 +58,11 @@ public enum Formula {
 /// Echipamentul activ, copiat în simulare.
 public struct Loadout: Codable, Equatable, Sendable {
     public var melee: Item, ranged: Item, armor: Item, relics: [String?]
-    public init(melee: Item, ranged: Item, armor: Item, relics: [String?]) { self.melee = melee; self.ranged = ranged; self.armor = armor; self.relics = relics }
+    /// Bonusuri permanente, din arborele de Cenușă.
+    public var bonus: FXMap = [:]
+    /// Câte renașteri are eroul: îi schimbă înfățișarea.
+    public var rebirths = 0
+    public init(melee: Item, ranged: Item, armor: Item, relics: [String?], bonus: FXMap = [:], rebirths: Int = 0) { self.melee = melee; self.ranged = ranged; self.armor = armor; self.relics = relics; self.bonus = bonus; self.rebirths = rebirths }
     public var power: Double { Double(melee.power + ranged.power + armor.power) / 3 }
     public static var starter: Loadout {
         Loadout(melee: Item(id: "start-melee", def: "sabia", rarity: .comun, power: 1, slots: [RuneSlot(options: ["precizie", "graba"])], isNew: false),
@@ -73,14 +79,14 @@ public struct HeroStats: Sendable {
     public var meleeFX: FXMap, rangedFX: FXMap, all: FXMap
     public init(_ l: Loadout, _ d: GameData = .shared) {
         let h = d.progression.hero, m = l.melee.definition(d), r = l.ranged.definition(d), a = l.armor.definition(d)
-        let af = l.armor.effects(d)
+        let af = l.armor.effects(d).merging(l.bonus, uniquingKeysWith: +)
         meleeFX = l.melee.effects(d).merging(af, uniquingKeysWith: +)
         rangedFX = l.ranged.effects(d).merging(af, uniquingKeysWith: +)
         let total = l.melee.effects(d).merging(l.ranged.effects(d), uniquingKeysWith: +).merging(af, uniquingKeysWith: +)
         all = total
         func g(_ f: FX) -> Double { total[f] ?? 0 }
         maxHP = (h.hp + (a.hp ?? 0) * (d.progression.loot.rarityStat[l.armor.rarity] ?? 1)) * Formula.powerScale(Double(l.armor.power), d) * (1 + g(.maxHP))
-        reduction = clamp((a.reduction ?? 0) * (0.9 + 0.1 * (d.progression.loot.rarityStat[l.armor.rarity] ?? 1)), 0, 0.75)
+        reduction = clamp((a.reduction ?? 0) * (0.9 + 0.1 * (d.progression.loot.rarityStat[l.armor.rarity] ?? 1)) + g(.reduction), 0, 0.75)
         speed = h.speed * (1 + g(.moveSpeed))
         meleeDamage = (m.damage ?? 1) * l.melee.scale(d)
         meleeRate = (m.speed ?? 1) * (1 + (meleeFX[.attackSpeed] ?? 0))

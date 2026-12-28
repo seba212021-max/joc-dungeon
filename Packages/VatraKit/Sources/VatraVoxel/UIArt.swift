@@ -7,7 +7,7 @@ public enum UIArt {
     public enum Frame: String, CaseIterable, Sendable {
         case panel, inset, card, plate, capsule
         case primary, primaryDown, stone, stoneDown, danger, dangerDown
-        case tab, tabOn, common, rare, unique, empty, selected, track
+        case tab, tabOn, common, rare, unique, mythic, empty, selected, track
     }
     public enum DiscState: String, CaseIterable, Sendable { case ready, pressed, cooldown, empty }
     public enum Accent: String, CaseIterable, Sendable {
@@ -60,6 +60,7 @@ public enum UIArt {
         case .common: Style(cap: 12, cut: 2, band: 2, metal: iron, fill: F3(0.17, 0.155, 0.19), texture: 0.7)
         case .rare: Style(cap: 14, cut: 8, band: 3, metal: F3(0.36, 0.62, 0.90), fill: F3(0.10, 0.16, 0.26), texture: 0.7, inner: F3(0.20, 0.36, 0.56), studs: true)
         case .unique: Style(cap: 18, cut: 6, band: 4, metal: F3(1, 0.68, 0.24), fill: F3(0.27, 0.13, 0.08), texture: 0.7, plates: true, inner: F3(0.72, 0.34, 0.12), gem: F3(1, 0.50, 0.14))
+        case .mythic: Style(cap: 18, cut: 11, band: 4, metal: F3(1, 0.46, 0.80), fill: F3(0.24, 0.07, 0.19), texture: 0.7, plates: true, inner: F3(0.70, 0.20, 0.52), gem: F3(1, 0.86, 0.96))
         case .empty: Style(cap: 12, cut: 3, band: 1, metal: F3(0.28, 0.23, 0.28), fill: F3(0.09, 0.075, 0.11), texture: 0.5, sunk: true)
         case .selected: Style(cap: 14, cut: 5, band: 3, metal: F3(1, 0.93, 0.74), alpha: 0)
         case .track: Style(cap: 8, middle: 16, cut: 3, band: 2, metal: F3(0.62, 0.41, 0.22), fill: F3(0.06, 0.045, 0.07), texture: 0.4, sunk: true)

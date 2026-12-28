@@ -19,16 +19,16 @@ enum IconCache {
         cache.setObject(i, forKey: key as NSString)
         return i
     }
-    static func item(_ i: Item) -> UIImage { let d = i.definition(), u = i.rarity == .unic; return image("i-\(d.id)-\(u)") { Icons.item(d, unic: u, size: 128) } }
+    static func item(_ i: Item) -> UIImage { let d = i.definition(), u = i.rarity >= .unic; return image("i-\(d.id)-\(u)") { Icons.item(d, unic: u, size: 128) } }
     static func relic(_ id: String) -> UIImage { image("r-\(id)") { Icons.relic(id, size: 128) } }
     static func rune(_ id: String) -> UIImage { image("u-\(id)") { Icons.rune(id) } }
     static func symbol(_ id: String) -> UIImage { image("s-\(id)") { Icons.symbol(id, size: 96) } }
     static func depths(_ w: Int, _ h: Int) -> UIImage { image("depths-\(w)-\(h)") { DepthMap.image(w, h) } }
     static func portrait(_ id: String) -> UIImage { image("p-\(id)") { Icons.portrait(id, size: 128) } }
     static func boss(_ id: String) -> UIImage { image("b-\(id)") { Icons.boss(id, size: 200) } }
-    static func hero(_ l: Loadout) -> UIImage { image("h-\(l.armor.def)-\(l.melee.def)") { Icons.hero(l, size: 420) } }
+    static func hero(_ l: Loadout) -> UIImage { image("h-\(l.armor.def)-\(l.melee.def)-\(min(5, l.rebirths))") { Icons.hero(l, size: 420) } }
     /// Portret mic, pentru ceas.
-    static func small(_ l: Loadout) -> UIImage { image("s-\(l.armor.def)-\(l.melee.def)") { Icons.hero(l, size: 130) } }
+    static func small(_ l: Loadout) -> UIImage { image("s-\(l.armor.def)-\(l.melee.def)-\(min(5, l.rebirths))") { Icons.hero(l, size: 130) } }
     /// Pregătește iconițele în fundal, ca meniurile să se deschidă imediat.
     static func warmUp() {
         DispatchQueue.global(qos: .utility).async {
@@ -41,5 +41,5 @@ enum IconCache {
     }
 }
 extension Rarity {
-    var color: Color { switch self { case .comun: Color(red: 0.72, green: 0.78, blue: 0.86); case .rar: Color(red: 0.36, green: 0.69, blue: 1); case .unic: Color(red: 1, green: 0.63, blue: 0.2) } }
+    var color: Color { switch self { case .comun: Color(red: 0.72, green: 0.78, blue: 0.86); case .rar: Color(red: 0.36, green: 0.69, blue: 1); case .unic: Color(red: 1, green: 0.63, blue: 0.2); case .mitic: Color(red: 1, green: 0.47, blue: 0.82) } }
 }

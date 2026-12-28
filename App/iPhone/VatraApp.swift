@@ -73,6 +73,8 @@ struct RootView: View {
                 case .map: MapView()
                 case .settings: SettingsView()
                 case .pause: PauseView()
+                case .tree: RebirthView(tab: .tree)
+                case .rebirth: RebirthView(tab: .rebirth)
                 } }.padding(.horizontal, Style.side)
             }.environment(\.padLayer, 1).transition(.opacity.combined(with: .scale(scale: 0.985)))
         }

@@ -4,17 +4,19 @@ import VatraCore
 /// Scene regizate pentru capturi (CI) și previzualizări: botul joacă până când se îndeplinește condiția.
 public enum Demo {
     public static func scene(_ name: String, zone: String = "galerii", quality: Quality = .high) -> (GameSim, SceneComposer) {
-        let m = MissionConfig(zone: zone, difficulty: "scanteie", threat: 3, seed: 21)
+        let camp = ["inceput": 0, "final": 5, "viata2": 5, "viata4": 5, "viata6": 5], life = name == "viata" ? 4 : zone.hasPrefix("viata") ? (Int(zone.dropFirst(5)) ?? 2) - 1 : 0 // „tabara:viata4” = tabăra în a patra viață
+        let m = MissionConfig(zone: zone.hasPrefix("viata") ? "galerii" : zone, difficulty: "scanteie", threat: 3, seed: 21, rebirth: life)
         var l = BotRun.gear(power: m.power() + 3, seed: 8)
         l.melee = Item(id: "d", def: ["galerii": "sabia", "cisterne": "lantul", "ocna": "coasa", "forja": "facla", "bolta": "spada"][zone] ?? "sabia", rarity: .unic, power: 9)
         l.armor = Item(id: "e", def: ["galerii": "straie", "cisterne": "zale", "ocna": "sare", "forja": "placi", "bolta": "mantie"][zone] ?? "straie", rarity: .rar, power: 9)
+        l.rebirths = life
         l.relics = ["samanta", "corn", "toiag"]
         let s = GameSim(mode: name == "tabara" ? .camp : name == "arena" ? .arena : .mission, mission: m, loadout: l, tuning: name == "arena" ? .watch() : SimTuning(), campChest: true)
         let c = SceneComposer(s); c.quality = quality
         var bot = Bot(seed: 4, skill: 0.95); let dt = 1.0 / 60
         c.framing = SIMD2(-0.45, 0.4)
         let effect = name.split(separator: "-").map(String.init)
-        if name == "tabara" { c.campStage = zone == "inceput" ? 0 : zone == "final" ? 5 : 3 }
+        if name == "tabara" { c.campStage = camp[zone] ?? 3 }
         var seen = -1, bossT = 0, facing = false
         for k in 0..<60000 {
             let i = name == "tabara" ? Input() : bot.input(s, dt)

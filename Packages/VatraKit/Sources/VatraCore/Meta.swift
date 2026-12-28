@@ -15,13 +15,19 @@ public extension SaveGame {
         return v
     }
     static func upgradeCost(_ i: Item) -> Int { Int(eco.upgradeBase * pow(eco.upgradeGrowth, Double(i.power - 1)) * (eco.upgradeRarity[i.rarity] ?? 1)) }
+    /// Prețul din tabără, după reducerea din arborele de Cenușă.
+    func discounted(_ v: Int) -> Int { max(1, Int((Double(v) * (1 - min(0.5, ashFX[.discount] ?? 0))).rounded())) }
+    func upgradeCost(of i: Item) -> Int { discounted(Self.upgradeCost(i)) }
+    func price(of i: Item) -> Int { discounted(Self.price(i)) }
+    var relicCost: Int { discounted(Self.relicPrice) }
     /// Întărirea nu poate depăși cel mai puternic obiect găsit vreodată (plus unu). Obiectele întărite nu ridică limita.
     var upgradeCap: Int { let r = GameData.shared.rules.stock; return max(1, bestPower) + (level >= r.upgradeOverLevel ? r.upgradeOverBest : 0) }
-    func canUpgrade(_ i: Item) -> Bool { i.power < upgradeCap && coins >= Self.upgradeCost(i) }
+    func canUpgrade(_ i: Item) -> Bool { i.power < upgradeCap && coins >= upgradeCost(of: i) }
     @discardableResult
     mutating func upgrade(_ id: String) -> Bool {
         guard let k = inventory.firstIndex(where: { $0.id == id }), canUpgrade(inventory[k]) else { return false }
-        coins -= Self.upgradeCost(inventory[k]); inventory[k].power += 1
+        coins -= upgradeCost(of: inventory[k]); inventory[k].power += 1
+        if let f = inventory[k].full, inventory[k].power >= f { inventory[k].full = nil }
         return true
     }
 
@@ -39,14 +45,14 @@ public extension SaveGame {
     }
     @discardableResult
     mutating func buy(_ id: String) -> Bool {
-        guard let i = merchant.items.first(where: { $0.id == id }), !merchant.sold.contains(id), coins >= Self.price(i) else { return false }
-        coins -= Self.price(i); merchant.sold.insert(id); inventory.append(i); bestPower = max(bestPower, i.power)
+        guard let i = merchant.items.first(where: { $0.id == id }), !merchant.sold.contains(id), coins >= price(of: i) else { return false }
+        coins -= price(of: i); merchant.sold.insert(id); inventory.append(i); found(i)
         return true
     }
     @discardableResult
     mutating func buyRelic() -> Bool {
-        guard let r = merchant.relic, !relics.contains(r), coins >= Self.relicPrice else { return false }
-        coins -= Self.relicPrice; merchant.relic = nil; apply(Reward.relic(r))
+        guard let r = merchant.relic, !relics.contains(r), coins >= relicCost else { return false }
+        coins -= relicCost; merchant.relic = nil; apply(Reward.relic(r))
         return true
     }
     @discardableResult
@@ -59,13 +65,14 @@ public extension SaveGame {
     // Hartă
     func isUnlocked(zone: String, difficulty: String) -> Bool {
         let d = GameData.shared, z = d.zoneIndex(zone), k = d.difficulties.firstIndex { $0.id == difficulty } ?? 0
-        if k > 0, !(1...6).contains(where: { completed["\(d.zones.last!.id)-\(d.difficulties[k - 1].id)-\($0)"] != nil }) { return false }
-        if z == 0 { return true }
-        return (1...6).contains { completed["\(d.zones[z - 1].id)-\(difficulty)-\($0)"] != nil }
+        if k > legacyDifficulty, !cleared(zone: d.zones.last!.id, difficulty: d.difficulties[k - 1].id) { return false }
+        // după prima renaștere drumul e cunoscut: o zonă terminată le deschide pe următoarele două
+        let step = rebirths > 0 ? d.rebirth.zoneStep : 1
+        return z < step || (1...step).contains { cleared(zone: d.zones[z - $0].id, difficulty: difficulty) }
     }
     var campChestReady: Bool { missionsDone >= campChestAt }
     mutating func missionCompleted(_ m: MissionConfig, seed: UInt64) {
-        completed[m.key, default: 0] += 1; missionsDone += 1
+        completed[m.key, default: 0] += 1; missionsDone += 1; everCleared.insert(m.zone)
         refreshMerchant(seed: seed)
     }
     mutating func campChestOpened() { campChestAt = missionsDone + Self.eco.campChestEvery }

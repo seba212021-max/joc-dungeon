@@ -53,7 +53,8 @@ struct ItemInfo: View {
             if stats { VStack(spacing: 1) { ForEach(StatLine.compare(item, from: s, to: s.replacing(item))) { StatRow(line: $0) } }.framed(.inset, h: 9, v: 5) }
             Text(d.desc).font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
             ForEach((d.fx ?? [:]).sorted { $0.key.rawValue < $1.key.rawValue }, id: \.key) { line($0.key.describe($0.value), .sky) }
-            if item.rarity == .unic { ForEach(d.uniqueFX.sorted { $0.key.rawValue < $1.key.rawValue }, id: \.key) { line($0.key.describe($0.value), Rarity.unic.color) } }
+            if item.rarity >= .unic { ForEach(d.uniqueFX.sorted { $0.key.rawValue < $1.key.rawValue }, id: \.key) { line($0.key.describe($0.value), Rarity.unic.color) } }
+            if let f = item.full { line("Adormit: își recâștigă puterea \(f) pe măsură ce găsești obiecte mai bune.", .gold) }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private func line(_ t: String, _ c: Color) -> some View { HStack(alignment: .firstTextBaseline, spacing: 6) { Rectangle().fill(c).frame(width: 6, height: 6).rotationEffect(.degrees(45)); Text(t).font(.chunky(12)).foregroundStyle(c).fixedSize(horizontal: false, vertical: true) } }
@@ -140,7 +141,7 @@ struct InventoryView: View {
             else if smith { smithBody(i) }
             else { ScrollView { ItemInfo(item: i).padding(.top, 2).padding(.bottom, 12) }.softEdges(12) }
             if smith {
-                let full = i.power >= s.upgradeCap, poor = !full && s.coins < SaveGame.upgradeCost(i)
+                let full = i.power >= s.upgradeCap, poor = !full && s.coins < s.upgradeCost(of: i)
                 Button { game.forge(i.id) } label: { HStack(spacing: 6) { if !full && !poor { Symbol("ciocan", 22) }; Text(full ? "Putere maximă acum" : poor ? "Nu ai destule monede" : "Întărește") } }.buttonStyle(BlockButton(wide: true)).disabled(!s.canUpgrade(i))
                 if !eq { recycle(i) }
             } else {
@@ -162,7 +163,7 @@ struct InventoryView: View {
                     StatRow(line: StatLine(name: "Putere", old: Double(i.power), new: Double(up.power)))
                     ForEach(StatLine.compare(i, from: l.replacing(i), to: l.replacing(up)).filter { full || abs($0.new - $0.old) > 0.001 }) { StatRow(line: $0) }
                 }.framed(.inset, h: 9, v: 5)
-                if !full { HStack { Text("Costă").font(.chunky(13)); Spacer(); CoinLabel(SaveGame.upgradeCost(i), size: 15) } }
+                if !full { HStack { Text("Costă").font(.chunky(13)); Spacer(); CoinLabel(s.upgradeCost(of: i), size: 15) } }
                 if i.investedPoints() > 0 { Text("Runele rămân neschimbate").font(.chunky(12)).foregroundStyle(Color.ember) }
                 else if full { Text("Găsește un obiect mai puternic ca să ridici limita.").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true) }
             }.padding(.top, 2).padding(.bottom, 10)

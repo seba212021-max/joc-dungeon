@@ -18,8 +18,12 @@ extension GameSim {
         if frac < R.executeBelow { bonus += fx[.execute] ?? 0 }
         if frac > R.openerAbove { bonus += fx[.opener] ?? 0 }
         if hero.hp < stats.maxHP * R.furyBelow { bonus += stats.all[.fury] ?? 0 }
+        bonus += stats.all[.damage] ?? 0
+        if enemies[e].boss != nil || enemies[e].elite != nil { bonus += stats.all[.bossDamage] ?? 0 }
+        if rules.contains(.sticla) { bonus += data.rules.modes.glassGiven }
         if src == .melee || src == .ranged, rng.chance(h.critChance + (fx[.crit] ?? 0)) { crit = h.critDamage + (fx[.critDamage] ?? 0) }
-        let dmg = Formula.damage(base: base, scale: 1, bonus: bonus, crit: crit)
+        var dmg = Formula.damage(base: base, scale: 1, bonus: bonus, crit: crit)
+        if enemies[e].ward > 0 { let a = min(enemies[e].ward, dmg); enemies[e].ward -= a; dmg -= a; if dmg <= 0 { enemies[e].flash = 0.5; wake(e); emit(.blocked(pos: enemies[e].pos)); return } }
         enemies[e].hp -= dmg; enemies[e].flash = 1; enemies[e].lastHit = 0
         let kr = (enemies[e].boss != nil ? R.bossKnock : enemies[e].def.knock) * (enemies[e].elite != nil ? R.eliteKnock : 1)
         enemies[e].knock += knock * (kr * 2.2)
@@ -62,12 +66,12 @@ extension GameSim {
         if let v = stats.all[.killHeal], hero.alive { hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * v) }
         let share = x.mini || x.summonedBy != nil ? R.minionShare : 1.0, em = x.elite != nil ? R.eliteShare : 1.0
         let l = data.progression.loot, th = Double(mission.threat - 1)
-        reward(.xp(Int((x.def.xp * share * em * diff.xp * (1 + data.threat.xpPerThreat * th) * tuning.xp).rounded(.up))))
+        reward(.xp(Int((x.def.xp * share * em * diff.xp * (1 + data.threat.xpPerThreat * th) * tuning.xp * (1 + (stats.all[.xp] ?? 0))).rounded(.up))))
         gainEssence(x.def.essence * share * em)
-        let coins = x.def.coins * share * em * diff.coins * (1 + data.threat.coinsPerThreat * th) * tuning.coins
+        let coins = x.def.coins * share * em * diff.coins * (1 + data.threat.coinsPerThreat * th) * tuning.coins * (1 + (stats.all[.coins] ?? 0))
         if mode != .tutorial, coins >= 1 { dropCoins(x.pos, coins) }
         if let v = stats.meleeFX[.explode] { let r = data.rules.combat.explodeRadius; emit(.explosion(pos: x.pos, radius: r, element: .fire)); for k in enemies.indices where k != e && enemies[k].targetable && enemies[k].pos.distance(x.pos) < r + enemies[k].radius { hurt(k, stats.meleeDamage * v, .relic, element: .fire, knock: (enemies[k].pos - x.pos).normalized * 2) } }
-        if let b = x.elite?.blast { telegraph(.circle(b), at: x.pos, windup: 0.9 * tuning.windup, damage: x.damage, owner: nil, element: .fire) }
+        for n in x.natures { guard let b = n.blast else { continue }; telegraph(.circle(b), at: x.pos, windup: 0.9 * tuning.windup, damage: x.damage, owner: nil, element: .fire) }
         if x.def.behavior == .splitter && !x.mini {
             // pe ceas, împărțirea respectă și ea numărul maxim de dușmani
             let free = mode == .arena ? max(0, data.watch.maxEnemies - enemies.filter(\.alive).count) : .max
@@ -78,10 +82,35 @@ extension GameSim {
         }
         if mode == .mission || mode == .camp, x.boss == nil, share == 1 {
             if rng.chance(l.arrowChance) { drop(.arrows(3 + rng.int(4)), x.pos) }
-            if rng.chance(l.heartChance * (hero.hp < stats.maxHP * 0.5 ? 2 : 1)) { drop(.heart, x.pos) }
-            if rng.chance(x.elite != nil ? l.eliteItemChance : l.enemyItemChance) { drop(.item(loot.item(minRarity: x.elite != nil && rng.chance(data.rules.world.eliteRareChance) ? .rar : .comun)), x.pos) }
+            if !rules.contains(.faraInimi), rng.chance(l.heartChance * (hero.hp < stats.maxHP * 0.5 ? 2 : 1)) { drop(.heart, x.pos) }
+            if rng.chance((x.elite != nil ? l.eliteItemChance : l.enemyItemChance) * (1 + (stats.all[.drops] ?? 0))) { drop(.item(loot.item(minRarity: x.elite != nil && rng.chance(data.rules.world.eliteRareChance) ? .rar : .comun)), x.pos) }
         }
+        afterlife(x, share)
         if let b = x.boss { bossDied(b, x.pos) }
+    }
+    /// Regulile care se declanșează la moartea unui dușman.
+    private func afterlife(_ x: Enemy, _ share: Double) {
+        guard x.boss == nil, share == 1, mode == .mission || mode == .arena else { return }
+        let M = data.rules.modes
+        if rules.contains(.bezna) { hero.light = min(1, hero.light + M.darkKill) }
+        if rules.contains(.cenusaVie) { telegraph(.circle(M.ashRadius), at: x.pos, windup: 0.8 * tuning.windup, damage: x.damage * M.ashDamage, owner: nil, hazard: .fire, element: .fire) }
+        if rules.contains(.umbre), !x.shade, x.def.behavior != .bomber, rng.chance(M.shadeChance) { rising.append((x.def.id, x.pos, x.room, M.shadeDelay)); emit(.rising(pos: x.pos)) }
+    }
+    func updateRules(_ dt: Double) {
+        let M = data.rules.modes
+        for i in rising.indices { rising[i].t -= dt }
+        for r in rising where r.t <= 0 {
+            if mode == .arena && enemies.filter(\.alive).count >= data.watch.maxEnemies { continue }
+            let e = spawn(r.def, at: r.pos, room: r.room, elite: nil, asleep: false, summonedBy: 0)
+            if e >= 0 { enemies[e].shade = true; enemies[e].maxHP *= M.shadeHP; enemies[e].hp = enemies[e].maxHP; enemies[e].ward = 0 }
+        }
+        rising.removeAll { $0.t <= 0 }
+        if rules.contains(.bezna), hero.alive, outcome == .running, finishT <= 0, mode == .mission || mode == .arena {
+            if props.contains(where: { $0.kind == .hearth && $0.used && $0.pos.distance(hero.pos) < 4 }) { hero.light = min(1, hero.light + dt) }
+            else { hero.light = max(0, hero.light - dt / M.darkTime) }
+            // întunericul nu omoară singur, dar lasă eroul la un pas de moarte
+            if hero.light <= 0 { hero.hp = max(stats.maxHP * 0.12, hero.hp - stats.maxHP * M.darkDrain * dt) }
+        }
     }
     func gainEssence(_ v: Double) { hero.essence = min(data.progression.hero.essenceMax, hero.essence + v * (1 + (stats.all[.essence] ?? 0))) }
     func reward(_ r: Reward) {
@@ -325,7 +354,7 @@ extension GameSim {
         let w = data.rules.world
         if rng.chance(w.crateCoinChance) { drop(.coin(loot.coins(w.crateCoins * diff.coins)), props[c].pos) }
         if rng.chance(w.crateArrowChance) { drop(.arrows(2 + rng.int(3)), props[c].pos) }
-        if rng.chance(w.crateHeartChance) { drop(.heart, props[c].pos) }
+        if !rules.contains(.faraInimi), rng.chance(w.crateHeartChance) { drop(.heart, props[c].pos) }
     }
     func openChest(_ c: Int) {
         props[c].used = true
@@ -360,7 +389,7 @@ extension GameSim {
             case .chest, .secretChest, .campChest:
                 if props[i].used { props[i].t += dt } else if d < 1.15 && hero.alive { openChest(i) }
             case .hearth:
-                guard mode != .camp else { props[i].used = true; continue }
+                guard mode != .camp else { props[i].used = true; if d < bd && hero.alive { bd = d; nearby = props[i] }; continue }
                 if props[i].used { props[i].t += dt; continue }
                 let room = props[i].room
                 let guarded = mode == .mission && enemies.contains { $0.room == room && $0.alive && $0.boss == nil }
@@ -368,8 +397,8 @@ extension GameSim {
                 if d < 2.3 && !guarded && hero.alive && (mode != .tutorial || tutorial == .hearth) {
                     props[i].t += dt
                     if props[i].t >= 0.9 {
-                        props[i].used = true; props[i].t = 0; hearthsLit += 1; checkpoint = hero.pos
-                        hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * data.rules.world.hearthHeal); hero.arrows = min(stats.maxArrows, hero.arrows + data.rules.world.hearthArrows)
+                        props[i].used = true; props[i].t = 0; hearthsLit += 1; checkpoint = hero.pos; lastStand = true
+                        hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * data.rules.world.hearthHeal * (rules.contains(.faraInimi) ? 0.5 : 1)); hero.arrows = min(stats.maxArrows, hero.arrows + data.rules.world.hearthArrows)
                         emit(.hearthLit(pos: props[i].pos, count: hearthsLit))
                         if mode == .mission, hearthsLit == props.filter({ $0.kind == .hearth }).count { setGate(open: true) }
                     }

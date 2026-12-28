@@ -9,6 +9,7 @@
     "chestCoins": 16, "secretCoins": 26, "chestArrows": 6, "hearthHeal": 0.35, "hearthArrows": 8, "respawnArrows": 10, "campArrows": 24,
     "eliteRareChance": 0.4, "bossSecondRareChance": 0.25, "bossRelicChance": 0.75, "bossCoins": 20, "arenaHeal": 0.12, "arenaRelicChance": 0.08,
     "tutorialCoins": 40, "tutorialArrows": 12, "tutorialEnemyHP": 26 },
+  "modes": { "glassTaken": 1.5, "glassGiven": 0.4, "darkTime": 40, "darkDrain": 0.02, "darkKill": 0.07, "ashRadius": 1.15, "ashDamage": 0.5, "shadeChance": 0.2, "shadeDelay": 2.4, "shadeHP": 0.5, "wardChance": 0.35, "wardShare": 0.3, "hasteSpeed": 1.18, "hasteWindup": 0.82, "packDensity": 1.4 },
   "stock": { "merchant": { "comun": 0.5, "rar": 0.4, "unic": 0.1 }, "arenaChest": { "comun": 0.55, "rar": 0.37, "unic": 0.08 }, "campChest": { "comun": 0.2, "rar": 0.62, "unic": 0.18 }, "campChestPower": 1,
     "upgradeOverBest": 1, "upgradeOverLevel": 3, "threatRarity": 1.6, "threatToRare": 0.75 }
 }

@@ -19,6 +19,10 @@ public final class GameSim {
     var flow: [Int] = [], flowT = 0.0, flowTile = IPoint(-1, -1)
     var gateTiles: Set<IPoint> = [], clearHostiles = false
     var waveRest = 0.0, waveLeft = 0, arrowRegen = 0.0, finishT = 0.0, tutorialT = 0.0
+    public let rules: Set<GameRule>
+    /// „Nu Încă”: o lovitură mortală iertată la fiecare vatră.
+    var lastStand = true
+    public internal(set) var rising: [(def: String, pos: Vec2, room: Int, t: Double)] = []
     let growth: Double // scara inamicilor la puterea misiunii
     let diff: DifficultyDef
 
@@ -27,7 +31,8 @@ public final class GameSim {
         stats = HeroStats(loadout, data); diff = data.difficulty(mission.difficulty)
         growth = Formula.powerScale(mission.power(data), data)
         rng = SeededRNG(seed: mission.seed ^ 0xA5A5); loot = LootRoller(mission: mission, luck: stats.all[.luck] ?? 0, seed: mission.seed ^ 0x10_07)
-        lives = data.progression.hero.lives
+        rules = mission.rules(data)
+        lives = rules.contains(.oViata) ? 1 : max(1, data.progression.hero.lives + Int(stats.all[.lives] ?? 0))
         switch mode {
         case .mission: self.dungeon = dungeon ?? Dungeon.generate(mission, data: data)
         case .camp: self.dungeon = Dungeon.fixed("tabara", zone: "tabara", data: data)
@@ -74,6 +79,7 @@ public final class GameSim {
         updatePickups(dt)
         updateWisps(dt)
         updateProps(dt, input)
+        updateRules(dt)
         removeDead()
         switch mode {
         case .arena: updateArena(dt)
@@ -92,7 +98,7 @@ public final class GameSim {
         for k in 0..<3 { hero.relicCD[k] = max(0, hero.relicCD[k] - dt) }
         if hero.shieldT > 0 { hero.shieldT -= dt; if hero.shieldT <= 0 { hero.shield = 0 } }
         if hero.healLeft > 0 { let a = min(hero.healLeft, hero.healRate * dt); hero.healLeft -= a; hero.hp = min(stats.maxHP, hero.hp + a) }
-        if hero.lastHurt > h.regenDelay { hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * h.regenPerSecond * dt) }
+        if hero.lastHurt > h.regenDelay, !rules.contains(.faraInimi) { hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * (h.regenPerSecond + (stats.all[.regen] ?? 0)) * dt) }
         if hero.comboTimer > 0 { hero.comboTimer -= dt; if hero.comboTimer <= 0 && !hero.swinging { hero.combo = 0 } }
 
         var mv = i.move.limited(1)
@@ -130,7 +136,7 @@ public final class GameSim {
         // Poțiune
         if i.potion {
             if hero.potionCD <= 0 && hero.hp < stats.maxHP - 0.5 {
-                hero.potionCD = stats.potionCooldown; hero.healLeft = stats.maxHP * h.potionHeal; hero.healRate = hero.healLeft / h.potionTime
+                hero.potionCD = stats.potionCooldown * (rules.contains(.secetaPotiunii) ? 2 : 1); hero.healLeft = stats.maxHP * min(1, h.potionHeal * (1 + (stats.all[.potionHeal] ?? 0))); hero.healRate = hero.healLeft / h.potionTime
                 emit(.potion)
                 if tutorial == .potion { tutorialT = 1 }
             } else { emit(.notReady) }
@@ -234,14 +240,16 @@ public final class GameSim {
         guard hero.alive, hero.invulnerable <= 0, hero.dashT <= 0, outcome == .running, finishT <= 0 else { return }
         if let d = stats.all[.dodge], rng.chance(min(0.5, d)) { emit(.dodge(pos: hero.pos)); hero.invulnerable = 0.2; return }
         var dmg = Formula.mitigated(raw * tuning.enemyDamage, reduction: stats.reduction)
+        if rules.contains(.sticla) { dmg *= data.rules.modes.glassTaken }
         if mode == .tutorial { dmg = min(dmg, max(0, hero.hp - stats.maxHP * data.rules.combat.tutorialMinHP)) }
         if hero.shield > 0 { let a = min(hero.shield, dmg); hero.shield -= a; dmg -= a; if dmg <= 0.01 { emit(.blocked(pos: hero.pos)); hero.invulnerable = 0.15; return } }
         hero.hp -= dmg; hero.lastHurt = 0; hero.hurtFlash = 1; hero.invulnerable = data.progression.hero.hurtInvulnerable
         emit(.heroHit(pos: hero.pos, amount: dmg))
         if let s = source, let e = enemies.firstIndex(where: { $0.id == s }), enemies[e].alive {
             if let t = stats.all[.thorns] { hurt(e, dmg * t, .dot, element: .light) }
-            if let l = enemies[e].elite?.leech { enemies[e].hp = min(enemies[e].maxHP, enemies[e].hp + enemies[e].maxHP * l * 0.2); emit(.heal(pos: enemies[e].pos, amount: enemies[e].maxHP * l * 0.2, hero: false)) }
+            for n in enemies[e].natures { guard let l = n.leech else { continue }; enemies[e].hp = min(enemies[e].maxHP, enemies[e].hp + enemies[e].maxHP * l * 0.2); emit(.heal(pos: enemies[e].pos, amount: enemies[e].maxHP * l * 0.2, hero: false)) }
         }
+        if hero.hp <= 0, lastStand, (stats.all[.lastStand] ?? 0) > 0 { lastStand = false; hero.hp = stats.maxHP * 0.25; hero.invulnerable = 1.5; emit(.lastStand(pos: hero.pos)) }
         if hero.hp <= 0 { hero.hp = 0; hero.alive = false; hero.deadT = 0; hero.swingT = -1; hero.rollT = -1; emit(.heroDied) }
     }
     private func updateDead(_ dt: Double) {

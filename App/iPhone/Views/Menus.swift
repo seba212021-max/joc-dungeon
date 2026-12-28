@@ -105,6 +105,7 @@ struct ResultView: View {
 }
 struct SettingsView: View {
     @EnvironmentObject var game: Game
+    @State private var restore = 0
     var body: some View {
         VStack(spacing: 8) {
             PanelHeader(title: "Setări", coins: false)
@@ -123,6 +124,7 @@ struct SettingsView: View {
                     slider("Muzică", $game.settings.music)
                     Toggle(isOn: $game.settings.haptics) { label("Vibrații") }.toggleStyle(RuneToggle()).padTarget { game.settings.haptics.toggle() }
                     Spacer(minLength: 0)
+                    if game.hasSnapshot { Button(restore == 0 ? "Copia dinaintea renașterii" : restore == 1 ? "Te întorci la viața veche?" : "Sigur? Viața de acum se pierde") { if restore < 2 { restore += 1 } else { game.restoreSnapshot() } }.buttonStyle(BlockButton(color: restore > 0 ? .blood : .edge, dark: false, wide: true)) }
                     if game.screen == .title || game.sim.mode == .camp { Button("Joacă din nou tutorialul") { game.startTutorial() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
                     Text("Vatra, versiunea \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"). Grafica, sunetele și muzica sunt generate din cod.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).slab()
@@ -157,7 +159,7 @@ struct MapView: View {
         zone = open.last?.id ?? "galerii"
         threat = (1...6).last { mission($0).power() <= game.save.loadout.power + 1 } ?? 1
     }
-    private func mission(_ t: Int) -> MissionConfig { MissionConfig(zone: zone, difficulty: difficulty, threat: t, seed: 1) }
+    private func mission(_ t: Int) -> MissionConfig { MissionConfig(zone: zone, difficulty: difficulty, threat: t, seed: 1, rebirth: game.save.rebirths) }
     @ViewBuilder private func depths(_ s: CGSize) -> some View {
         let w = max(40, Int(s.width)), h = max(40, Int(s.height))
         ZStack {
@@ -238,9 +240,9 @@ struct MerchantView: View {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: side), spacing: 6)], spacing: gap) {
                             ForEach(s.merchant.items) { i in
                                 let sold = s.merchant.sold.contains(i.id)
-                                Button { pick = i.id } label: { VStack(spacing: 1) { ItemCell(item: i, size: side, selected: item?.id == i.id, fresh: false); if sold { Text("Vândut").font(.chunky(12)).foregroundStyle(.white.opacity(0.75)).frame(height: row) } else { CoinLabel(SaveGame.price(i), size: 12).frame(height: 19) } } }.buttonStyle(CellButton()).opacity(sold ? 0.5 : 1)
+                                Button { pick = i.id } label: { VStack(spacing: 1) { ItemCell(item: i, size: side, selected: item?.id == i.id, fresh: false); if sold { Text("Vândut").font(.chunky(12)).foregroundStyle(.white.opacity(0.75)).frame(height: row) } else { CoinLabel(s.price(of: i), size: 12).frame(height: 19) } } }.buttonStyle(CellButton()).opacity(sold ? 0.5 : 1)
                             }
-                            if let r = s.merchant.relic { Button { pick = Self.relic } label: { VStack(spacing: 1) { RelicCell(id: r, size: side, selected: item == nil); CoinLabel(SaveGame.relicPrice, size: 12).frame(height: row) } }.buttonStyle(CellButton()).accessibilityLabel(GameData.shared.relic(r)?.name ?? "Relicvă") }
+                            if let r = s.merchant.relic { Button { pick = Self.relic } label: { VStack(spacing: 1) { RelicCell(id: r, size: side, selected: item == nil); CoinLabel(s.relicCost, size: 12).frame(height: row) } }.buttonStyle(CellButton()).accessibilityLabel(GameData.shared.relic(r)?.name ?? "Relicvă") }
                         }.padding(.horizontal, 2).padding(.top, 4).padding(.bottom, Style.wide ? 12 : 6)
                     }.softEdges(Style.wide ? 12 : 6)
                     Button { let ok = game.save.coins >= SaveGame.rerollPrice; game.edit { $0.rerollMerchant(seed: UInt64.random(in: 1 ... .max)) }; game.sound.play(ok ? .buy : .denied); pick = nil } label: { HStack(spacing: 6) { Text("Marfă nouă"); CoinLabel(SaveGame.rerollPrice, size: 13) } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)).disabled(s.coins < SaveGame.rerollPrice)
@@ -249,7 +251,7 @@ struct MerchantView: View {
                     if let i = item { offer(i) } else if let r = s.merchant.relic, let def = GameData.shared.relic(r) {
                         VStack(alignment: .leading, spacing: 8) {
                             RelicInfo(relic: def); Spacer(minLength: 0)
-                            Button { game.edit { $0.buyRelic() }; game.sound.play(.relicFound); pick = nil } label: { price(SaveGame.relicPrice, s.coins) }.buttonStyle(BlockButton(wide: true)).disabled(s.coins < SaveGame.relicPrice)
+                            Button { game.edit { $0.buyRelic() }; game.sound.play(.relicFound); pick = nil } label: { price(s.relicCost, s.coins) }.buttonStyle(BlockButton(wide: true)).disabled(s.coins < s.relicCost)
                         }
                     }
                 }.frame(width: Style.wide ? 240 : 210).frame(maxHeight: .infinity).slab(10)
@@ -258,7 +260,7 @@ struct MerchantView: View {
             .onAppear { game.present(sel) }.onChange(of: sel?.id) { game.present(sel) }
     }
     private func offer(_ i: Item) -> some View {
-        let s = game.save, sold = s.merchant.sold.contains(i.id), cost = SaveGame.price(i)
+        let s = game.save, sold = s.merchant.sold.contains(i.id), cost = s.price(of: i)
         return VStack(alignment: .leading, spacing: 7) {
             ItemTitle(item: i)
             ScrollView { VStack(alignment: .leading, spacing: 8) { Text("Față de ce porți").font(.chunky(11, .semibold)).foregroundStyle(.white.opacity(0.7)); ItemInfo(item: i); RunePreview(item: i) }.padding(.bottom, 12) }.softEdges(12)

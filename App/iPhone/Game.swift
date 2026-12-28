@@ -15,7 +15,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
 
 @MainActor final class Game: ObservableObject {
     enum Screen: Equatable { case title, playing, loading, result }
-    enum Panel: String { case inventory, smith, merchant, map, settings, pause }
+    enum Panel: String { case inventory, smith, merchant, map, settings, pause, tree, rebirth }
 
     @Published var screen = Screen.title
     @Published var panel: Panel? { didSet { if panel != oldValue { panelChanged(oldValue) } } }
@@ -27,6 +27,8 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     @Published private(set) var result: MissionResult?
     @Published private(set) var loading: (title: String, subtitle: String, tip: String, zone: String?) = ("", "", "", nil)
     @Published var rendererError: String?
+    @Published private(set) var hasSnapshot = false
+    private var reborn = false
     /// Progresul de pe disc e făcut de o versiune mai nouă: jocul merge, dar nu suprascrie nimic.
     let readOnly: Bool
 
@@ -45,7 +47,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         demo = arg("-demo")
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(demo == nil ? "Vatra" : "VatraDemo")
         store = SaveStore(directory: dir)
-        let opened = demo == nil ? store.open() : (save: DemoSave.make(), readOnly: false), s = opened.save
+        let opened = demo.map { (save: DemoSave.make($0), readOnly: false) } ?? store.open(), s = opened.save
         readOnly = opened.readOnly; save = s; settings = GameSettings.load()
         sim = GameSim(mode: .camp, mission: MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 1), loadout: s.loadout, campChest: s.campChestReady)
         composer = SceneComposer(sim)
@@ -54,6 +56,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         link.currentSave = { [weak self] in self?.written }
         link.onEvents = { [weak self] in self?.receive($0) }
         if let demo { startDemo(demo, zone: arg("-zona") ?? "galerii") } else { dirty = true; flush(); link.activate(); IconCache.warmUp() }
+        hasSnapshot = store.readSnapshot() != nil
         haptics.prepare(); PadMenu.shared.feedback = { [weak self] in self?.haptics.tap() }
         if arg("-auto") == "tutorial" { startTutorial() } // pornire directă, folosită de testul din CI
         for n in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
@@ -64,7 +67,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     }
 
     /// Câte zone au fost terminate măcar o dată: tabăra crește cu fiecare.
-    private var campStage: Int { GameData.shared.zones.filter { z in save.completed.keys.contains { $0.hasPrefix(z.id + "-") } }.count }
+    private var campStage: Int { GameData.shared.zones.filter { save.everCleared.contains($0.id) }.count }
 
     // MARK: Cadru
     var paused: Bool { screen != .playing || (panel != nil && sim.mode != .camp) }
@@ -120,7 +123,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     private func handle(_ e: SimEvent) {
         switch e {
         case .interact(let k):
-            switch k { case .blacksmith: panel = .smith; case .merchant: panel = .merchant; case .map: panel = .map; default: break }
+            switch k { case .blacksmith: panel = .smith; case .merchant: panel = .merchant; case .map: panel = .map; case .hearth: panel = save.canRebirth ? .rebirth : .tree; default: break }
         case .bossIntro(let id): if let b = GameData.shared.boss(id) { show(b.name, b.title); sound.play(.boss) }
         case .bossPhase(let p, _): show("Faza \(p + 1)", "Atacurile se schimbă")
         case .bossDefeated: updateMusic(boss: false)
@@ -163,7 +166,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         case .camp: if s.dummyTime > 0.5 { h.dps = Int(s.dummyDamage / max(1, s.dummyTime)) }
         case .arena: break
         }
-        if let n = s.nearby { h.prompt = switch n.kind { case .blacksmith: "Fierar"; case .merchant: "Negustor"; case .map: "Hartă"; case .exit: "Ieși la suprafață"; default: nil } }
+        if let n = s.nearby { h.prompt = switch n.kind { case .blacksmith: "Fierar"; case .merchant: "Negustor"; case .map: "Hartă"; case .hearth: "Vatra"; case .exit: "Ieși la suprafață"; default: nil } }
         controls?.prompt = h.prompt
         if h != hud { hud = h }
     }
@@ -205,18 +208,20 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
                 self.apply(q); self.hud = HUDState(); self.refreshHUD(); self.updateMusic()
                 withAnimation(.easeIn(duration: 0.35)) { self.screen = .playing }
                 if mode == .mission { self.show(title, sub) }
+                if self.reborn, mode == .camp { self.reborn = false; self.composer.celebrate(b.s); self.show("Viața \(self.save.rebirths + 1)", "Jarul s-a aprins din nou") }
             }
         }
     }
     func abandon() { panel = nil; sim.abandon(); collect(); finishMission(left: true) }
     private func finishMission(left: Bool = false) {
         collect()
-        let win = sim.outcome == .victory, tut = sim.mode == .tutorial
+        let win = sim.outcome == .victory, tut = sim.mode == .tutorial, could = save.canRebirth
         if tut { edit { $0.tutorialDone = true } }
         else if win { let seed = UInt64.random(in: 1 ... .max), m = sim.mission; edit { $0.missionCompleted(m, seed: seed); $0.kills += sim.kills } }
         else if !left { sound.play(.defeat) }
         let e = sim.earned
         result = MissionResult(victory: win, mission: sim.mission, xp: e.xp, coins: e.coins, items: e.items, relics: e.relics, kills: sim.kills, time: sim.time, levels: save.level - startXP, tutorial: tut, left: left)
+        if !could, save.canRebirth { toast("Vatra din tabără te cheamă: poți renaște", .orange, IconCache.symbol("cenusa")) }
         sound.play(.tabara); flush()
         withAnimation(.easeOut(duration: 0.35)) { screen = .result; panel = nil }
     }
@@ -224,7 +229,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         guard save.campChestReady else { return }
         let i = save.campChest(seed: UInt64.random(in: 1 ... .max))
         edit { $0.apply(Reward.item(i)); $0.campChestOpened() }
-        toast("Cufăr ascuns: \(i.name())", i.rarity.color, IconCache.item(i)); sound.play(i.rarity == .unic ? .itemUnique : .itemRare)
+        toast("Cufăr ascuns: \(i.name())", i.rarity.color, IconCache.item(i)); sound.play(i.rarity >= .unic ? .itemUnique : .itemRare)
     }
     /// Scena 3D din spatele meniului deschis; `item` = obiectul arătat mare.
     func present(_ item: Item?) {
@@ -240,6 +245,22 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     func turn(_ d: CGFloat) { composer.showcase?.angle += Float(d) * 0.012 }
     /// Întărirea unui obiect: bani, sunet și trei lovituri de ciocan.
     func forge(_ id: String) { edit { $0.upgrade(id) }; sound.play(.upgrade); haptics.tap(); composer.startForging(); present(save.item(id)) }
+    /// Renașterea: întâi copia de siguranță, verificată, apoi schimbarea. Fără copie nu se întâmplă nimic.
+    func rebirth(keep: [String]) -> Bool {
+        guard save.canRebirth, !readOnly else { return false }
+        do { try store.snapshot(save) } catch { NSLog("VATRA copie: %@", "\(error)"); return false }
+        var s = save
+        guard s.rebirth(keep: keep, seed: UInt64.random(in: 1 ... .max)) else { return false }
+        save = s; touch(); hasSnapshot = true
+        sound.play(.hearth); haptics.play([.missionComplete]); reborn = true
+        enterCamp()
+        return true
+    }
+    /// Copia făcută înaintea ultimei renașteri.
+    func restoreSnapshot() {
+        guard let s = store.restoreSnapshot(over: save), !readOnly else { sound.play(.denied); return }
+        save = s; touch(); panel = nil; enterCamp()
+    }
     private func panelChanged(_ old: Panel?) {
         present(nil)
         sound.play(panel == nil ? .back : .tap)
@@ -294,7 +315,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     // MARK: Scene pentru capturi
     private func startDemo(_ name: String, zone: String) {
         settings.quality = 2
-        let world = name == "pauza" ? "lupta" : ["lupta", "boss", "cufar", "nivel", "vatra", "vindecare"].contains(name) || name.hasPrefix("efect-") || name.hasPrefix("relicva-") ? name : "tabara"
+        let world = name == "arbore" || name.hasPrefix("renastere") ? "tabara" : name == "pauza" ? "lupta" : ["lupta", "boss", "cufar", "nivel", "vatra", "vindecare"].contains(name) || name.hasPrefix("efect-") || name.hasPrefix("relicva-") ? name : "tabara"
         let (s, c) = Demo.scene(world, zone: zone)
         sim = s; composer = c; composer.quality = .high
         screen = name == "titlu" ? .title : .playing
@@ -306,6 +327,8 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         case "negustor": panel = .merchant
         case "harta": panel = .map
         case "setari": panel = .settings
+        case "arbore": panel = .tree
+        case "renastere", "renastere-sigur": panel = .rebirth
         case "pauza": panel = .pause
         case "rezultat": result = MissionResult(victory: true, mission: s.mission, xp: 640, coins: 212, items: Array(save.inventory.suffix(4)), relics: ["toiag"], kills: 58, time: 402, levels: 1); screen = .result
         default: break

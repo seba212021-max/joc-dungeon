@@ -48,7 +48,7 @@ extension GameSim {
             if dungeon.walkable(p), dungeon[p.tile] != .light { let s = min(p.distance(hero.pos), 6) + rng.unit(); if s > score { score = s; best = p.tile.center } }
         }
         let last = wave >= data.watch.waves.count && waveLeft == 1
-        spawn(rng.pick(weighted: data.zone(mission.zone).enemies), at: best, room: 0, elite: last ? rng.pick(data.elites) : nil, asleep: false)
+        spawn(rng.pick(weighted: mission.enemies(data)), at: best, room: 0, elite: last ? rng.pick(data.elites) : nil, asleep: false)
     }
 
     // MARK: Tutorial

@@ -169,8 +169,8 @@ fragment float4 f_main(VOut in [[stage_in]], constant Uni &u [[buffer(0)]], cons
     }
     float4 fx = in.fx;
     if (fx.w != 0.0) { // obiect fermecat: vene care urcă de-a lungul armei
-        float k = abs(fx.w), w = vn(in.local.y * 9.0 - t * 2.4, (in.local.x + in.local.z) * 14.0), g = max(0.0, 1.0 - abs(w - 0.5) * 7.0) * k * (0.6 + 0.4 * sin(t * 3.0 + in.local.y * 6.0));
-        c += (fx.w > 0.0 ? float3(1.0, 0.45, 0.08) : float3(0.2, 0.6, 1.0)) * (g * 1.5) + c * (0.15 * k);
+        float k = min(1.0, abs(fx.w)), w = vn(in.local.y * 9.0 - t * 2.4, (in.local.x + in.local.z) * 14.0), g = max(0.0, 1.0 - abs(w - 0.5) * 7.0) * k * (0.6 + 0.4 * sin(t * 3.0 + in.local.y * 6.0));
+        c += (fx.w > 1.5 ? float3(1.0, 0.16, 0.62) : fx.w > 0.0 ? float3(1.0, 0.45, 0.08) : float3(0.2, 0.6, 1.0)) * (g * 1.5) + c * (0.15 * k);
     }
     if (fx.z != 0.0) { float r = 1.0 - max(0.0, dot(in.normal, v)); c += (fx.z > 0.0 ? float3(1.0, 0.72, 0.42) : float3(0.45, 0.75, 1.0)) * (r * r * abs(fx.z) * 0.32); }
     if (fx.x > 0.0) c = c * (1.0 + 1.1 * fx.x) + float3(0.34, 0.29, 0.24) * fx.x;

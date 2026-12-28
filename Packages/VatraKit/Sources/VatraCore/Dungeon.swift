@@ -272,19 +272,19 @@ public struct Dungeon: Sendable {
     }
 
     private mutating func populate(_ m: MissionConfig, _ rng: inout SeededRNG, _ d: GameData) {
-        let z = d.zone(m.zone), diff = d.difficulty(m.difficulty)
-        let density = diff.density * (1 + d.threat.densityPerThreat * Double(m.threat - 1))
+        let pool = m.enemies(d), diff = d.difficulty(m.difficulty)
+        let density = diff.density * (1 + d.threat.densityPerThreat * Double(m.threat - 1)) * (m.rules(d).contains(.haita) ? d.rules.modes.packDensity : 1)
         let elite = diff.eliteChance + d.threat.elitePerThreat * Double(m.threat - 1)
         var extra: [PlacedObject] = []
         for i in objects.indices where objects[i].kind == .enemy || objects[i].kind == .elite {
-            objects[i].enemy = rng.pick(weighted: z.enemies)
+            objects[i].enemy = rng.pick(weighted: pool)
             if objects[i].kind == .enemy, rng.chance(elite) { objects[i].kind = .elite }
             // densitate: inamici suplimentari lângă cei existenți
             var k = density - 1 + 0.35
             while rng.chance(k) {
                 k -= 1
                 let p = objects[i].pos + Vec2.fromAngle(rng.range(0, 6.283)) * rng.range(0.9, 1.6)
-                if walkable(p), clear(objects[i].pos, p, shots: false) { extra.append(PlacedObject(kind: .enemy, pos: p, room: objects[i].room, enemy: rng.pick(weighted: z.enemies))) }
+                if walkable(p), clear(objects[i].pos, p, shots: false) { extra.append(PlacedObject(kind: .enemy, pos: p, room: objects[i].room, enemy: rng.pick(weighted: pool))) }
             }
         }
         objects += extra

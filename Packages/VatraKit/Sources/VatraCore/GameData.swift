@@ -1,8 +1,8 @@
 import Foundation
 
 public enum Rarity: String, Codable, CaseIterable, Comparable, CodingKeyRepresentable, Sendable {
-    case comun, rar, unic
-    public var name: String { switch self { case .comun: "Comun"; case .rar: "Rar"; case .unic: "Unic" } }
+    case comun, rar, unic, mitic
+    public var name: String { switch self { case .comun: "Comun"; case .rar: "Rar"; case .unic: "Unic"; case .mitic: "Mitic" } }
     public var rank: Int { Self.allCases.firstIndex(of: self)! }
     public static func < (a: Rarity, b: Rarity) -> Bool { a.rank < b.rank }
 }
@@ -18,6 +18,8 @@ public enum FX: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable 
     case attackSpeed, arrowReturn, pierce, multishot, blastArrow, arrowDamage, arrows
     case maxHP, thorns, aura, rollCooldown, rollFire, potionCooldown, relicCooldown, relicDamage
     case essence, luck, moveSpeed, dodge, fury, killHeal
+    // bonusuri generale, folosite mai ales de arborele de Cenușă
+    case damage, reduction, bossDamage, xp, coins, lives, potionHeal, regen, lastStand, drops, mythicLuck, discount, runePoints, headstart, ash
     /// Descriere scurtă pentru efectele de bază ale obiectelor.
     public func describe(_ v: Double) -> String {
         let p = "\(v >= 0 ? "+" : "")\(Int((v * 100).rounded()))%"
@@ -56,6 +58,21 @@ public enum FX: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable 
         case .dodge: return "\(p) șansă de eschivă"
         case .fury: return "\(p) daune sub jumătate de viață"
         case .killHeal: return "Vindecă \(p) la fiecare dușman ucis"
+        case .damage: return "\(p) la toate daunele"
+        case .reduction: return "\(p) daune evitate"
+        case .bossDamage: return "\(p) daune la elite și boși"
+        case .xp: return "\(p) experiență"
+        case .coins: return "\(p) monede"
+        case .lives: return "\(v >= 0 ? "+" : "−")\(Ro.count(Int(abs(v)), "viață", "vieți")) pe misiune"
+        case .potionHeal: return "\(p) la vindecarea poțiunii"
+        case .regen: return "\(p) viață pe secundă în afara luptei"
+        case .lastStand: return "O lovitură mortală te lasă în viață, o dată la fiecare vatră"
+        case .drops: return "\(p) șansă de obiecte de la dușmani"
+        case .mythicLuck: return "\(p) șansă de obiecte Mitice"
+        case .discount: return "Prețuri mai mici: \(p)"
+        case .runePoints: return "+\(Ro.count(Int(v), "punct", "puncte")) de rune"
+        case .headstart: return "Obiectele păstrate pornesc cu \(Int(v)) mai sus"
+        case .ash: return "\(p) Cenușă"
         }
     }
 }
@@ -110,6 +127,7 @@ public struct BossDef: Codable, Identifiable, Sendable {
 public struct ZoneDef: Codable, Identifiable, Sendable { public let id: String, name: String, desc: String, enemies: [String: Double], boss: String }
 public struct DifficultyDef: Codable, Identifiable, Sendable {
     public let id: String, name: String, basePower: Double, enemyHP: Double, enemyDamage: Double, coins: Double, xp: Double, density: Double, eliteChance: Double, rarity: [Rarity: Double]
+    public let rules: [GameRule]?, desc: String?
 }
 public struct ThreatDef: Codable, Sendable {
     public let powerPerThreat: Double, powerPerZone: Double, hpPerThreat: Double, damagePerThreat: Double, elitePerThreat: Double, rarityShiftPerThreat: Double, coinsPerThreat: Double, xpPerThreat: Double, densityPerThreat: Double
@@ -156,7 +174,7 @@ public struct RoomTemplate: Sendable {
 /// Toate datele de echilibrare, încărcate o singură dată din resurse.
 public struct GameData: Sendable {
     public let items: [ItemDef], runes: [RuneDef], relics: [RelicDef], enemies: [EnemyDef], elites: [EliteDef], bosses: [BossDef]
-    public let zones: [ZoneDef], difficulties: [DifficultyDef], threat: ThreatDef, progression: ProgressionDef, watch: WatchDef, rules: RulesDef
+    public let zones: [ZoneDef], difficulties: [DifficultyDef], threat: ThreatDef, progression: ProgressionDef, watch: WatchDef, rules: RulesDef, rebirth: RebirthDef
     public let rooms: [RoomTemplate], maps: [RoomTemplate]
     private let itemIndex: [String: ItemDef], runeIndex: [String: RuneDef], relicIndex: [String: RelicDef], enemyIndex: [String: EnemyDef], bossIndex: [String: BossDef]
 
@@ -168,7 +186,7 @@ public struct GameData: Sendable {
             do { return try JSONDecoder().decode(T.self, from: d) } catch { fatalError("\(n).json invalid: \(error)") }
         }
         items = load("items"); runes = load("runes"); relics = load("relics"); enemies = load("enemies"); elites = load("elites"); bosses = load("bosses")
-        zones = load("zones"); difficulties = load("difficulties"); threat = load("threat"); progression = load("progression"); watch = load("watch"); rules = load("rules")
+        zones = load("zones"); difficulties = load("difficulties"); threat = load("threat"); progression = load("progression"); watch = load("watch"); rules = load("rules"); rebirth = load("rebirth")
         rooms = Self.parse("rooms"); maps = Self.parse("maps")
         itemIndex = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         runeIndex = Dictionary(uniqueKeysWithValues: runes.map { ($0.id, $0) })
@@ -202,7 +220,13 @@ public struct GameData: Sendable {
 /// Alegerea unei misiuni și scalarea ei.
 public struct MissionConfig: Codable, Equatable, Hashable, Sendable {
     public var zone: String, difficulty: String, threat: Int, seed: UInt64
-    public init(zone: String, difficulty: String, threat: Int, seed: UInt64) { self.zone = zone; self.difficulty = difficulty; self.threat = clamp(threat, 1, 6); self.seed = seed }
+    /// A câta viață a eroului: renașterile aduc reguli și dușmani noi.
+    public var rebirth = 0
+    public init(zone: String, difficulty: String, threat: Int, seed: UInt64, rebirth: Int = 0) { self.zone = zone; self.difficulty = difficulty; self.threat = clamp(threat, 1, 6); self.seed = seed; self.rebirth = rebirth }
+    /// Toate regulile active: ale dificultății și ale renașterilor.
+    public func rules(_ d: GameData = .shared) -> Set<GameRule> { Set((d.difficulty(difficulty).rules ?? []) + d.rebirth.active(rebirth).flatMap(\.rules)) }
+    /// Dușmanii zonei, plus cei aduși de renașteri.
+    public func enemies(_ d: GameData = .shared) -> [String: Double] { d.rebirth.active(rebirth).reduce(into: d.zone(zone).enemies) { $0.merge($1.enemies, uniquingKeysWith: +) } }
     public var key: String { "\(zone)-\(difficulty)-\(threat)" }
     public func power(_ d: GameData = .shared) -> Double {
         d.difficulty(difficulty).basePower + d.threat.powerPerThreat * Double(threat - 1) + d.threat.powerPerZone * Double(d.zoneIndex(zone))

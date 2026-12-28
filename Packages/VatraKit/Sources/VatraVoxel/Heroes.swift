@@ -140,4 +140,24 @@ extension ModelLibrary {
         single("w_sling", 9, 17, 5, s, pivot: F3(4.5, 4, 2.5)) { b in b.box(4, 0, 2, 4, 8, 2, wood); b.box(4, 2, 1, 4, 5, 3, wrap); b.tube(F3(4.5, 8, 2.5), F3(1, 15, 2.5), 0.9, 0.8, wood); b.tube(F3(4.5, 8, 2.5), F3(8, 15, 2.5), 0.9, 0.8, wood); b.box(0, 14, 2, 1, 15, 2, gold); b.box(7, 14, 2, 8, 15, 2, gold); b.box(2, 13, 1, 6, 13, 1, wrap); b.ball(4.5, 13.5, 2, 1.8, 1.8, 1.8, Vox(0xFF7A1E, 1)) }
         single("w_repeater", 11, 11, 24, s, pivot: F3(5.5, 4, 7)) { b in b.box(4, 2, 0, 6, 5, 21, dark); b.box(4, 0, 2, 6, 2, 4, .bark(0x5A3A24)); b.box(3, 6, 6, 7, 10, 13, wood); b.box(3, 8, 6, 7, 8, 13, gold); for k in 0..<5 { b.box(5 - k, 3, 19 - k / 2, 5 - k, 4, 20 - k / 2, steel); b.box(5 + k, 3, 19 - k / 2, 5 + k, 4, 20 - k / 2, steel) }; for x in [4, 6] { b.box(x, 5, 20, x, 5, 23, edge) }; b.box(7, 4, 8, 9, 4, 8, gold); b.box(9, 4, 8, 9, 7, 8, gold) }
     }
+
+    /// Semnele renașterilor: cioburi de jar în arc deasupra capului, apoi pe umeri. Fiecare viață adaugă unul, până la cinci.
+    func honors(_ n: Int, _ parts: [Affine], _ time: Float) -> [(String, Affine, F4)] {
+        guard n > 0, parts.count > 3 else { return [] }
+        let k = min(5, n), c = heroRim(n), tint = F4(c.x, c.y, c.z, 0.35)
+        var o: [(String, Affine, F4)] = (0..<k).map { i in
+            let a = (Float(i) - Float(k - 1) / 2) * 0.46, bob = 0.02 * sin(time * 2 + Float(i) * 1.3)
+            return ("d_ciobjar", parts[1] * .move(sin(a) * 0.62, 0.52 + cos(a) * 0.62 + bob, -0.3) * .rotZ(-a) * .scale(i * 2 == k - 1 ? 1.25 : 1), tint)
+        }
+        if n >= 2 { for (i, s) in [(2, Float(1)), (3, -1)] { o.append(("d_ciobjar", parts[i] * .move(s * 0.09, 0.2, 0) * .rotZ(-s * 0.45) * .scale(1.15), tint)); if n >= 4 { o.append(("d_ciobjar", parts[i] * .move(s * 0.16, 0.12, -0.1) * .rotZ(-s * 0.95) * .scale(0.85), tint)) } } }
+        return o
+    }
+    mutating func rebirthPieces() {
+        single("d_ciobjar", 5, 13, 5, 0.03, pivot: F3(2.5, 3, 2.5)) { b in for y in 0..<13 { let r: Float = y < 4 ? 0.9 + Float(y) * 0.4 : 2.4 * (1 - Float(y - 4) / 9.5); b.plate(2.5, 2.5, y, max(0.6, r), Vox(y > 8 ? 0xFFF6DC : y > 3 ? 0xFFC46A : 0xFF8A30, 1)) } }
+        single("d_menhir", 11, 25, 7, 0.05, pivot: F3(5.5, 0, 3.5)) { b in
+            let rock = Vox(0x7C7486), hot = Vox(0xFFB04A, 1)
+            for y in 0..<25 { let i = y < 3 ? 0 : y < 19 ? 1 : 1 + (y - 18) / 2; b.box(min(4, i), y, y < 3 ? 0 : 1, 10 - min(5, i + (y > 20 ? 1 : 0)), y, y < 3 ? 6 : 5, rock.dim(0.9 + 0.2 * hash(y / 4, 2))) }
+            b.speckle(rock.dim(0.7), 0.12); b.box(5, 7, 5, 5, 17, 5, hot); for (x, y) in [(3, 15), (4, 16), (6, 16), (7, 15), (3, 10), (4, 9), (6, 9), (7, 10), (4, 12), (6, 12)] { b[x, y, 5] = hot }
+        }
+    }
 }

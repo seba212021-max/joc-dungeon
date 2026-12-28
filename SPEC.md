@@ -63,3 +63,49 @@ Fiecare criteriu are un ID. **[T]** = verificat de un test automat, **[C]** = ve
 - H4 install.command pentru Mac: descarcă IPA-ul, iar cu Xcode instalat și proiectul, pe care îl deschide.
 - H5 INSTALARE.md pentru începători, cu Windows primul și partea experimentală marcată.
 - H6 Niciun Apple ID, parolă sau token în repo ori scripturi.
+
+# Extinderea progresului
+
+Criterii noi, adăugate înaintea codului. Aceleași marcaje: [T] test automat, [C] captură sau CI, [M] verificare manuală pe dispozitiv.
+
+## I. Renașterea Jarului
+- I1 [T] Disponibilă de la nivelul 30, după terminarea ultimei zone pe Flacără. Pragul stă în `rebirth.json`.
+- I2 [T] Se resetează nivelul, monedele și zonele deblocate. Rămân relicvele, colecția (Codexul), secretele și exact 3 obiecte alese.
+- I3 [T] Obiectele păstrate pornesc slabe și își recâștigă puterea pe măsură ce eroul găsește obiecte mai bune, fără să o depășească pe cea veche.
+- I4 [T] Dă Cenușă pentru un arbore permanent: minimum 30 de noduri pe 3 ramuri (luptă, supraviețuire, noroc); fiecare nod poate fi atins și are efect.
+- I5 [T/C] Fiecare renaștere schimbă jocul: reguli și inamici noi, alt aspect al eroului, altă vatră în tabără.
+- I6 [C] Ecranul arată exact ce se pierde, ce rămâne și ce se primește; confirmare dublă.
+- I7 [T] Copie de rezervă automată înaintea renașterii, care poate fi restaurată.
+- I8 [T] Renaștere pe telefon cu ceasul offline: evenimentele vechi de pe ceas se aplică exact o dată, după regula „viața veche” (XP și monede → Cenușă, obiecte → adormite, relicve și victorii → normal).
+- I9 [T] Salvările v1–v4 se deschid în v5, cu tot progresul și cu dificultățile deja deblocate.
+
+## J. Obiecte, relicve, rune
+- J1 [T] Minimum 50 de obiecte de bază și 25 de relicve (fără cele secrete), fiecare cu iconiță.
+- J2 [T] Raritatea Mitic: foarte rară, cu minimum 10 obiecte ale căror efecte schimbă stilul de joc.
+- J3 [T] Seturi de echipament cu bonus la 2 și la 3 piese.
+- J4 [T] Minimum 45 de rune, cu 5 trepte; runele puternice apar rar.
+- J5 [T] Combinații de rune: perechi care creează un efect nou, descoperit prin joc și ținut minte.
+- J6 [T] Rune cu preț: foarte puternice, cu un dezavantaj scris clar pe rună.
+- J7 [T] Fiecare efect folosit în date e implementat în simulare și schimbă ceva măsurabil.
+
+## K. Zone, misiuni, dificultăți
+- K1 [T/C] 10 zone, fiecare cu mecanică, inamici și boss proprii, plus aspect propriu.
+- K2 [T] Minimum 100 de camere manuale.
+- K3 [T] Minimum 500 de seed-uri terminabile pentru fiecare zonă.
+- K4 [T] Cinci tipuri noi de misiuni, terminate de bot: supraviețuire, escortă, vânătoare de elite, labirint, doar boși.
+- K5 [T] „Adâncul fără Sfârșit”: etaje infinite, tot mai grele, boss la fiecare 10, record salvat.
+- K6 [T] Două dificultăți peste Infern, cu reguli noi.
+- K7 [T] Riscuri alese înainte de misiune, care îmbunătățesc prada.
+- K8 [T] Pe ceas: toate zonele, dificultățile, obiectele, runele și Adâncul merg în arene, cu bugetul de 4 inamici.
+
+## L. Secrete
+- L1 [T] Minimum 15 iteme secrete, fiecare cu propria cale; un test obține fiecare item prin acțiuni din joc.
+- L2 [T] O zonă secretă și un boss secret.
+- L3 [C] Codexul arată ce s-a găsit și siluete pentru ce lipsește, fără să spună cum se obține.
+- L4 Indiciile sunt în lume (inscripții, desene, sunete), nu într-o listă. Soluțiile stau doar în SECRETE.md.
+
+## M. Durată și echilibru
+- M1 [T] Botul termină toate zonele, dificultățile și minimum 3 renașteri. Prima renaștere: 4–6 ore de joc; următoarele: 2–4 ore; povestea completă: 12–20 de ore.
+- M2 [T] Fără ziduri de progres (mai mult de 40 de minute fără nimic nou) și fără combinații invincibile.
+- M3 [C] Capturi pentru fiecare ecran și zonă nouă; meniurile noi încap pe iPhone 17 Pro și pe lățimea de iPhone SE.
+- M4 Fără cumpărături, reclame sau timpi de așteptare.
