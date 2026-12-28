@@ -225,7 +225,7 @@ static float4 effect(FXOut in, float t) {
         if (q.z < 0.5) { if (abs(m - 0.7) < 0.05) k = 1.0; }
         else { if (abs(m - 0.74) < 0.045 || abs(sq - 0.53) < 0.035) k = 1.0; if (q.z > 1.5 && (abs(r - 0.3) < 0.035 || (min(abs(x), abs(y)) < 0.03 && r > 0.3 && r < 0.74))) k = 1.0; }
         a *= max(k, (1.0 - r) * 0.3); break; }
-    case 11u: { float s = vn(q.x * 3.0 + q.z, q.y * 2.4 - t * 3.4) * 0.6 + vn(q.x * 7.0 + q.z, q.y * 5.0 - t * 6.0) * 0.4, w = (1.0 - q.y) * (0.55 + 0.45 * ss(0.0, 0.15, q.y)), k = ss(0.05, 0.4, s + 0.35 - abs(q.x) / max(0.05, w) * 0.55 - q.y * 0.55); a *= k; col = mix(col, float3(1.4, 1.05, 0.45), ss(0.55, 1.0, k * (1.0 - q.y) * (1.25 - abs(q.x)))); break; }
+    case 11u: { float s = vn(q.x * 3.0 + q.z, q.y * 2.4 - t * 3.4) * 0.6 + vn(q.x * 7.0 + q.z, q.y * 5.0 - t * 6.0) * 0.4, w = (1.0 - q.y) * (0.55 + 0.45 * ss(0.0, 0.15, q.y)), k = ss(0.05, 0.4, s + 0.35 - abs(q.x) / max(0.05, w) * 0.55 - q.y * 0.55) * ss(0.0, 0.16, q.y + 0.10 * (1.0 - abs(q.x))); a *= k; col = mix(col, float3(1.4, 1.05, 0.45), ss(0.55, 1.0, k * (1.0 - q.y) * (1.25 - abs(q.x)))); break; }
     case 12u: { if (r > 1.0) return float4(0.0); float hx = abs(fract(q.x * 3.2 + t * 0.1) - 0.5), hy = abs(fract(q.y * 3.2 + (fract(q.x * 1.6) > 0.5 ? 0.5 : 0.0)) - 0.5), line = max(hx, hy) > 0.44 ? 0.55 : 0.0; a *= min(1.0, r * r * r * 0.9 + line * (0.4 + 0.6 * r)); break; }
     default: break;
     }

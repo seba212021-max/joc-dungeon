@@ -3,9 +3,9 @@
 - [x] 2. CI verde cu ambele aplicații goale
 - [x] 3a. Logica jocului completă (toate zonele, boșii, ceasul, sincronizarea), testată
 - [x] 3b. Motor voxel comun, sunet și muzică sintetizate, previzualizare pe Linux
-- [ ] 3c. Aplicația iPhone (`App/iPhone`): scrisă, în curs de compilare și verificare pe capturi
-- [ ] 4. Aplicația de ceas (`App/Watch`) și sincronizarea: scrisă, în curs de compilare și verificare pe capturi
-- [ ] 5. Livrare: `install.ps1`, `install.command`, INSTALARE.md scrise; publicarea și testele pe Windows și Mac rulează în CI
+- [x] 3c. Aplicația iPhone (`App/iPhone`): compilată și verificată pe capturi
+- [x] 4. Aplicația de ceas (`App/Watch`) și sincronizarea: compilată și verificată pe capturi (46 și 42 mm)
+- [x] 5. Livrare: `install.ps1`, `install.command`, INSTALARE.md; build-ul 17 publicat, testul pe Windows trece
 - [ ] 6. Audit față de SPEC.md și reparații
 
 ## Cum se verifică
@@ -13,12 +13,13 @@
 - Scenele de captură: argumentul `-demo` (iPhone: titlu, tabara, lupta, boss, inventar, fierar, negustor, harta, setari, pauza, rezultat; ceas: meniu, arena, arena2, echipament, rezultat).
 
 ## Enchanted Redesign (vezi ART.md)
-- [x] E1. Lupta din Galerii și HUD-ul nou: în cod, previzualizate local; de confirmat pe capturile din CI
-- [ ] E2. Lume, materiale, lumină: scrise pentru toate zonele, de finisat după capturi
-- [ ] E3. Personaje, arme, VFX: scrise, de finisat după capturi
-  - Finisat local după 65e1881: tabăra evoluează (rune și ghirlande), boșii rămân vizibili la schimbarea fazei, Ocna mai închisă, efectele elementare vizibile în capturi; de confirmat pe următoarele capturi
-- [ ] E4. Meniuri: toate rescrise (erou 3D, fierar cu forjare, negustor, harta adâncurilor, titlu, încărcare, setări, pauză, rezultat); de confirmat pe capturi
-- [ ] E5. Ceasul: arena, avertizările, meniul pe o pagină, echipamentul și rezultatul rescrise; de confirmat pe capturi
-- [ ] E6. Optimizare, comparația finală, build publicat
+- [x] E1. Lupta din Galerii și HUD-ul nou
+- [x] E2. Lume, materiale, lumină pentru toate zonele și tabăra
+- [x] E3. Personaje, arme, VFX
+- [x] E4. Meniurile
+- [x] E5. Ceasul
+- [ ] E6. Auditul subagentului: observațiile sunt reparate în cod; de confirmat pe capturile noi, apoi bifele rămase din ART.md și raportul
+
+Extinderea de conținut (renaștere, 10 zone, secrete) se lucrează pe ramura `extindere` și intră în `main` după build-ul de redesign.
 
 Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-tool ui <dosar> <lățime> <înălțime> <dreapta> <jos>`. Scenele din meniuri: `vatra-tool vitrina <dosar>`; harta: `vatra-tool harta <fișier> <lățime> <înălțime>`; arena de ceas: `vatra-tool watch <fișier> <zonă>`.

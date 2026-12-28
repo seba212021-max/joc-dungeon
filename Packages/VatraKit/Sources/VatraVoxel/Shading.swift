@@ -163,7 +163,7 @@ enum Shade {
             if q.z < 0.5 { if abs(m - 0.7) < 0.05 { k = 1 } } else { if abs(m - 0.74) < 0.045 || abs(sq - 0.53) < 0.035 { k = 1 }; if q.z > 1.5, abs(r - 0.3) < 0.035 || (min(abs(x), abs(y)) < 0.03 && r > 0.3 && r < 0.74) { k = 1 } }
             a *= max(k, (1 - r) * 0.3)
         case 11: // limbă de foc: x lateral, y în sus
-            let s = vn(q.x * 3 + q.z, q.y * 2.4 - t * 3.4) * 0.6 + vn(q.x * 7 + q.z, q.y * 5 - t * 6) * 0.4, w = (1 - q.y) * (0.55 + 0.45 * ss(0, 0.15, q.y)), k = ss(0.05, 0.4, s + 0.35 - abs(q.x) / max(0.05, w) * 0.55 - q.y * 0.55)
+            let s = vn(q.x * 3 + q.z, q.y * 2.4 - t * 3.4) * 0.6 + vn(q.x * 7 + q.z, q.y * 5 - t * 6) * 0.4, w = (1 - q.y) * (0.55 + 0.45 * ss(0, 0.15, q.y)), k = ss(0.05, 0.4, s + 0.35 - abs(q.x) / max(0.05, w) * 0.55 - q.y * 0.55) * ss(0, 0.16, q.y + 0.10 * (1 - abs(q.x)))
             a *= k; col = mix(col, F3(1.4, 1.05, 0.45), ss(0.55, 1, k * (1 - q.y) * (1.25 - abs(q.x))))
         case 12: // scut: hexagoane pe o cupolă, x lateral, y în sus
             let r = (q.x * q.x + q.y * q.y).squareRoot(); if r > 1 { return .zero }

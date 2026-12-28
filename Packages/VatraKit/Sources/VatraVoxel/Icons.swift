@@ -96,7 +96,9 @@ public enum Icons {
     /// Capul bossului, pentru bara lui de viață.
     public static func portrait(_ id: String, size: Int = 96) -> Bitmap {
         let lib = ModelLibrary.shared, m = lib.model(id), (ids, l) = model(m, root: .rotY(0.25))
-        return outlined(render(l, meshes: ids, size: size, center: F3(0, m.height * 0.74, 0), span: m.height * 0.62, dir: F3(0.15, 0.25, 1)))
+        // cei cu fața pe trup, nu pe cap, se privesc mai jos
+        let (at, wide): (Float, Float) = switch id { case "garbovul": (0.42, 0.78); case "matca": (0.40, 0.70); default: (0.74, 0.62) }
+        return outlined(render(l, meshes: ids, size: size, center: F3(0, m.height * at, 0), span: m.height * wide, dir: F3(0.15, 0.25, 1)))
     }
 
     /// Simboluri 7×7 pentru rune, un rând = un cuvânt.

@@ -18,16 +18,19 @@ extension SceneComposer {
         switch style { case "torch": F3(1, 0.5, 0.12); case "scythe": F3(0.62, 1, 0.42); case "chain": F3(0.3, 0.82, 1); case "pick": F3(1, 0.62, 0.72); case "greatsword": F3(0.5, 0.7, 1); case "daggers": F3(0.45, 1, 0.8); case "hammer": F3(1, 0.7, 0.28); case "axe": F3(1, 0.56, 0.32); case "spear": F3(1, 0.86, 0.6); default: F3(1, 0.72, 0.36) }
     }
 
+    /// Scoate efectele rămase; folosit la capturi.
+    func clearEffects() { marks.removeAll(); spikes.removeAll(); rings.removeAll(); bolts.removeAll(); particles.removeAll(); slashes.removeAll(); flashes.removeAll(); popups.removeAll() }
+
     /// Impactul unui element. `r` = raza; `strong` lasă și un rest pe podea.
     func impact(_ el: Element, _ p: Vec2, _ rad: Float, strong: Bool) {
         let c = elementColor(el), n = strong ? 1 : 0
         switch el {
         case .fire:
             for k in 0..<(strong ? 4 + Int(rad * 2) : 2) { let a = r(0, 6.283), q = rad * r(0, 0.75), s = strong ? r(0.8, 1.5) : r(0.4, 0.6); mark(Mark(kind: FX.flame, p: w3(p, 0) + F3(cos(a) * q, 0, sin(a) * q), r0: 0.28 * s, r1: 0.46 * s, dur: r(0.4, 0.7), c: F3(1, 0.36, 0.05), a: 0.95, z: r(0, 20), height: 1.25 * s, delay: Float(k) * 0.02)) }
-            if n > 0 { ringMark(p, F3(1, 0.55, 0.15), rad); mark(Mark(kind: FX.disc, p: w3(p, 0.032), r0: rad * 0.7, r1: rad * 0.95, dur: 4, c: F3(0.03, 0.015, 0.01), a: 0.62, add: false, hold: 0.55)); for _ in 0..<6 { let a = r(0, 6.283), q = rad * r(0.1, 0.75); mark(Mark(kind: FX.disc, p: w3(p, 0.04) + F3(cos(a) * q, 0, sin(a) * q), r0: 0.12, r1: 0.05, dur: r(1.4, 2.8), c: F3(1, 0.4, 0.08), a: 0.8)) } }
+            if n > 0 { ringMark(p, F3(1, 0.55, 0.15), rad); mark(Mark(kind: FX.fog, p: w3(p, 0.032), r0: rad * 0.9, r1: rad * 1.15, dur: 4, c: F3(0.03, 0.015, 0.01), a: 0.9, z: r(0, 9), add: false, hold: 0.55)); for _ in 0..<6 { let a = r(0, 6.283), q = rad * r(0.1, 0.75); mark(Mark(kind: FX.disc, p: w3(p, 0.04) + F3(cos(a) * q, 0, sin(a) * q), r0: 0.12, r1: 0.05, dur: r(1.4, 2.8), c: F3(1, 0.4, 0.08), a: 0.8)) } }
         case .frost:
-            for _ in 0..<(strong ? 5 + Int(rad * 3) : 2) { let a = r(0, 6.283), q = rad * r(strong ? 0.35 : 0, 0.95); spike("d_cristal", w3(p, -0.05) + F3(cos(a) * q, 0, sin(a) * q), strong ? r(0.28, 0.5) : r(0.12, 0.2), F4(0.5, 0.95, 1.45, 0.1), dur: strong ? r(0.9, 1.4) : 0.45, delay: strong ? q * 0.07 : 0) }
-            if n > 0 { mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: rad * 0.5, r1: rad, dur: 2.2, c: F3(0.45, 0.85, 1), a: 0.75, z: 1, spin: 0.15)); mark(Mark(kind: FX.disc, p: w3(p, 0.034), r0: rad * 0.6, r1: rad, dur: 2.6, c: F3(0.55, 0.85, 1), a: 0.5, add: false)) }
+            for _ in 0..<(strong ? 5 + Int(rad * 3) : 2) { let a = r(0, 6.283), q = rad * r(strong ? 0.35 : 0, 0.95); spike("d_cristal", w3(p, -0.05) + F3(cos(a) * q, 0, sin(a) * q), strong ? r(0.28, 0.5) : r(0.12, 0.2), F4(0.30, 1.0, 1.55, 0.22), dur: strong ? r(0.9, 1.4) : 0.45, delay: strong ? q * 0.07 : 0) }
+            if n > 0 { mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: rad * 0.5, r1: rad, dur: 2.2, c: F3(0.45, 0.85, 1), a: 0.75, z: 1, spin: 0.15)); mark(Mark(kind: FX.disc, p: w3(p, 0.034), r0: rad * 0.6, r1: rad, dur: 2.6, c: F3(0.62, 0.92, 1), a: 0.7, add: false)); mark(Mark(kind: FX.fog, p: w3(p, 0.06), r0: rad * 0.8, r1: rad * 1.35, dur: 1.8, c: F3(0.75, 0.95, 1), a: 0.8, z: r(0, 9), add: false)) }
             for _ in 0..<(strong ? 16 : 3) { mote(w3(p, 0.3) + F3(r(-rad, rad) * 0.7, r(0, 0.8), r(-rad, rad) * 0.7), F3(0.8, 0.97, 1), size: 0.05, life: 1, up: -0.25) }
         case .poison:
             for k in 0..<(strong ? 9 : 2) { let a = r(0, 6.283), q = rad * r(0, 0.85); mark(Mark(kind: FX.dome, p: w3(p, r(0.1, 0.5)) + F3(cos(a) * q, 0, sin(a) * q), r0: 0.03, r1: r(0.13, 0.3), dur: r(0.4, 0.8), c: F3(0.55, 1, 0.2), a: 0.95, w: 1, height: r(0.2, 0.6), delay: Float(k) * 0.05, hold: 0.85)) }
@@ -35,7 +38,7 @@ extension SceneComposer {
         case .lightning:
             if n > 0 || rng.chance(0.4) { let q = w3(p, 0.1); bolts.append(Bolt(pts: [q + F3(r(-0.6, 0.6), strong ? 5 : 2.4, r(-0.6, 0.6)), q], t: 0, dur: strong ? 0.34 : 0.2, c: F3(0.55, 0.72, 1), width: strong ? 0.17 : 0.06, jag: 0.35)) }
             mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: rad * 0.3, r1: rad * (strong ? 1 : 0.7), dur: strong ? 0.9 : 0.35, c: F3(0.6, 0.72, 1), a: 0.9, z: 1, spin: 6))
-            if n > 0 { mark(Mark(kind: FX.disc, p: w3(p, 0.032), r0: rad * 0.5, r1: rad * 0.6, dur: 2.6, c: F3(0.02, 0.02, 0.06), a: 0.55, add: false)) }
+            if n > 0 { mark(Mark(kind: FX.fog, p: w3(p, 0.032), r0: rad * 0.7, r1: rad * 0.8, dur: 2.6, c: F3(0.02, 0.02, 0.06), a: 0.85, z: r(0, 9), add: false)) }
         case .shadow:
             mark(Mark(kind: FX.dome, p: w3(p, 0.5), r0: rad * (strong ? 1.1 : 0.6), r1: 0.05, dur: 0.35, c: F3(0.75, 0.3, 1), a: 0.9)); if n > 0 { mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: rad * 1.1, r1: rad * 0.7, dur: 1.2, c: F3(0.78, 0.35, 1), a: 0.85, z: 2, spin: -1.6)); mark(Mark(kind: FX.fog, p: w3(p, 0.045), r0: rad, r1: rad * 0.6, dur: 2, c: F3(0.12, 0.03, 0.22), a: 1, z: r(0, 9), add: false)) }
         case .light:
@@ -47,6 +50,8 @@ extension SceneComposer {
     /// Vindecare: spirale verzi care urcă și un semn blând sub picioare.
     func healing(_ p: Vec2, _ rad: Float) {
         mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: rad * 0.5, r1: rad, dur: 1.2, c: F3(0.35, 1, 0.5), a: 0.85, z: 2, spin: 0.9))
+        ringMark(p, F3(0.4, 1, 0.55), rad * 1.15, dur: 0.6); for k in 0..<5 { let a = Float(k) * 1.2566; mark(Mark(kind: FX.shaft, p: w3(p, 0) + F3(cos(a), 0, sin(a)) * rad * 0.55, r0: 0.16, r1: 0.3, dur: 1, c: F3(0.35, 1, 0.45), a: 0.8, z: Float(k), height: 1.9, delay: Float(k) * 0.05)) }
+        flashes.append(Flash(p: w3(p, 1), c: F3(0.35, 1, 0.5), r: 4.5, t: 0, dur: 0.6, power: 1.8))
         for k in 0..<14 { let a = Float(k) * 0.9, q = rad * 0.55; mote(w3(p, 0.1 + Float(k) * 0.07) + F3(cos(a) * q, 0, sin(a) * q), F3(0.45, 1, 0.55), size: 0.075, life: 1, up: 1.3) }
     }
 

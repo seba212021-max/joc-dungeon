@@ -8,14 +8,15 @@ final class ControlsView: UIView {
     enum Key: Hashable { case attack, bow, roll, potion, relic(Int), interact }
     /// Un buton = un strat propriu, ca apăsarea și pulsul să fie simple transformări.
     private final class Button {
-        let key: Key, root = CALayer(), disc = CALayer(), sweep = CAShapeLayer(), icon = CALayer(), text = CATextLayer(), pulse = CALayer()
+        let key: Key, root = CALayer(), disc = CALayer(), sweep = CAShapeLayer(), icon = CALayer(), text = CATextLayer(), pulse = CALayer(), badge = CALayer()
         var center = CGPoint.zero, radius: CGFloat = 30, pressed = false, iconID = "", look = "", wasReady = true
         var facets: Int { if case .relic = key { 8 } else { 0 } }
         init(_ k: Key) {
             key = k
-            for l in [pulse, disc, icon, sweep, text] as [CALayer] { l.contentsScale = UIScreen.main.scale; root.addSublayer(l) }
+            for l in [pulse, disc, icon, sweep, badge, text] as [CALayer] { l.contentsScale = UIScreen.main.scale; root.addSublayer(l) }
             disc.magnificationFilter = .nearest; pulse.magnificationFilter = .nearest; pulse.opacity = 0
             sweep.fillColor = UIColor.clear.cgColor; sweep.strokeColor = UIColor(red: 0.03, green: 0.01, blue: 0.05, alpha: 0.6).cgColor; sweep.strokeEnd = 0
+            badge.backgroundColor = UIColor(red: 0.07, green: 0.05, blue: 0.09, alpha: 0.92).cgColor; badge.borderColor = UIColor(red: 0.72, green: 0.50, blue: 0.24, alpha: 1).cgColor; badge.borderWidth = 1.5; badge.cornerRadius = 3
             text.alignmentMode = .center; text.foregroundColor = UIColor.white.cgColor; text.shadowOpacity = 1; text.shadowRadius = 1.5; text.shadowOffset = .zero
         }
         func layout() {
@@ -26,11 +27,12 @@ final class ControlsView: UIView {
             sweep.path = UIBezierPath(arcCenter: m, radius: inner / 2, startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true).cgPath; sweep.lineWidth = inner
             look = ""
         }
-        /// Cifra: mare în mijloc cât timp butonul se reface, mică în colț când arată un număr rămas.
-        func label(_ s: String?, big: Bool) {
-            let f = UIFont.systemFont(ofSize: big ? radius * 0.72 : 13, weight: .heavy), r = UIFont(descriptor: f.fontDescriptor.withDesign(.rounded) ?? f.fontDescriptor, size: f.pointSize)
+        /// Cifra: mare în mijloc cât timp butonul se reface, mică pe o plăcuță din ramă când arată săgețile sau esența cerută.
+        func label(_ s: String?, big: Bool, _ tone: UIColor = .white) {
+            let f = UIFont.systemFont(ofSize: big ? radius * 0.72 : 12, weight: .heavy), r = UIFont(descriptor: f.fontDescriptor.withDesign(.rounded) ?? f.fontDescriptor, size: f.pointSize)
             text.font = r; text.fontSize = r.pointSize; text.string = s ?? ""
-            let h = r.lineHeight; text.frame = big ? CGRect(x: 0, y: radius - h / 2, width: radius * 2, height: h) : CGRect(x: radius * 0.9, y: radius * 2 - h * 0.95, width: radius * 1.3, height: h)
+            let h = r.lineHeight; text.frame = big ? CGRect(x: 0, y: radius - h / 2, width: radius * 2, height: h) : CGRect(x: radius - 14, y: radius * 2 - h * 0.78, width: 28, height: h)
+            badge.isHidden = big || s == nil; badge.frame = text.frame.insetBy(dx: 0, dy: -0.5); text.foregroundColor = (big ? UIColor.white : tone).cgColor
         }
         func flash() {
             let s = CABasicAnimation(keyPath: "transform.scale"); s.fromValue = 0.72; s.toValue = 1.25
@@ -136,17 +138,19 @@ final class ControlsView: UIView {
     func takePressed() -> Set<Key> { defer { pressed.removeAll() }; return pressed }
 
     // MARK: Aspect
-    func refresh(_ s: GameSim, _ l: Loadout) {
+    func refresh(_ s: GameSim, _ l: Loadout, _ view: SceneComposer) {
         CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
         let h = s.hero, d = GameData.shared
+        // un buton cu un dușman sub el se retrage, ca lupta să se vadă
+        let foes = s.enemies.filter { $0.alive && $0.state != .asleep && $0.pos.distance(h.pos) < 9 }.map { e in let q = view.screen(e.pos, Float(0.6 * e.scale)); return CGPoint(x: CGFloat(q.x) * bounds.width, y: CGFloat(q.y) * bounds.height) }
         func style(_ b: Button, _ accent: UIArt.Accent, cd: Double, ready: Bool, label: String?, icon: String, _ img: () -> UIImage) {
             if b.iconID != icon { b.iconID = icon; b.icon.contents = img().cgImage }
-            let state: UIArt.DiscState = b.pressed ? .pressed : cd > 0.001 ? .cooldown : ready ? .ready : .empty, look = "\(accent.rawValue)-\(state.rawValue)-\(label ?? "")"
+            let state: UIArt.DiscState = b.pressed ? .pressed : cd > 0.001 ? .cooldown : ready ? .ready : .empty, veiled = foes.contains { hypot($0.x - b.center.x, $0.y - b.center.y) < b.radius + 16 }, look = "\(accent.rawValue)-\(state.rawValue)-\(label ?? "")-\(veiled)"
             if b.look != look {
                 b.look = look; b.disc.contents = Art.disc(Int(b.radius), accent, state, facets: b.facets).cgImage
                 // retras cât timp nu e atins, ca lupta să se vadă prin el
-                b.root.opacity = state == .pressed ? 1 : state == .ready ? 0.88 : 0.72; b.icon.opacity = state == .ready || state == .pressed ? 1 : 0.45
-                b.label(label, big: state == .cooldown); b.root.setAffineTransform(b.pressed ? CGAffineTransform(scaleX: 0.93, y: 0.93) : .identity)
+                b.root.opacity = state == .pressed ? 1 : veiled ? 0.42 : state == .ready ? 0.88 : 0.72; b.icon.opacity = state == .ready || state == .pressed ? 1 : 0.45
+                b.label(label, big: state == .cooldown, accent == .arcane ? UIColor(red: 0.5, green: 0.88, blue: 1, alpha: 1) : UIColor(red: 0.86, green: 1, blue: 0.74, alpha: 1)); b.root.setAffineTransform(b.pressed ? CGAffineTransform(scaleX: 0.93, y: 0.93) : .identity)
             }
             b.sweep.strokeEnd = CGFloat(max(0, min(1, cd)))
             let now = cd <= 0.001 && ready

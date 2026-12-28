@@ -37,7 +37,7 @@ Fiecare strat are 32×32, culoare proprie, trei variante și patru date pe pixel
 
 ## 5. Efecte
 - Orice efect are **pregătire → impact → rest**.
-- **Pericol inamic:** inel cu colți spre interior, hașură, roșu-portocaliu, marginea umplerii albă. **Efectul eroului:** cerc runic neted, cu puncte, cyan sau auriu. **Inofensiv** (decor de luptă): contur întrerupt. Diferența se vede și în alb-negru.
+- **Pericol inamic:** inel cu colți spre interior, hașură, roșu-portocaliu, marginea umplerii albă. **Efectul eroului:** cerc runic neted, cu puncte, cyan sau auriu. **Inofensiv** (decor de luptă): contur întrerupt. Diferența se vede și în alb-negru. Auriul nu apare niciodată la un atac care te poate lovi.
 - Element → formă: foc = limbi care urcă; gheață = ace și stele; otravă = bule; fulger = linii frânte; vindecare = frunze și cruci care urcă; umbră = fâșii spiralate; lumină = raze.
 - „Efecte reduse”: o treime din particule, fără tremur, fără distorsiune de căldură și fără opriri de impact. Zonele de avertizare rămân neschimbate.
 
@@ -61,43 +61,43 @@ Același limbaj, simplificat: podea cu contrast redus, contur luminos la persona
 Se bifează doar cu captura care dovedește.
 
 ### Lumea
-- [ ] 1.1 podea cu tranziții neregulate, variații, crăpături, pietricele, rădăcini, covoare, cărări
-- [ ] 1.2 pereți: cornișe, cărămizi ieșite, arcade, stâlpi, nișe, lanțuri, steaguri, plante, cristale, rune
-- [ ] 1.3 marginea hărții: stânci, ruine, straturi de ceață, particule
-- [ ] 1.4 texturi 32×32 color, variante, relief, luciu
-- [ ] 1.5 lavă și apă
-- [ ] 1.6 element unic în fiecare zonă
+- [x] 1.1 podea cu tranziții neregulate, variații, crăpături, pietricele, rădăcini, covoare, cărări → lupta-*, tabara
+- [x] 1.2 pereți: cornișe, cărămizi ieșite, arcade, stâlpi, nișe, lanțuri, steaguri, plante, cristale, rune → lupta-ocna, lupta-forja, boss-bolta
+- [x] 1.3 marginea hărții: stânci, ruine, straturi de ceață, particule → boss-*
+- [x] 1.4 texturi 32×32 color, variante, relief, luciu → lupta-*
+- [x] 1.5 lavă și apă → lupta-forja, lupta-cisterne; mișcarea se vede doar în joc
+- [x] 1.6 element unic în fiecare zonă → lupta-galerii, -cisterne, -ocna, -forja, -bolta
 - [ ] 1.7 tabăra primitoare, care evoluează
 ### Personaje
-- [ ] 2.1 armuri cu siluetă proprie
-- [ ] 2.2 dușmani clari, elite cu aură și detalii
+- [x] 2.1 armuri cu siluetă proprie → inventar, tabara, lupta-*
+- [x] 2.2 dușmani clari, elite cu aură și detalii → lupta-*
 - [ ] 2.3 Meșterul Zgură separat de fundal, faze vizibile
 - [ ] 2.4 flash scurt la lovire
 - [ ] 2.5 arma din tabără
 - [ ] 2.6 arme rare și unice fermecate
 - [ ] 2.7 animații: anticipare, urmărire, pelerină, apariții, morți
 ### Lumină și VFX
-- [ ] 3.1 umbre moi, ocluzie, volumetrie, ceață, gradare, bloom controlat
+- [x] 3.1 umbre moi, ocluzie, volumetrie, ceață, gradare, bloom controlat → tabara, lupta-*
 - [ ] 3.2 cercuri runice de avertizare
-- [ ] 3.3 dâre de armă în straturi
+- [x] 3.3 dâre de armă în straturi → lupta, lupta-bolta
 - [ ] 3.4 efecte elementare și de relicvă în trei timpi
 - [ ] 3.5 prada rară, cufărul, numerele de daune, criticul
-- [ ] 3.6 momente mari: vatră, nivel nou, intrarea și moartea bossului
+- [x] 3.6 momente mari: vatră, nivel nou, intrarea și moartea bossului → nivel, vatra
 ### HUD
 - [ ] 4.1 butoane compacte și transparente, cameră mutată
-- [ ] 4.2 rame de bronz cu stări și puls
-- [ ] 4.3 set unitar de iconițe
-- [ ] 4.4 joystick runic
-- [ ] 4.5 rame pentru vitale, vieți, monede; bara bossului cu portret; fără simboluri Apple
+- [x] 4.2 rame de bronz cu stări și puls → lupta
+- [x] 4.3 set unitar de iconițe → lupta, inventar
+- [x] 4.4 joystick runic → lupta
+- [x] 4.5 rame pentru vitale, vieți, monede; bara bossului cu portret; fără simboluri Apple → lupta, boss
 ### Meniuri
-- [ ] 5.1 sistem comun de panouri, titluri, separatoare
+- [x] 5.1 sistem comun de panouri, titluri, separatoare → toate meniurile
 - [ ] 5.2 inventar cu erou 3D pe piedestal
 - [ ] 5.3 fierar și negustor
 - [ ] 5.4 harta ilustrată
-- [ ] 5.5 titlu, încărcare, setări, pauză, rezultat, tutorial, tranziții
+- [x] 5.5 titlu, încărcare, setări, pauză, rezultat, tutorial, tranziții → titlu, setari, pauza, rezultat, tutorial
 ### Ceas
-- [ ] 6.1 arena umple ecranul
+- [x] 6.1 arena umple ecranul → ceas-2-arena, ceas42-2-arena
 - [ ] 6.2 meniul și echipamentul încap
-- [ ] 6.3 personajele se separă de fundal
-- [ ] 6.4 simboluri de avertizare
+- [x] 6.3 personajele se separă de fundal → ceas-5-arena-bolta
+- [x] 6.4 simboluri de avertizare → ceas-2-arena
 - [ ] 6.5 butonul mare, barele, sprite-urile noi

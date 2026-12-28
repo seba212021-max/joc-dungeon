@@ -10,7 +10,11 @@ public enum PixelFont {
     /// Pătrățele aprinse, în unități de pixel; x crește spre dreapta, y în sus.
     public static func pixels(_ s: String) -> (cells: [(Float, Float)], width: Float) {
         var out: [(Float, Float)] = [], x: Float = 0
-        for c in s { let g = glyphs[c] ?? glyphs[" "]!; for r in 0..<5 { for b in 0..<3 where g[r] & (4 >> UInt8(b)) != 0 { out.append((x + Float(b), Float(4 - r))) } }; x += c == "." || c == "!" ? 3 : 4 }
+        for c in s {
+            if c == "V" { // V are cinci pixeli lățime, ca vârful să nu semene cu U
+                for (r, row) in ["#...#", "#...#", ".#.#.", ".#.#.", "..#.."].enumerated() { for (b, q) in row.enumerated() where q == "#" { out.append((x + Float(b), Float(4 - r))) } }; x += 6; continue
+            }
+            let g = glyphs[c] ?? glyphs[" "]!; for r in 0..<5 { for b in 0..<3 where g[r] & (4 >> UInt8(b)) != 0 { out.append((x + Float(b), Float(4 - r))) } }; x += c == "." || c == "!" ? 3 : 4 }
         return (out, x - 1)
     }
 }

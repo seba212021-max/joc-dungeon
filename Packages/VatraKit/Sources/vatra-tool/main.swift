@@ -61,6 +61,7 @@ case "preview":
         var tris = 0
         for i in f.chunks { tris += c.chunks[i].mesh.indices.count / 3 }
         for b in f.batches { tris += ModelLibrary.shared.meshes[b.mesh].indices.count / 3 * b.instances.count }
+        if let b = s.enemies.first(where: { $0.boss != nil && $0.state != .asleep }) { print("  boss \(b.pos) erou \(s.hero.pos) viu \(s.hero.alive) rază \(b.radius) scară \(b.scale)") }
         let sec = Int(Date().timeIntervalSince(t0) * 10), fx = (f.blended.count + f.additive.count) / 3
         print("\(list[k]): \(f.instanceCount) instanțe, \(f.lights.count) lumini, \(tris) triunghiuri, fx \(fx), \(sec) zecimi s")
     }

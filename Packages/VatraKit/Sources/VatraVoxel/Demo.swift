@@ -9,10 +9,11 @@ public enum Demo {
         l.melee = Item(id: "d", def: ["galerii": "sabia", "cisterne": "lantul", "ocna": "coasa", "forja": "facla", "bolta": "spada"][zone] ?? "sabia", rarity: .unic, power: 9)
         l.armor = Item(id: "e", def: ["galerii": "straie", "cisterne": "zale", "ocna": "sare", "forja": "placi", "bolta": "mantie"][zone] ?? "straie", rarity: .rar, power: 9)
         l.relics = ["samanta", "corn", "toiag"]
+        if name.hasPrefix("efect-") { l.melee = Item(id: "d", def: "sabia", rarity: .comun, power: 9); l.ranged.slots = []; l.ranged.rarity = .comun; l.relics = ["corn", nil, nil] } // doar efectul cerut, fără focul armei
         let s = GameSim(mode: name == "tabara" ? .camp : name == "arena" ? .arena : .mission, mission: m, loadout: l, tuning: name == "arena" ? .watch() : SimTuning(), campChest: true)
         let c = SceneComposer(s); c.quality = quality
         var bot = Bot(seed: 4, skill: 0.95); let dt = 1.0 / 60
-        c.framing = SIMD2(-0.45, 0.4)
+        c.framing = SceneComposer.fightFraming
         let effect = name.split(separator: "-").map(String.init)
         if name == "tabara" { c.campStage = zone == "inceput" ? 0 : zone == "final" ? 5 : 3 }
         var seen = -1, bossT = 0, facing = false
@@ -36,6 +37,7 @@ public enum Demo {
             if ready { break }
             if s.outcome != .running { break }
         }
+        if effect[0] == "efect" { c.clearEffects() }
         // momente cerute anume: se pornește efectul și se lasă să ajungă la vârf
         func play(_ e: [SimEvent], _ sec: Double) { c.consume(e, s); for _ in 0..<Int(sec * 60) { c.update(dt, s) }; _ = c.consumeHitStop(1) }
         // în fața eroului, pe podea liberă, spre cameră dacă se poate

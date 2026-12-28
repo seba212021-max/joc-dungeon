@@ -33,7 +33,7 @@ final class ArenaArt: @unchecked Sendable {
     }
     func texture(_ k: Key) -> SKTexture {
         lock.lock(); if let t = cache[k] { lock.unlock(); return t }; lock.unlock()
-        let n = Int(Self.pixels * Sprites.span)
+        let n = Int(Self.pixels * (k.id.isEmpty ? Sprites.heroSpan : Sprites.span))
         let t = Self.texture(k.id.isEmpty ? Sprites.hero(loadout, dir: k.dir, pose: k.pose, size: n) : Sprites.enemy(k.id, dir: k.dir, pose: k.pose, size: n, elite: k.elite))
         lock.lock(); cache[k] = t; lock.unlock()
         return t
@@ -79,7 +79,7 @@ final class ArenaScene: SKScene {
         let f = Theme.fogColor(sim.mission.zone); backgroundColor = SKColor(red: f.0, green: f.1, blue: f.2, alpha: 1)
         addChild(world); addChild(eye); camera = eye
         let bg = SKSpriteNode(texture: art.background, size: art.size); bg.position = at(art.center); bg.zPosition = -10; world.addChild(bg)
-        hero.size = CGSize(width: Double(Sprites.span) * ArenaArt.points, height: Double(Sprites.span) * ArenaArt.points)
+        hero.size = CGSize(width: Double(Sprites.heroSpan) * ArenaArt.points, height: Double(Sprites.heroSpan) * ArenaArt.points)
         world.addChild(heroShadow); world.addChild(hero)
         marker.path = Self.ellipse(0.32); marker.strokeColor = SKColor(red: 1, green: 0.7, blue: 0.3, alpha: 0.9); marker.lineWidth = 1.5; marker.isHidden = true; marker.zPosition = 1; world.addChild(marker)
         eye.position = at(sim.hero.pos); draw(0)

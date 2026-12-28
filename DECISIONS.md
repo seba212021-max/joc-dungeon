@@ -39,3 +39,7 @@
 - Bara bossului stă jos, între joystick și butoane: sus acoperea capul bossului pe iPhone SE.
 - Capturile din CI folosesc un singur simulator o dată: trei deodată blocau lansările.
 - Jucătorul a cerut explicit doar iPhone 17 Pro și Apple Watch Series 10. Capturile pe iPhone SE au fost scoase; ceasul se verifică pe Series 10, 46 și 42 mm.
+- Un subagent care nu a scris codul a comparat cele 42 de capturi cu cererea de redesign; cele 20 de observații au fost reparate într-un singur lot.
+- Când bossul acoperă eroul, eroul se desenează în fața lui, pe aceeași rază a camerei. O plasă transparentă pe boss strica silueta bossului și tot nu arăta eroul.
+- Obiectivul și lecțiile stau în coloana din stânga, sub viață; mijlocul ecranului rămâne liber pentru luptă. Butoanele se estompează când au un dușman în spate.
+- Numerele de daune caută un loc liber; când nu mai e niciunul, se adună în ultimul.

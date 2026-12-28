@@ -48,7 +48,7 @@ phone() {
   for s in 01-tabara:tabara:galerii 02-lupta:lupta:galerii 03-boss:boss:forja 04-inventar:inventar:galerii 05-harta:harta:galerii 06-fierar:fierar:galerii 07-negustor:negustor:galerii \
            08-lupta-cisterne:lupta:cisterne 09-lupta-ocna:lupta:ocna 10-lupta-forja:lupta:forja 11-lupta-bolta:lupta:bolta 12-boss-bolta:boss:bolta 13-titlu:titlu:galerii 14-setari:setari:galerii 15-pauza:pauza:galerii 16-rezultat:rezultat:galerii \
            18-boss-galerii:boss:galerii 19-boss-cisterne:boss:cisterne 20-boss-ocna:boss:ocna 21-cufar:cufar:ocna 22-nivel:nivel:galerii 23-vatra:vatra:galerii \
-           24-foc:efect-foc:galerii 25-gheata:efect-gheata:forja 26-otrava:efect-otrava:cisterne 27-fulger:efect-fulger:cisterne 28-vindecare:vindecare:bolta; do
+           24-foc:efect-foc:galerii 25-gheata:efect-gheata:ocna 26-otrava:efect-otrava:cisterne 27-fulger:efect-fulger:cisterne 28-vindecare:vindecare:bolta; do
     IFS=: read -r n d z <<<"$s"
     go "$P" "$n" $id -demo "$d" -zona "$z" || continue; sleep 4
     shot "$P" "$OUT/iphone-$n.png"; say "iPhone: $n"
