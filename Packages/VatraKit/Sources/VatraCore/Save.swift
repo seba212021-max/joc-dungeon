@@ -203,13 +203,24 @@ public enum Migration {
         for (k, x) in def where o[k] == nil { o[k] = x }
         return try JSONDecoder().decode(SaveGame.self, from: JSONSerialization.data(withJSONObject: o))
     }
+    /// Curba de XP de dinaintea versiunii 5, păstrată aici doar ca să se poată citi salvările vechi.
+    static func oldXP(forLevel l: Int) -> Int { Int(90 * pow(Double(l), 1.45)) }
+    static func oldTotalXP(toReach l: Int) -> Int { l <= 1 ? 0 : (1..<l).reduce(0) { $0 + oldXP(forLevel: $1) } }
+    /// Același nivel și aceeași parte din drumul spre următorul, pe curba nouă.
+    static func rescaledXP(_ xp: Int) -> Int {
+        let top = GameData.shared.progression.maxLevel; var l = 1, x = max(0, xp)
+        while l < top, x >= oldXP(forLevel: l) { x -= oldXP(forLevel: l); l += 1 }
+        if l >= top { return Formula.totalXP(toReach: top) + x }
+        let need = Formula.xpForLevel(l)
+        return Formula.totalXP(toReach: l) + min(need - 1, Int((Double(need) * Double(x) / Double(oldXP(forLevel: l))).rounded(.up)))
+    }
     static let steps: [Int: ([String: Any]) -> [String: Any]] = [
         // v1: "gold" și "level"/"xpInto"; obiectele aveau câmpuri cu nume lungi și o singură rună.
         1: { o in
             var o = o
             o["coins"] = o["gold"] ?? 0; o["gold"] = nil
             let lvl = o["level"] as? Int ?? 1
-            o["xp"] = Formula.totalXP(toReach: lvl) + (o["xpInto"] as? Int ?? 0); o["level"] = nil; o["xpInto"] = nil
+            o["xp"] = oldTotalXP(toReach: lvl) + (o["xpInto"] as? Int ?? 0); o["level"] = nil; o["xpInto"] = nil
             if let inv = o["inventory"] as? [[String: Any]] {
                 o["inventory"] = inv.map { i -> [String: Any] in
                     var s: [[String: Any]] = []
@@ -238,9 +249,10 @@ public enum Migration {
             return o
         },
         // v4: jocul avea cinci zone, iar Bolta o deschidea pe următoarea dificultate. Dificultățile câștigate atunci rămân deschise,
-        // tabăra își păstrează trofeele, iar Codexul pornește cu tot ce e deja în inventar.
+        // tabăra își păstrează trofeele, iar Codexul pornește cu tot ce e deja în inventar. Nivelurile cer mai mult XP: nivelul atins rămâne.
         4: { o in
             var o = o
+            o["xp"] = rescaledXP(o["xp"] as? Int ?? 0)
             let done = (o["completed"] as? [String: Any]).map { Array($0.keys) } ?? []
             o["legacyDifficulty"] = done.contains { $0.hasPrefix("bolta-flacara-") || $0.contains("-infern-") } ? 2 : done.contains { $0.hasPrefix("bolta-scanteie-") || $0.contains("-flacara-") } ? 1 : 0
             o["everCleared"] = Array(Set(done.compactMap { $0.split(separator: "-").first.map(String.init) }))

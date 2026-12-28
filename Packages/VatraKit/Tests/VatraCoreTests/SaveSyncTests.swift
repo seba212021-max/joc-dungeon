@@ -18,7 +18,7 @@ final class SaveTests: XCTestCase {
     func testSaveFromBeforeTheRedesignOpens() throws {
         let src = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/salvare-1d4a8bd.dat"), st = SaveStore(directory: dir)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); try FileManager.default.copyItem(at: src, to: st.main)
-        let s = try st.load(); XCTAssertEqual(s.inventory.count, 23); XCTAssertEqual(s.xp, 5000); XCTAssertEqual(s.coins, 322); XCTAssertGreaterThan(s.runePointsSpent, 0)
+        let s = try st.load(); XCTAssertEqual(s.inventory.count, 23); XCTAssertEqual(s.xp, Migration.rescaledXP(5000)); XCTAssertEqual(s.level, 7); XCTAssertEqual(s.coins, 322); XCTAssertGreaterThan(s.runePointsSpent, 0)
     }
     func testCorruptMainFallsBackToBackup() throws {
         let st = SaveStore(directory: dir); var s = full(); try st.write(s); let old = s; s.coins = 999; try st.write(s)
@@ -39,8 +39,18 @@ final class SaveTests: XCTestCase {
         let j = #"{"version":1,"gold":250,"level":4,"xpInto":17,"tutorialDone":true,"relics":["corn","ochi"],"inventory":[{"id":"a","def":"barda","rarity":"rar","power":6,"rune":"arsura","runeTier":2},{"id":"b","def":"arc","rarity":"comun","power":2}],"equipped":{"melee":"a"}}"#
         let s = try Migration.decode(Data(j.utf8))
         XCTAssertEqual(s.version, SaveGame.currentVersion); XCTAssertEqual(s.coins, 250); XCTAssertEqual(s.level, 4)
-        XCTAssertEqual(s.xp, Formula.totalXP(toReach: 4) + 17); XCTAssertTrue(s.tutorialDone); XCTAssertEqual(s.relics, ["corn", "ochi"])
+        XCTAssertEqual(s.xp, Migration.rescaledXP(Migration.oldTotalXP(toReach: 4) + 17)); XCTAssertTrue(s.tutorialDone); XCTAssertEqual(s.relics, ["corn", "ochi"])
         XCTAssertEqual(s.item("a")?.slots.first?.tier, 2); XCTAssertEqual(s.runePointsSpent, 3); XCTAssertEqual(s.equippedItem(.melee).id, "a"); XCTAssertEqual(s.equippedItem(.armor).def, "straie")
+    }
+    /// Nivelurile cer mai mult XP decât înainte: o salvare veche păstrează nivelul, progresul spre următorul și punctele de rune.
+    func testOldXPCurveKeepsLevelAndProgress() throws {
+        for l in [1, 2, 9, 20, 47, 99] { for part in [0.0, 0.5, 0.99] {
+            let old = Migration.oldTotalXP(toReach: l) + Int(Double(Migration.oldXP(forLevel: l)) * part)
+            let s = try Migration.decode(Data(#"{"version":4,"xp":\#(old),"inventory":[]}"#.utf8)), n = Formula.level(xp: s.xp)
+            XCTAssertEqual(n.level, l, "nivel \(l) + \(part)"); XCTAssertEqual(Double(n.into) / Double(n.need), part, accuracy: 0.02)
+        } }
+        XCTAssertEqual(try Migration.decode(Data(#"{"version":4,"xp":99999999,"inventory":[]}"#.utf8)).level, 100)
+        XCTAssertEqual(try Migration.decode(Data(#"{"version":5,"xp":5000,"inventory":[]}"#.utf8)).xp, 5000)
     }
     func testMigrationFromV3RemembersBestPower() throws {
         let s = try Migration.decode(Data(#"{"version":3,"xp":0,"inventory":[{"i":"a","d":"arc","r":"rar","p":7,"s":[],"n":false},{"i":"b","d":"barda","r":"rar","p":4,"s":[],"n":false}]}"#.utf8))
