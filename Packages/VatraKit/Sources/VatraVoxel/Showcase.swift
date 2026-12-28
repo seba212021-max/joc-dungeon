@@ -65,12 +65,12 @@ extension SceneComposer {
             for (i, t) in a.parts.enumerated() where m.parts[i].from <= p.phase && p.phase <= m.parts[i].to { buckets[m.parts[i].mesh].append(Instance(t, tint: one, fx: F4(0, 0, 0.6, 0))); outlines[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(rim.x, rim.y, rim.z, 1), fx: F4(0.7, 0, 0, 0))) }
             return (a.hand, a.offhand, a.parts[0], a.parts)
         }
-        func hold(_ i: Item, _ t: Affine) { let id = lib.mesh("w_" + i.definition().style), c = i.rarity == .comun ? F3(0.95, 0.62, 0.28) : rarityColor(i.rarity); buckets[id].append(Instance(t, tint: one, fx: F4(0, 0, 0.6, charm(i.rarity)))); outlines[id, default: []].append(Instance(t, tint: F4(c.x, c.y, c.z, 1), fx: F4(0.7, 0, 0, 0))) }
+        func hold(_ i: Item, _ t: Affine) { let id = lib.mesh(i.definition().model), c = i.rarity == .comun ? F3(0.95, 0.62, 0.28) : rarityColor(i.rarity); buckets[id].append(Instance(t, tint: one, fx: F4(0, 0, 0.6, charm(i.rarity)))); outlines[id, default: []].append(Instance(t, tint: F4(c.x, c.y, c.z, 1), fx: F4(0.7, 0, 0, 0))) }
         /// Obiectul mare, plutind și rotindu-se încet deasupra unui semn runic.
         func float(_ i: Item, _ at: F3) {
             let y = at + F3(0, 0.05 * sin(time * 1.6), 0), spin = Affine.rotY(sin(time * 0.6) * 0.7 + s.angle), d = i.definition(), c = rarityColor(i.rarity)
-            if d.slot == .armor { let m = lib.model("hero_" + d.style); var p = Pose(); p.time = time; _ = person(m, .move(y - F3(0, 0.62, 0)) * spin * .scale(s.kind == .merchant ? 0.6 : 0.72), p, rim: c) }
-            else { let id = lib.mesh("w_" + d.style), m = lib.meshes[id], e = m.hi - m.lo, k = (s.kind == .merchant ? 1.0 : 1.25) / max(e.x, e.y, e.z), flat = d.slot == .ranged && e.x > 0.5
+            if d.slot == .armor { let m = lib.model(d.model); var p = Pose(); p.time = time; _ = person(m, .move(y - F3(0, 0.62, 0)) * spin * .scale(s.kind == .merchant ? 0.6 : 0.72), p, rim: c) }
+            else { let id = lib.mesh(d.model), m = lib.meshes[id], e = m.hi - m.lo, k = (s.kind == .merchant ? 1.0 : 1.25) / max(e.x, e.y, e.z), flat = d.slot == .ranged && e.x > 0.5
                 let lying: Affine = .rotX(-1.2) * .rotZ(0.9), turn: Affine = forgeT >= 0 && s.kind == .smith ? lying : spin
                 let show: Affine = flat ? .rotX(1.05) : Affine.rotZ(d.slot == .melee ? -0.6 : -0.2) * Affine.rotY(d.slot == .ranged ? 1.35 : 0.2)
                 let fit: Affine = Affine.scale(k) * Affine.move((m.lo + m.hi) * -0.5), t: Affine = Affine.move(y) * turn * show * fit
@@ -87,7 +87,7 @@ extension SceneComposer {
             let a = person(m, .move(0, top, 0) * .rotY(0.3 + s.angle), p, rim: heroRim(s.loadout.rebirths)), w = s.loadout.melee
             for (id, t, c) in lib.honors(s.loadout.rebirths, a.parts, time) { buckets[lib.mesh(id)].append(Instance(t, tint: c)) }
             hold(w, a.hand * .rotX(0.95) * .rotZ(-0.28)); if w.definition().style == "daggers" { hold(w, a.offhand * .rotX(0.95) * .rotZ(0.28)) }
-            hold(s.loadout.ranged, a.body * .move(0, 0.36, -0.34) * .rotZ(0.6) * (lib.meshes[lib.mesh("w_" + s.loadout.ranged.definition().style)].hi.x > 0.3 ? .rotX(1.57) : .rotY(1.57)))
+            hold(s.loadout.ranged, a.body * .move(0, 0.36, -0.34) * .rotZ(0.6) * (lib.meshes[lib.mesh(s.loadout.ranged.definition().model)].hi.x > 0.3 ? .rotX(1.57) : .rotY(1.57)))
             do { let y = top + 0.02, q: Float = 0.78; quadUV(&add, F3(-q, y, -q), F3(q, y, -q), F3(q, y, q), F3(-q, y, q), F4(1, 0.62, 0.22, 0.5), FX.sigil, v0: -1, v1: 1, z: 1, w: time * 0.25) }
         case .smith:
             put("cuptor", .move(-1.55, 0, -0.75) * .rotY(0.45)); lights.append(PointLight(F3(-1.1, 0.8, 0.1), radius: 3.6, color: F3(1, 0.42, 0.12), intensity: 0.7 + 0.1 * sin(time * 13)))

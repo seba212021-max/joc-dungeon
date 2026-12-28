@@ -31,6 +31,8 @@ public enum SoundMap {
         case .rising(let p), .summon(let p), .burrow(let p): (.summon, 0.6, p)
         case .blink(let p): (.blink, 0.8, p)
         case .telegraph(_, let big): big ? (.warn, 0.8, nil) : nil
+        case .combo: (.relicFound, 1, nil)
+        case .warp: (.relicHoly, 0.9, nil)
         case .lastStand: (.relicHoly, 1, nil)
         case .heroDied: (.heroDie, 1, nil)
         case .respawn: (.hearth, 0.6, nil)
@@ -42,6 +44,6 @@ public enum SoundMap {
         }
     }
     static func relic(_ id: String) -> SFX {
-        switch id { case "corn": .relicWind; case "toiag": .relicStorm; case "samanta": .relicFire; case "clopot": .relicIce; case "gheara", "ochi", "vartej": .relicShadow; default: .relicHoly }
+        switch id { case "corn", "fluier", "ulcior", "carlig": .relicWind; case "toiag", "toba", "pana": .relicStorm; case "samanta", "totem", "steaua", "lumanare": .relicFire; case "clopot", "scoica", "panza", "oglinda": .relicIce; case "potir", "ghem", "coroana", "zaruri", "gheara", "ochi", "vartej": .relicShadow; default: .relicHoly }
     }
 }

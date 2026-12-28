@@ -30,7 +30,7 @@ final class ContentTests: XCTestCase {
         for b in d.bosses { for p in b.phases { for a in p.attacks { if let s = a.summon { XCTAssertNotNil(d.enemy(s)) } } } }
         for s in Slot.allCases { XCTAssertGreaterThanOrEqual(d.runes.filter { $0.slots.contains(s) }.count, 9) }
         for i in d.items { XCTAssertFalse(i.uniqueFX.isEmpty, i.id); XCTAssertNotEqual(i.name, i.uniqueName) }
-        for r in d.runes { XCTAssertEqual(r.values.count, 3); XCTAssertEqual(r.values, r.values.sorted()); XCTAssertFalse(r.text(tier: 1).contains("{")) }
+        for r in d.runes { XCTAssertEqual(r.values.count, 5, r.id); XCTAssertEqual(r.values, r.values.sorted()); XCTAssertFalse(r.text(tier: 1).contains("{")) }
         for z in d.zones { XCTAssertGreaterThanOrEqual(d.rooms.filter { $0.zone == z.id && $0.kind == "fight" }.count, 2); XCTAssertEqual(d.rooms.filter { $0.zone == z.id && $0.kind == "boss" }.count, 1) }
     }
     /// C5: trei faze, fiecare cu alt set de atacuri.
@@ -126,11 +126,12 @@ final class ItemTests: XCTestCase {
         s.apply(Reward.item(it))
         XCTAssertFalse(s.investRune(item: "x", slot: 0, rune: "sete"), "runa nu e printre opțiuni")
         for _ in 0..<3 { XCTAssertTrue(s.investRune(item: "x", slot: 0, rune: "fulger")) } // 2+4+6
+        s.inventory[s.inventory.count - 1].rarity = .rar
         XCTAssertFalse(s.investRune(item: "x", slot: 0, rune: "fulger"), "nivel maxim")
         XCTAssertFalse(s.investRune(item: "x", slot: 0, rune: "arsura"), "locul e ocupat")
         XCTAssertTrue(s.investRune(item: "x", slot: 1, rune: "precizie"))
         XCTAssertEqual(s.runePointsSpent, 13); XCTAssertEqual(s.runePointsFree, 7)
-        XCTAssertEqual(s.item("x")!.effects()[.chain], 0.35)
+        XCTAssertEqual(s.item("x")!.effects()[.chain], 0.35); s.inventory[s.inventory.count - 1].rarity = .unic
         s.equip("x"); XCTAssertNil(s.recycle("x"), "obiectul echipat nu se reciclează")
         s.equip("start-melee"); let c = s.coins
         XCTAssertNotNil(s.recycle("x"))

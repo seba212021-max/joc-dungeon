@@ -76,6 +76,7 @@ public struct SaveGame: Codable, Equatable, Sendable {
         case .coins(let v): coins += v
         case .item(let i): if item(i.id) != nil || recycled.contains(i.id) { return false }; inventory.append(i); found(i)
         case .relic(let id): if relics.contains(id) { coins += GameData.shared.progression.economy.duplicateRelicCoins } else { relics.append(id); if merchant.relic == id { merchant.relic = nil }; if let k = relicSlots.firstIndex(where: { $0 == nil }) { relicSlots[k] = id } }
+        case .combo(let id): return combos.insert(id).inserted
         }
         return true
     }
@@ -104,7 +105,7 @@ public struct SaveGame: Codable, Equatable, Sendable {
         guard let k = inventory.firstIndex(where: { $0.id == id }), slot >= 0, slot < inventory[k].slots.count, let r = GameData.shared.rune(rune), inventory[k].slots[slot].options.contains(rune) else { return false }
         var s = inventory[k].slots[slot]
         if let c = s.chosen, c != rune, s.tier > 0 { return false }
-        guard s.tier < r.values.count else { return false }
+        guard s.tier < inventory[k].tierCap(r) else { return false }
         guard runePointsFree >= r.cost * (s.tier + 1) else { return false }
         s.chosen = rune; s.tier += 1; inventory[k].slots[slot] = s
         return true

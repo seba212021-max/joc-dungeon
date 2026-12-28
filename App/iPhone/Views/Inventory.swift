@@ -53,9 +53,23 @@ struct ItemInfo: View {
             if stats { VStack(spacing: 1) { ForEach(StatLine.compare(item, from: s, to: s.replacing(item))) { StatRow(line: $0) } }.framed(.inset, h: 9, v: 5) }
             Text(d.desc).font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
             ForEach((d.fx ?? [:]).sorted { $0.key.rawValue < $1.key.rawValue }, id: \.key) { line($0.key.describe($0.value), .sky) }
+            if item.rarity >= .unic { Text(item.flavor()).font(.chunky(12, .semibold)).foregroundStyle(item.rarity.color).fixedSize(horizontal: false, vertical: true) }
+            if item.rarity == .mitic, let f = d.mythicFX { ForEach(f.sorted { $0.key.rawValue < $1.key.rawValue }, id: \.key) { line($0.key.describe($0.value), Rarity.mitic.color) } }
             if item.rarity >= .unic { ForEach(d.uniqueFX.sorted { $0.key.rawValue < $1.key.rawValue }, id: \.key) { line($0.key.describe($0.value), Rarity.unic.color) } }
+            ForEach(GameData.shared.sets.filter { $0.items.contains(item.def) }) { gearSet($0, s.replacing(item)) }
             if let f = item.full { line("Adormit: își recâștigă puterea \(f) pe măsură ce găsești obiecte mai bune.", .gold) }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+    /// Setul din care face parte obiectul: piesele, apoi cele două bonusuri, aprinse când sunt active.
+    private func gearSet(_ g: SetDef, _ l: Loadout) -> some View {
+        let worn = Set([l.melee.def, l.ranged.def, l.armor.def]), n = g.items.filter(worn.contains).count
+        func fx(_ m: FXMap) -> String { m.sorted { $0.key.rawValue < $1.key.rawValue }.map { $0.key.describe($0.value) }.joined(separator: ", ") }
+        return VStack(alignment: .leading, spacing: 3) {
+            Text("\(g.name): \(n) din 3").font(.chunky(12)).foregroundStyle(Color.leaf)
+            ForEach(g.items, id: \.self) { id in let on = worn.contains(id); HStack(spacing: 4) { Symbol(on ? "bifa" : "lacat", 13).opacity(on ? 1 : 0.5); Text(GameData.shared.item(id)?.name ?? id).font(.chunky(11, .medium)).foregroundStyle(.white.opacity(on ? 0.95 : 0.55)) } }
+            Text("2 piese: \(fx(g.two))").font(.chunky(11, .semibold)).foregroundStyle(n > 1 ? Color.leaf : .white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
+            Text("3 piese: \(fx(g.three))").font(.chunky(11, .semibold)).foregroundStyle(n > 2 ? Color.leaf : .white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
+        }.frame(maxWidth: .infinity, alignment: .leading).framed(.inset, h: 9, v: 6)
     }
     private func line(_ t: String, _ c: Color) -> some View { HStack(alignment: .firstTextBaseline, spacing: 6) { Rectangle().fill(c).frame(width: 6, height: 6).rotationEffect(.degrees(45)); Text(t).font(.chunky(12)).foregroundStyle(c).fixedSize(horizontal: false, vertical: true) } }
 }
@@ -242,10 +256,19 @@ struct RuneEditor: View {
         }.buttonStyle(CellButton()).accessibilityLabel(GameData.shared.rune(o)?.name ?? o).accessibilityValue(on ? "nivel \(s.tier)" : "")
     }
     @ViewBuilder private func explain(_ r: RuneDef, _ k: Int) -> some View {
-        let s = item.slots[k], on = s.chosen == r.id && s.tier > 0, locked = s.tier > 0 && !on, tier = on ? s.tier : 0, cost = r.cost * (tier + 1), full = tier >= r.values.count, free = game.save.runePointsFree
-        Text(r.name).font(.chunky(14)).foregroundStyle(Color.ember).lineLimit(1).minimumScaleFactor(0.7)
-        Text(r.text(tier: max(1, tier))).font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.85)).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 0)
+        let s = item.slots[k], on = s.chosen == r.id && s.tier > 0, locked = s.tier > 0 && !on, tier = on ? s.tier : 0, cost = r.cost * (tier + 1), cap = item.tierCap(r), full = tier >= cap, free = game.save.runePointsFree
+        HStack(spacing: 4) { Text(r.name).font(.chunky(14)).foregroundStyle(r.isRare ? Rarity.mitic.color : Color.ember).lineLimit(1).minimumScaleFactor(0.7); if r.isRare { Text("rară").font(.chunky(10)).foregroundStyle(Rarity.mitic.color.opacity(0.85)) } }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(r.text(tier: max(1, tier))).font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.9)).fixedSize(horizontal: false, vertical: true)
+                if on && !full { Text("Apoi: \(r.text(tier: tier + 1))").font(.chunky(10, .medium)).foregroundStyle(Color.leaf).fixedSize(horizontal: false, vertical: true) }
+                if let p = r.priceText { HStack(alignment: .top, spacing: 3) { Symbol("jos", 13); Text("Preț: \(p)") }.font(.chunky(11)).foregroundStyle(Color.blood).fixedSize(horizontal: false, vertical: true) }
+                ForEach(GameData.shared.combos.filter { $0.runes.contains(r.id) && game.save.combos.contains($0.id) }) { c in
+                    Text("Cu \(c.runes.filter { $0 != r.id }.compactMap { GameData.shared.rune($0)?.name }.joined()): \(c.name). \(c.desc)").font(.chunky(10, .semibold)).foregroundStyle(Color.gold).fixedSize(horizontal: false, vertical: true)
+                }
+                if full && cap < r.values.count { Text(cap < 4 ? "Treapta 4 cere un obiect Unic." : "Treapta 5 cere un obiect Mitic.").font(.chunky(10, .medium)).foregroundStyle(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true) }
+            }.padding(.bottom, 8)
+        }.softEdges(8)
         Text(free == 1 ? "1 punct liber" : "\(free) puncte libere").font(.chunky(11)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7)
         if locked || (full && on) {
             Button("Eliberează") { game.edit { $0.resetRunes(item: item.id) }; game.sound.play(.recycle) }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)).accessibilityLabel("Ia înapoi punctele din obiect")

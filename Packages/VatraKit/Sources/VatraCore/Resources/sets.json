@@ -1,0 +1,12 @@
+[
+  {"id": "straja", "name": "Straja Veche", "items": ["sabia", "arc", "strajer"], "two": {"reduction": 0.05}, "three": {"killShield": 0.04, "bossDamage": 0.15}},
+  {"id": "ocna", "name": "Echipa Ocnei", "items": ["toporisca", "arbaleta", "sare"], "two": {"crit": 0.08}, "three": {"gravity": 1.2, "critDamage": 0.4}},
+  {"id": "forja", "name": "Focul Forjei", "items": ["ciocan", "tunul", "placi"], "two": {"burn": 0.3}, "three": {"potionNova": 4, "explode": 0.5}},
+  {"id": "cisterna", "name": "Adâncul Cisternei", "items": ["lantul", "harpon", "solzi"], "two": {"frost": 0.15}, "three": {"overload": 1, "chain": 0.15}},
+  {"id": "padure", "name": "Codrul Mușchiului", "items": ["coasa", "arcul_lung", "vanator"], "two": {"arrowDamage": 0.15}, "three": {"homing": 4, "arrowReturn": 0.3}},
+  {"id": "cartita", "name": "Neamul Cârtiței", "items": ["gheare", "prastie", "piele"], "two": {"attackSpeed": 0.08}, "three": {"rollStrike": 0.9}},
+  {"id": "vraci", "name": "Taina Vraciului", "items": ["bata", "lampa", "mantie"], "two": {"relicCooldown": 0.12}, "three": {"killRelic": 0.8, "essence": 0.3}},
+  {"id": "oase", "name": "Osuarul", "items": ["satar", "arc_os", "oase"], "two": {"lifesteal": 0.012}, "three": {"frenzy": 0.015, "killHeal": 0.01}},
+  {"id": "vant", "name": "Vântul de Sus", "items": ["rapiera", "discuri", "pene"], "two": {"moveSpeed": 0.08}, "three": {"momentum": 0.35, "timeWarp": 1}},
+  {"id": "cenusa", "name": "Ultima Spuză", "items": ["facla", "evantai", "cenusar"], "two": {"aura": 0.15}, "three": {"wispOnKill": 0.15, "steam": 0.6}}
+]

@@ -65,11 +65,27 @@ extension SceneComposer {
         case "tolba": mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: 0.4, r1: 1.5, dur: 0.9, c: F3(0.7, 1, 0.4), z: 0, spin: -3)); for k in 0..<8 { let a = Float(k) * 0.785; mark(Mark(kind: FX.shaft, p: w3(p, 0.1) + F3(cos(a), 0, sin(a)) * 0.9, r0: 0.06, r1: 0.1, dur: 0.5, c: F3(0.8, 1, 0.5), a: 1, height: 1.5, delay: Float(k) * 0.03)) }
         case "gheara": impact(.shadow, p, max(1.6, R * 0.7), strong: true)
         case "vartej": mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: R, r1: R * 0.8, dur: 1.4, c: F3(0.72, 0.5, 0.95), z: 2, spin: -7)); ringMark(p, F3(0.8, 0.6, 1), R)
+        case "oglinda": mark(Mark(kind: FX.dome, p: w3(p, 0.8), r0: 0.4, r1: 1.4, dur: 0.6, c: F3(0.8, 0.95, 1), a: 1)); ringMark(p, F3(0.75, 0.92, 1), 1.6)
+        case "ghem": impact(.poison, p, R, strong: true); for k in 0..<10 { let a = Float(k) * 0.628; spike("d_piatra", w3(p, -0.15) + F3(cos(a), 0, sin(a)) * R * 0.7, 0.6, F4(0.45, 0.8, 0.3, 0.1), dur: 1.4, delay: Float(k % 4) * 0.05) }
+        case "ulcior": for k in 0..<18 { let a = Float(k) * 0.35; mote(w3(p, r(0.1, 1.2)) + F3(cos(a), 0, sin(a)) * 0.5, F3(0.75, 0.88, 1), size: 0.12, life: 1.1, up: 0.5) }; ringMark(p, F3(0.7, 0.85, 1), 1.5)
+        case "toba": mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: 0.5, r1: R, dur: 1.4, c: F3(0.6, 0.72, 1), z: 2, spin: 0)); ringMark(p, F3(0.65, 0.78, 1), R)
+        case "carlig": for k in 0..<3 { mark(Mark(kind: -1, p: w3(p, 0.06), r0: R * (1 - 0.2 * Float(k)), r1: 0.6, dur: 0.45, c: F3(0.3, 0.85, 0.95), delay: Float(k) * 0.06)) }
+        case "nisip": mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: 0.6, r1: 3, dur: 2, c: F3(1, 0.85, 0.45), z: 1, spin: -0.6))
+        case "totem": impact(.fire, p, 1.2, strong: false)
+        case "pana": impact(.lightning, p, 1.6, strong: true)
+        case "potir": mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: 0.3, r1: 1.7, dur: 1, c: F3(1, 0.12, 0.16), z: 0, spin: 4)); burst(w3(p, 0.7), F3(0.9, 0.08, 0.12), 26, speed: 2.4, size: 0.08, life: 0.7, up: 2.6, e: 0.6)
+        case "zaruri": mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: 0.4, r1: 1.5, dur: 0.7, c: F3(0.95, 0.9, 0.7), z: 3, spin: 9)); burst(w3(p, 1), F3(0.95, 0.9, 0.8), 14, speed: 2, size: 0.13, life: 0.6, up: 3, e: 0.2)
+        case "steaua": for k in 0..<6 { mark(Mark(kind: FX.shaft, p: w3(p, 0) + F3(r(-3, 3), 0, r(-3, 3)), r0: 0.12, r1: 0.25, dur: 0.6, c: F3(1, 0.65, 0.25), a: 0.9, height: 4, delay: Float(k) * 0.12)) }; ringMark(p, F3(1, 0.7, 0.3), 2.2)
+        case "scoica": let u = F3(Float(cos(s.hero.facing)), 0, Float(sin(s.hero.facing))); for k in 1...5 { ringMark(p + Vec2.fromAngle(s.hero.facing) * (Double(k) * 1.1), F3(0.4, 0.85, 1), 0.5 + 0.35 * Float(k), dur: 0.45, delay: Float(k) * 0.05); burst(w3(p, 0.2) + u * (Float(k) * 1.1), F3(0.75, 0.95, 1), 7, speed: 2, size: 0.09, life: 0.5, up: 3, e: 0.3) }
+        case "fluier": impact(.light, p, 1.6, strong: false); for k in 0..<3 { ringMark(p, F3(1, 0.9, 0.55), 1 + Float(k) * 0.6, dur: 0.5, delay: Float(k) * 0.1) }
+        case "panza": impact(.frost, p, R, strong: false)
+        case "lumanare": mark(Mark(kind: FX.flame, p: w3(p, 0), r0: 0.5, r1: 0.7, dur: 0.9, c: F3(1, 0.75, 0.3), z: r(0, 9), height: 2)); healing(p, 1.1)
+        case "coroana": for k in 0..<9 { let a = Float(k) * 0.698; spike("d_piatra", w3(p, -0.1) + F3(cos(a), 0, sin(a)) * 1.1, 0.5, F4(1, 0.5, 0.35, 0.25), dur: 0.8, delay: Float(k % 3) * 0.05) }
         default: impact(.shadow, p, R, strong: true)
         }
         flashes.append(Flash(p: w3(p, 1), c: Self.relicColor(id), r: 6, t: 0, dur: 0.4, power: 2.6)); addShake(0.2)
     }
-    static func relicColor(_ id: String) -> F3 { switch id { case "corn": F3(0.25, 0.9, 0.75); case "toiag": F3(0.6, 0.75, 1); case "cizme": F3(1, 0.85, 0.3); case "inima": F3(0.8, 0.75, 0.7); case "samanta": F3(1, 0.45, 0.12); case "clopot": F3(0.45, 0.9, 1); case "ceasca": F3(0.4, 1, 0.5); case "felinar": F3(1, 0.85, 0.4); case "tolba": F3(0.7, 1, 0.45); default: F3(0.8, 0.4, 1) } }
+    static func relicColor(_ id: String) -> F3 { switch id { case "corn": F3(0.25, 0.9, 0.75); case "toiag": F3(0.6, 0.75, 1); case "cizme": F3(1, 0.85, 0.3); case "inima": F3(0.8, 0.75, 0.7); case "samanta": F3(1, 0.45, 0.12); case "clopot": F3(0.45, 0.9, 1); case "ceasca": F3(0.4, 1, 0.5); case "felinar": F3(1, 0.85, 0.4); case "tolba": F3(0.7, 1, 0.45); case "oglinda", "ulcior": F3(0.7, 0.88, 1); case "ghem": F3(0.6, 1, 0.3); case "toba", "pana": F3(0.6, 0.75, 1); case "carlig", "scoica", "panza": F3(0.4, 0.85, 1); case "nisip", "fluier", "zaruri": F3(1, 0.88, 0.5); case "totem", "steaua", "lumanare", "coroana": F3(1, 0.55, 0.2); case "potir": F3(1, 0.15, 0.2); default: F3(0.8, 0.4, 1) } }
 
     /// Nivel nou: coroană runică, coloană de lumină, eroul ridică brațele.
     public func celebrate(_ s: GameSim) {

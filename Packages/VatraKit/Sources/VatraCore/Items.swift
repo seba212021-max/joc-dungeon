@@ -23,15 +23,20 @@ public struct Item: Codable, Equatable, Identifiable, Sendable {
     }
     enum CodingKeys: String, CodingKey { case id = "i", def = "d", rarity = "r", power = "p", slots = "s", isNew = "n", full = "f" }
     public func definition(_ d: GameData = .shared) -> ItemDef { d.item(def) ?? d.items[0] }
-    public func name(_ d: GameData = .shared) -> String { let x = definition(d); return rarity == .unic ? x.uniqueName : x.name }
+    public func name(_ d: GameData = .shared) -> String { let x = definition(d); return rarity == .mitic ? x.mythicName ?? x.uniqueName : rarity == .unic ? x.uniqueName : x.name }
+    public func flavor(_ d: GameData = .shared) -> String { let x = definition(d); return rarity == .mitic ? x.mythicDesc ?? x.uniqueDesc : rarity == .unic ? x.uniqueDesc : x.desc }
+    /// Runele care au măcar o treaptă investită.
+    public var activeRunes: [String] { slots.compactMap { $0.tier > 0 ? $0.chosen : nil } }
+    public func tierCap(_ r: RuneDef, _ d: GameData = .shared) -> Int { min(r.values.count, d.progression.loot.tierCap[rarity] ?? r.values.count) }
     public func investedPoints(_ d: GameData = .shared) -> Int { slots.reduce(0) { $0 + $1.invested(d) } }
 
     /// Efectele obiectului: de bază, unice și rune.
     public func effects(_ d: GameData = .shared) -> FXMap {
         let x = definition(d)
         var m = x.fx ?? [:]
-        if rarity == .unic { m.merge(x.uniqueFX, uniquingKeysWith: +) }
-        for s in slots { if let c = s.chosen, s.tier > 0, let r = d.rune(c) { m[r.fx, default: 0] += r.values[min(s.tier, r.values.count) - 1] } }
+        if rarity >= .unic { m.merge(x.uniqueFX, uniquingKeysWith: +) }
+        if rarity == .mitic, let f = x.mythicFX { m.merge(f, uniquingKeysWith: +) }
+        for s in slots { if let c = s.chosen, s.tier > 0, let r = d.rune(c) { m[r.fx, default: 0] += r.values[min(s.tier, r.values.count) - 1]; if let p = r.price { m.merge(p, uniquingKeysWith: +) } } }
         return m
     }
     /// Multiplicator din putere și raritate.
@@ -64,6 +69,20 @@ public struct Loadout: Codable, Equatable, Sendable {
     public var rebirths = 0
     public init(melee: Item, ranged: Item, armor: Item, relics: [String?], bonus: FXMap = [:], rebirths: Int = 0) { self.melee = melee; self.ranged = ranged; self.armor = armor; self.relics = relics; self.bonus = bonus; self.rebirths = rebirths }
     public var power: Double { Double(melee.power + ranged.power + armor.power) / 3 }
+    /// Combinațiile de rune active acum, pe toate piesele purtate.
+    public func combos(_ d: GameData = .shared) -> [ComboDef] { let on = Set([melee, ranged, armor].flatMap(\.activeRunes)); return d.combos.filter { on.isSuperset(of: $0.runes) } }
+    /// Seturile din care porți cel puțin două piese.
+    public func sets(_ d: GameData = .shared) -> [(set: SetDef, pieces: Int)] {
+        let on = [melee.def, ranged.def, armor.def]
+        return d.sets.compactMap { s in let n = on.filter(s.items.contains).count; return n > 1 ? (s, n) : nil }
+    }
+    /// Efectele date de seturi și combinații.
+    public func synergy(_ d: GameData = .shared) -> FXMap {
+        var m: FXMap = [:]
+        for c in combos(d) { m.merge(c.fx, uniquingKeysWith: +) }
+        for s in sets(d) { m.merge(s.set.two, uniquingKeysWith: +); if s.pieces > 2 { m.merge(s.set.three, uniquingKeysWith: +) } }
+        return m
+    }
     public static var starter: Loadout {
         Loadout(melee: Item(id: "start-melee", def: "sabia", rarity: .comun, power: 1, slots: [RuneSlot(options: ["precizie", "graba"])], isNew: false),
                 ranged: Item(id: "start-ranged", def: "arc", rarity: .comun, power: 1, isNew: false),
@@ -79,7 +98,7 @@ public struct HeroStats: Sendable {
     public var meleeFX: FXMap, rangedFX: FXMap, all: FXMap
     public init(_ l: Loadout, _ d: GameData = .shared) {
         let h = d.progression.hero, m = l.melee.definition(d), r = l.ranged.definition(d), a = l.armor.definition(d)
-        let af = l.armor.effects(d).merging(l.bonus, uniquingKeysWith: +)
+        let af = l.armor.effects(d).merging(l.bonus, uniquingKeysWith: +).merging(l.synergy(d), uniquingKeysWith: +)
         meleeFX = l.melee.effects(d).merging(af, uniquingKeysWith: +)
         rangedFX = l.ranged.effects(d).merging(af, uniquingKeysWith: +)
         let total = l.melee.effects(d).merging(l.ranged.effects(d), uniquingKeysWith: +).merging(af, uniquingKeysWith: +)

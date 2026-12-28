@@ -124,6 +124,8 @@ public final class SceneComposer {
             case .bossPhase(let n, let p): addShake(0.9); stop(0.12); bossMoment(s.enemies.first { $0.boss != nil }?.boss?.id ?? "", p, max(1, n))
             case .bossDefeated: break
             case .summon(let p), .burrow(let p): burst(w3(p, 0.15), theme.floorAlt, 14, speed: 2, size: 0.11, life: 0.6, up: 3, e: 0)
+            case .combo(_, let p): for k in 0..<3 { ringMark(p, F3(1, 0.75, 0.3), 1.2 + Float(k) * 0.9, dur: 0.7, delay: Float(k) * 0.12) }; mark(Mark(kind: FX.sigil, p: w3(p, 0.05), r0: 0.6, r1: 2.4, dur: 1.6, c: F3(1, 0.8, 0.4), z: 3, spin: 3)); burst(w3(p, 0.8), F3(1, 0.8, 0.35), 40, speed: 3, up: 4, e: 1); flashes.append(Flash(p: w3(p, 1), c: F3(1, 0.8, 0.45), r: 7, t: 0, dur: 0.7, power: 3))
+            case .warp(let p, _): for k in 0..<3 { ringMark(p, F3(0.55, 0.9, 1), 2.5 + Float(k) * 2, dur: 0.8, delay: Float(k) * 0.08) }; mark(Mark(kind: FX.dome, p: w3(p, 0.8), r0: 0.5, r1: 3.4, dur: 0.8, c: F3(0.6, 0.9, 1), a: 0.7))
             case .rising(let p): ringMark(p, F3(0.6, 0.4, 1), 1, dur: 0.6)
             case .lastStand(let p): healing(p, 1.6); ringMark(p, F3(1, 0.85, 0.5), 3.2, dur: 0.7); mark(Mark(kind: FX.dome, p: w3(p, 0.8), r0: 0.3, r1: 1.7, dur: 0.7, c: F3(1, 0.8, 0.45), a: 0.9)); burst(w3(p, 0.8), F3(1, 0.75, 0.3), 50, speed: 5, up: 4, e: 1); flashes.append(Flash(p: w3(p, 1.2), c: F3(1, 0.8, 0.5), r: 8, t: 0, dur: 0.7, power: 4)); addShake(0.6); stop(0.1)
             case .blink(let p): burst(w3(p, 0.8), F3(0.75, 0.3, 1), 22, speed: 2.4, size: 0.1, life: 0.6, up: 2, e: 1, gravity: 0, spread: 0.3)
@@ -282,7 +284,8 @@ public final class SceneComposer {
             if !p.hostile && !p.wisp && p.element != .fire { put(lib.mesh("sageata"), .move(w3(p.pos, 0.7)) * .rotY(a) * .scale(1.35), F4(1, 1, 1, 0.3)); streak(&add, p, c * 0.6, 0.05) }
             else { let q = p.element == .physical ? F3(1, 0.75, 0.4) : c; put(lib.mesh("sfera"), .move(w3(p.pos, 0.7)) * .rotY(time * 6) * .scale(Float(p.radius) * 4.2), F4(q.x, q.y, q.z, 1)); streak(&add, p, q, Float(p.radius)); lights.append(PointLight(w3(p.pos, 0.8), radius: 3, color: q, intensity: 1.3)) }
         }
-        for w in s.wisps { let p = w3(w.pos, 1.15 + 0.1 * sin(time * 4)); put(lib.mesh("licar"), .move(p) * .rotY(time * 2)); lights.append(PointLight(p, radius: 4, color: F3(1, 0.8, 0.4), intensity: 1.5)); disc(&add, p, 0.5, F4(1, 0.75, 0.3, 0.35), billboard: (right, up)) }
+        for w in s.wisps where w.totem { put(lib.mesh("r_totem"), .move(w3(w.pos)) * .rotY(sin(time) * 0.4) * .scale(1.15), F4(1, 1, 1, 0.2)); lights.append(PointLight(w3(w.pos, 1), radius: 4, color: F3(1, 0.5, 0.15), intensity: 1.6)); if !reduceEffects, rng.chance(0.25) { mote(w3(w.pos, 1), F3(1, 0.6, 0.2), size: 0.05, life: 0.7, up: 1.2) } }
+        for w in s.wisps where !w.totem { let p = w3(w.pos, 1.15 + 0.1 * sin(time * 4)); put(lib.mesh("licar"), .move(p) * .rotY(time * 2)); lights.append(PointLight(p, radius: 4, color: F3(1, 0.8, 0.4), intensity: 1.5)); disc(&add, p, 0.5, F4(1, 0.75, 0.3, 0.35), billboard: (right, up)) }
         for p in particles {
             let f = min(1, p.life / (p.max * 0.5)), sz = p.size * f
             put(0, .move(p.p) * .rotY(p.spin * p.life) * .rotX(p.spin * p.life * 0.7) * .scale(sz), F4(p.c.x, p.c.y, p.c.z, p.e))
@@ -357,20 +360,22 @@ public final class SceneComposer {
         let blink: Float = h.invulnerable > 0 && !h.rolling && h.lastHurt < 0.5 && Int(time * 24) % 2 == 0 ? 0.55 : 0
         var tint = F4(1, 1, 1, 0), fx = F4(max(blink, Float(h.hurtFlash) * 0.6), 0, 0.55, 0)
         if h.shield > 0 { tint = F4(0.95, 0.95, 1.1, 0.12); fx.z = 1.2 }
+        if h.rageT > 0 { tint = F4(1.25, 0.72, 0.66, 0.2); fx.z = 1.2 }
+        if h.ghostT > 0 { tint = F4(0.6, 0.85, 1.15, 0.45); fx.z = 1.6 }
         for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, tint, fx); ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.62, 0.25, 0.6))); contour(m.parts[i].mesh, t, heroRim(s.loadout.rebirths)) }
         for (id, t, c) in lib.honors(s.loadout.rebirths, pose.parts, time) { put(lib.mesh(id), t, c, .zero) }
         if s.loadout.rebirths > 0, !reduceEffects, rng.chance(0.03 * Double(min(5, s.loadout.rebirths))) { mote(w3(h.pos, r(0.3, 1.3)) + F3(r(-0.3, 0.3), 0, r(-0.3, 0.3)), heroRim(s.loadout.rebirths), size: 0.04, life: 1, up: 0.8) }
-        let w = s.loadout.melee, style = w.definition().style, idle = s.mode == .camp && !h.swinging
+        let w = s.loadout.melee, style = w.definition().style, shape = w.definition().model, idle = s.mode == .camp && !h.swinging
         let rim = heroRim(s.loadout.rebirths)
         func hold(_ id: String, _ t: Affine, _ r: Rarity) { put(lib.mesh(id), t, F4(1, 1, 1, 0), F4(fx.x, 0, 0.55, charm(r))); contour(lib.mesh(id), t, r == .comun ? rim : rarityColor(r), 0.8) }
         let back = pose.parts[0] * .move(0, 0.34, -0.33)
-        if bowT > 0 { let r = s.loadout.ranged; hold("w_" + r.definition().style, pose.offhand * .rotX(1.55), r.rarity) }
+        if bowT > 0 { let r = s.loadout.ranged; hold(r.definition().model, pose.offhand * .rotX(1.55), r.rarity) }
         else if idle { // în tabără arma stă pe spate, în diagonală
-            hold("w_" + style, back * .rotZ(style == "spear" || style == "scythe" ? 0.5 : 2.45) * .move(0, style == "spear" || style == "scythe" ? 0 : -0.3, 0), w.rarity)
+            hold(shape, back * .rotZ(style == "spear" || style == "scythe" ? 0.5 : 2.45) * .move(0, style == "spear" || style == "scythe" ? 0 : -0.3, 0), w.rarity)
         } else {
             let grip: Affine = h.swinging ? .rotX(2.75) : .rotX(0.95) * .rotZ(-0.28)
-            hold("w_" + style, pose.hand * grip, w.rarity)
-            if style == "daggers" { hold("w_daggers", pose.offhand * (h.swinging ? .rotX(2.75) : .rotX(0.95) * .rotZ(0.28)), w.rarity) }
+            hold(shape, pose.hand * grip, w.rarity)
+            if style == "daggers" { hold(shape, pose.offhand * (h.swinging ? .rotX(2.75) : .rotX(0.95) * .rotZ(0.28)), w.rarity) }
         }
         if w.rarity != .comun { let c = rarityColor(w.rarity), q = idle ? w3(h.pos, 0.8) : pose.hand.apply(F3(0, 0.3, 0.4)); lights.append(PointLight(q, radius: 2.6, color: c, intensity: w.rarity >= .unic ? 1 : 0.7)); if !reduceEffects, rng.chance(0.10) { mote(q + F3(r(-0.25, 0.25), r(-0.3, 0.3), r(-0.25, 0.25)), c, size: 0.045, life: 0.8, up: 0.5) } }
         // jarul din piept luminează în jurul eroului
@@ -587,6 +592,14 @@ public final class SceneComposer {
         }
         if s.hero.whirlT > 0 { for k in 0..<3 { arc(&add, w3(s.hero.pos, 0.3 + 0.35 * Float(k)), 1.5 + 0.45 * Float(k), 0.35, time * (9 - Float(k)) + Float(k) * 2, 2.4, F4(0.65, 0.45, 0.85, 0.45)) } }
         if let v = s.stats.all[.aura], v > 0, s.hero.alive { ringFlat(&add, w3(s.hero.pos, 0.05), 2.2, 0.12, F4(1, 0.4, 0.08, 0.35 + 0.1 * sin(time * 6))); disc(&add, w3(s.hero.pos, 0.04), 2.2, F4(1, 0.3, 0.05, 0.16)) }
+        // stări date de relicve și de efectele Mitice, desenate ca inele joase, ca să nu acopere eroul
+        do { let h = s.hero, q = w3(h.pos, 0.09)
+            if h.reflectT > 0 { for k in 0..<3 { arc(&add, q + F3(0, 0.35 + 0.3 * Float(k), 0), 0.95, 0.12, time * 5 + Float(k) * 2.1, 1.7, F4(0.7, 0.92, 1, 0.8)) } }
+            if h.thornsT > 0 { for k in 0..<8 { let a = time * 1.4 + Float(k) * 0.785, u = F3(cos(a), 0, sin(a)); tri(&add, q + u * 0.75 + F3(-u.z, 0, u.x) * 0.1, q + u * 0.75 - F3(-u.z, 0, u.x) * 0.1, q + u * 1.25 + F3(0, 0.25, 0), F4(0.95, 0.4, 0.2, 0.85)) } }
+            if h.warpT > 0 { for k in 0..<2 { arc(&add, q, 1.3 + 0.5 * Float(k), 0.08, -time * 0.7 + Float(k), 5, F4(0.55, 0.9, 1, 0.55)) } }
+            if h.frenzy > 3 { arc(&add, q, 0.8, 0.1, time * 11, Float(min(15, h.frenzy)) * 0.4, F4(1, 0.35, 0.55, 0.8)) }
+            if let v = s.stats.all[.stillness], v > 0, h.still > s.data.rules.combat.stillTime { arc(&add, q, 0.85, 0.09, time * 0.5, 6.2, F4(1, 0.72, 0.3, 0.75)) }
+        }
         if s.hero.shield > 0 { let b = w3(s.hero.pos, 0.72), x = Self.right * 0.95, y = Self.up * 1.0; quadUV(&add, b - x - y, b + x - y, b + x + y, b - x + y, F4(0.62, 0.8, 1, 0.8), FX.dome, v0: -1, v1: 1); ringFlat(&add, w3(s.hero.pos, 0.05), 0.85, 0.06, F4(0.62, 0.8, 1, 0.8)) }
     }
 

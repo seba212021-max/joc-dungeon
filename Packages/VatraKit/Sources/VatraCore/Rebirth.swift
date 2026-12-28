@@ -132,6 +132,7 @@ public extension SaveGame {
         case .reward(.coins(let v)): ashDustCoins += max(0, v); settleDust()
         case .reward(.item(let i)), .purchase(_, let i): if item(i.id) == nil && !recycled.contains(i.id) { inventory.append(dormant(i)); discover(i) } // plătit cu monedele vieții vechi
         case .reward(.relic(let id)): if relics.contains(id) { ashDustCoins += GameData.shared.progression.economy.duplicateRelicCoins; settleDust() } else { apply(Reward.relic(id)) }
+        case .reward(.combo(let id)): apply(Reward.combo(id))
         case .equip(let id, let at): equip(id, at: at)
         case .arena(let won, let k): if won { arenaWins += 1 }; kills += k
         case .depth(let n): depthRecord = max(depthRecord, n)

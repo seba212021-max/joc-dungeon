@@ -19,10 +19,14 @@ public enum FX: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable 
     case maxHP, thorns, aura, rollCooldown, rollFire, potionCooldown, relicCooldown, relicDamage
     case essence, luck, moveSpeed, dodge, fury, killHeal
     // bonusuri generale, folosite mai ales de arborele de Cenușă
+    // efecte care schimbă stilul de joc: Mitice, combinații de rune și seturi
+    case steam, plague, overload, killShield, gravity, homing, boomerang, rollStrike, potionNova, killRelic, wispOnKill, momentum, stillness, frenzy, timeWarp, emberShots
+    // prețul runelor foarte puternice
+    case bloodCost, taken
     case damage, reduction, bossDamage, xp, coins, lives, potionHeal, regen, lastStand, drops, mythicLuck, discount, runePoints, headstart, ash
     /// Descriere scurtă pentru efectele de bază ale obiectelor.
     public func describe(_ v: Double) -> String {
-        let p = "\(v >= 0 ? "+" : "")\(Int((v * 100).rounded()))%"
+        let p = "\(v >= 0 ? "+" : "")\(Ro.decimal(v * 100))%"
         switch self {
         case .burn: return "Arde: \(p) daune în timp"
         case .poison: return "Otrăvește: \(p) daune în timp"
@@ -73,6 +77,24 @@ public enum FX: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable 
         case .runePoints: return "+\(Ro.count(Int(v), "punct", "puncte")) de rune"
         case .headstart: return "Obiectele păstrate pornesc cu \(Int(v)) mai sus"
         case .ash: return "\(p) Cenușă"
+        case .steam: return "Foc și gheață laolaltă: explozie de abur, \(p)"
+        case .plague: return "Otrava trece la dușmanii din jur când unul moare"
+        case .overload: return "Fulgerul îngheață ținta \(Ro.decimal(v)) s"
+        case .killShield: return "Dușman ucis: scut de \(p) din viață"
+        case .gravity: return "A treia lovitură trage dușmanii spre tine"
+        case .homing: return "Săgețile își caută ținta"
+        case .boomerang: return "Săgețile se întorc și lovesc iar"
+        case .rollStrike: return "Rostogolirea lovește: \(p) din armă"
+        case .potionNova: return "Poțiunea explodează în jurul tău"
+        case .killRelic: return "Dușman ucis: relicve cu \(Ro.decimal(v)) s mai aproape"
+        case .wispOnKill: return "Dușman ucis: \(p) șansă de licăr aliat"
+        case .momentum: return "În mișcare: până la \(p) daune"
+        case .stillness: return "Pe loc: \(p) daune"
+        case .frenzy: return "\(p) viteză la fiecare lovitură, adunat"
+        case .timeWarp: return "Eschivă prin pericol: lumea încetinește \(Ro.decimal(v)) s"
+        case .emberShots: return "Tragi cu \(Int(v)) esență în loc de săgeți"
+        case .bloodCost: return "Fiecare atac te costă \(Ro.decimal(v * 100))% din viață"
+        case .taken: return "Primești \(p) daune"
         }
     }
 }
@@ -85,17 +107,32 @@ public struct ItemDef: Codable, Identifiable, Sendable {
     public let hp: Double?, reduction: Double?
     public let fx: FXMap?
     public let uniqueName: String, uniqueDesc: String, uniqueFX: FXMap
+    /// Varianta Mitică: păstrează efectul unic și adaugă unul care schimbă stilul de joc.
+    public let mythicName: String?, mythicDesc: String?, mythicFX: FXMap?
+    /// Modelul folosit la desenare, când diferă de stilul de luptă. `secret` = nu cade ca pradă obișnuită.
+    public let look: String?, secret: Bool?
+    public var isSecret: Bool { secret ?? false }
+    public var model: String { slot == .armor ? "hero_" + style : "w_" + (look ?? style) }
 }
+/// Două rune care, investite pe echipamentul purtat, dau împreună un efect nou.
+public struct ComboDef: Codable, Identifiable, Sendable { public let id: String, runes: [String], name: String, desc: String, fx: FXMap }
+/// Piese care se potrivesc: bonus la două și, separat, la trei.
+public struct SetDef: Codable, Identifiable, Sendable { public let id: String, name: String, items: [String], two: FXMap, three: FXMap }
 
 public struct RuneDef: Codable, Identifiable, Sendable {
     public let id: String, name: String, desc: String, fx: FX, slots: [Slot], values: [Double], cost: Int
+    /// Rune puternice, care apar rar, și prețul celor foarte puternice.
+    public let rare: Bool?, price: FXMap?
+    public var isRare: Bool { rare ?? false }
+    public var priceText: String? { price.map { $0.sorted { $0.key.rawValue < $1.key.rawValue }.map { $0.key.describe($0.value) }.joined(separator: ", ") } }
     public func text(tier: Int) -> String {
         let v = values[clamp(tier, 1, values.count) - 1]
-        return desc.replacingOccurrences(of: "{%}", with: "\(Int((v * 100).rounded()))%").replacingOccurrences(of: "{n}", with: "\(Int(v))")
+        return desc.replacingOccurrences(of: "{%}", with: Ro.decimal(v * 100) + "%").replacingOccurrences(of: "{n}", with: Ro.decimal(v))
     }
 }
 
-public enum RelicKind: String, Codable, Sendable { case push, lightning, haste, shield, bomb, freeze, heal, wisp, quiver, dash, whirl, beam }
+public enum RelicKind: String, Codable, Sendable { case push, lightning, haste, shield, bomb, freeze, heal, wisp, quiver, dash, whirl, beam
+    case reflect, root, ghost, drum, pull, slowtime, totem, blink, rage, gamble, meteor, wave, swarm, web, refresh, thorns }
 public struct RelicDef: Codable, Identifiable, Sendable {
     public let id: String, name: String, desc: String, kind: RelicKind
     public let cooldown: Double, essence: Double, power: Double, radius: Double, duration: Double, count: Int?
@@ -143,7 +180,7 @@ public struct HeroDef: Codable, Sendable {
 }
 public struct LootDef: Codable, Sendable {
     public let enemyItemChance, eliteItemChance, relicChance, arrowChance, heartChance, coinSpread, powerSpread: Double
-    public let slotWeights: [Rarity: [Double]], rarityStat: [Rarity: Double], rarityPower: [Rarity: Int]
+    public let slotWeights: [Rarity: [Double]], rarityStat: [Rarity: Double], rarityPower: [Rarity: Int], tierCap: [Rarity: Int], rareRune: Double
 }
 public struct EconomyDef: Codable, Sendable {
     public let recycleCoins: [Rarity: Double], upgradeBase, upgradeGrowth: Double, upgradeRarity: [Rarity: Double]
@@ -175,6 +212,7 @@ public struct RoomTemplate: Sendable {
 public struct GameData: Sendable {
     public let items: [ItemDef], runes: [RuneDef], relics: [RelicDef], enemies: [EnemyDef], elites: [EliteDef], bosses: [BossDef]
     public let zones: [ZoneDef], difficulties: [DifficultyDef], threat: ThreatDef, progression: ProgressionDef, watch: WatchDef, rules: RulesDef, rebirth: RebirthDef
+    public let combos: [ComboDef], sets: [SetDef]
     public let rooms: [RoomTemplate], maps: [RoomTemplate]
     private let itemIndex: [String: ItemDef], runeIndex: [String: RuneDef], relicIndex: [String: RelicDef], enemyIndex: [String: EnemyDef], bossIndex: [String: BossDef]
 
@@ -186,7 +224,7 @@ public struct GameData: Sendable {
             do { return try JSONDecoder().decode(T.self, from: d) } catch { fatalError("\(n).json invalid: \(error)") }
         }
         items = load("items"); runes = load("runes"); relics = load("relics"); enemies = load("enemies"); elites = load("elites"); bosses = load("bosses")
-        zones = load("zones"); difficulties = load("difficulties"); threat = load("threat"); progression = load("progression"); watch = load("watch"); rules = load("rules"); rebirth = load("rebirth")
+        zones = load("zones"); difficulties = load("difficulties"); threat = load("threat"); progression = load("progression"); watch = load("watch"); rules = load("rules"); rebirth = load("rebirth"); combos = load("combos"); sets = load("sets")
         rooms = Self.parse("rooms"); maps = Self.parse("maps")
         itemIndex = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         runeIndex = Dictionary(uniqueKeysWithValues: runes.map { ($0.id, $0) })

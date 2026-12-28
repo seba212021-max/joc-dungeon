@@ -13,7 +13,7 @@ public final class GameSim {
     public internal(set) var tutorial = TutorialStep.move, wave = 0
     public internal(set) var rewards: [Reward] = [], earned = (xp: 0, coins: 0, items: [Item](), relics: [String]())
     public var events: [SimEvent] = []
-    public var ownedRelics: Set<String> = []
+    public var ownedRelics: Set<String> = [], knownCombos: Set<String> = []
     public internal(set) var dummyDamage = 0.0, dummyTime = 0.0
     var rng: SeededRNG, loot: LootRoller, nextID = 1, checkpoint = Vec2.zero
     var flow: [Int] = [], flowT = 0.0, flowTile = IPoint(-1, -1)
@@ -30,7 +30,7 @@ public final class GameSim {
         self.data = data; self.mode = mode; self.mission = mission; self.loadout = loadout; self.tuning = tuning
         stats = HeroStats(loadout, data); diff = data.difficulty(mission.difficulty)
         growth = Formula.powerScale(mission.power(data), data)
-        rng = SeededRNG(seed: mission.seed ^ 0xA5A5); loot = LootRoller(mission: mission, luck: stats.all[.luck] ?? 0, seed: mission.seed ^ 0x10_07)
+        rng = SeededRNG(seed: mission.seed ^ 0xA5A5); loot = LootRoller(mission: mission, luck: stats.all[.luck] ?? 0, mythic: stats.all[.mythicLuck] ?? 0, seed: mission.seed ^ 0x10_07)
         rules = mission.rules(data)
         lives = rules.contains(.oViata) ? 1 : max(1, data.progression.hero.lives + Int(stats.all[.lives] ?? 0))
         switch mode {
@@ -71,10 +71,12 @@ public final class GameSim {
         time += dt
         updateFlow(dt)
         if hero.alive { updateHero(dt, tuning.auto ? automatic(input) : input) } else { updateDead(dt) }
-        updateEnemies(dt)
-        updateTelegraphs(dt)
-        updateBeams(dt)
-        updateProjectiles(dt)
+        // timpul încetinit atinge doar dușmanii și atacurile lor
+        let slow = hero.warpT > 0 ? dt * data.rules.combat.warp : dt
+        updateEnemies(slow)
+        updateTelegraphs(slow, ally: dt)
+        updateBeams(slow)
+        updateProjectiles(dt, hostile: slow)
         updateZones(dt)
         updatePickups(dt)
         updateWisps(dt)
@@ -93,7 +95,7 @@ public final class GameSim {
     func updateHero(_ dt: Double, _ i: Input) {
         let h = data.progression.hero
         hero.rollCD = max(0, hero.rollCD - dt); hero.potionCD = max(0, hero.potionCD - dt); hero.invulnerable = max(0, hero.invulnerable - dt)
-        hero.shootCD = max(0, hero.shootCD - dt); hero.hasteT = max(0, hero.hasteT - dt); hero.quiverT = max(0, hero.quiverT - dt); hero.slowT = max(0, hero.slowT - dt)
+        hero.shootCD = max(0, hero.shootCD - dt); hero.hasteT = max(0, hero.hasteT - dt); hero.quiverT = max(0, hero.quiverT - dt); updateStances(dt); hero.slowT = max(0, hero.slowT - dt)
         hero.hurtFlash = max(0, hero.hurtFlash - dt * 4); hero.lastHurt += dt; hero.drawT = max(0, hero.drawT - dt)
         for k in 0..<3 { hero.relicCD[k] = max(0, hero.relicCD[k] - dt) }
         if hero.shieldT > 0 { hero.shieldT -= dt; if hero.shieldT <= 0 { hero.shield = 0 } }
@@ -108,7 +110,7 @@ public final class GameSim {
         if i.roll && !hero.rolling && hero.dashT <= 0 {
             if hero.rollCD <= 0 {
                 hero.rollT = 0; hero.rollDir = mv.length > 0.2 ? mv.normalized : Vec2.fromAngle(hero.facing)
-                hero.rollCD = stats.rollCooldown; hero.invulnerable = max(hero.invulnerable, h.rollInvulnerable); hero.swingT = -1
+                hero.rollCD = stats.rollCooldown; hero.invulnerable = max(hero.invulnerable, h.rollInvulnerable); hero.swingT = -1; hero.dashHit = []
                 hero.facing = hero.rollDir.angle
                 emit(.roll(pos: hero.pos))
                 if tutorial == .roll { tutorialT = 1 }
@@ -130,6 +132,11 @@ public final class GameSim {
             if let v = stats.all[.rollFire], v > 0, Int(hero.rollT / 0.07) != Int((hero.rollT - dt) / 0.07) {
                 addZone(hero.pos, radius: 0.8, life: 2.2, dps: stats.meleeDamage * v, hostile: false, kind: .fire)
             }
+            if let v = stats.all[.rollStrike] {
+                for e in enemies.indices where enemies[e].targetable && !hero.dashHit.contains(enemies[e].id) && enemies[e].pos.distance(hero.pos) < enemies[e].radius + data.rules.combat.rollReach {
+                    hero.dashHit.insert(enemies[e].id); hurt(e, stats.meleeDamage * v, .relic, knock: hero.rollDir * 5, heavy: true)
+                }
+            }
             if hero.rollT >= h.rollTime { hero.rollT = -1 }
         }
 
@@ -138,6 +145,7 @@ public final class GameSim {
             if hero.potionCD <= 0 && hero.hp < stats.maxHP - 0.5 {
                 hero.potionCD = stats.potionCooldown * (rules.contains(.secetaPotiunii) ? 2 : 1); hero.healLeft = stats.maxHP * min(1, h.potionHeal * (1 + (stats.all[.potionHeal] ?? 0))); hero.healRate = hero.healLeft / h.potionTime
                 emit(.potion)
+                if let v = stats.all[.potionNova] { burst(hero.pos, data.rules.combat.novaRadius, stats.meleeDamage * v, .fire, knock: 6) }
                 if tutorial == .potion { tutorialT = 1 }
             } else { emit(.notReady) }
         }
@@ -165,7 +173,7 @@ public final class GameSim {
         if let a = stats.all[.aura], a > 0 { hero.auraTick -= dt; if hero.auraTick <= 0 { hero.auraTick = 0.5; for e in enemies.indices where enemies[e].targetable && enemies[e].pos.distance(hero.pos) < data.rules.combat.auraRadius + enemies[e].radius { hurt(e, stats.meleeDamage * a * 0.5, .dot, element: .fire) } } }
         if hero.whirlT > 0 {
             hero.whirlT -= dt; hero.whirlTick -= dt
-            if hero.whirlTick <= 0 { hero.whirlTick = 0.35; let w = data.relic("vartej")!; for e in enemies.indices where enemies[e].targetable && enemies[e].pos.distance(hero.pos) < w.radius + enemies[e].radius { hurt(e, w.power * stats.relicScale * data.rules.combat.whirlDamage, .relic, element: .shadow, knock: (enemies[e].pos - hero.pos).normalized * 0.8) } }
+            if hero.whirlTick <= 0 { hero.whirlTick = 0.35; for e in enemies.indices where enemies[e].targetable && enemies[e].pos.distance(hero.pos) < hero.whirlRadius + enemies[e].radius { hurt(e, hero.whirlPower * data.rules.combat.whirlDamage, .relic, element: .shadow, knock: (enemies[e].pos - hero.pos).normalized * 0.8) } }
         }
     }
     func turnHero(_ a: Double, _ k: Double) { hero.facing += angleDelta(hero.facing, a) * min(1, k) }
@@ -192,7 +200,8 @@ public final class GameSim {
     func startSwing(_ mv: Vec2) {
         let m = loadout.melee.definition(data)
         hero.facing = aimDirection(mv, range: (m.range ?? 1.7) + 0.9)
-        hero.swingT = 0; hero.swingHit = false; hero.swingDuration = (hero.combo == 2 ? 1.25 : 1) / stats.meleeRate
+        hero.swingT = 0; hero.swingHit = false; hero.swingDuration = (hero.combo == 2 ? 1.25 : 1) / (stats.meleeRate * (1 + Double(hero.frenzy) * (stats.meleeFX[.frenzy] ?? 0)))
+        payBlood()
         hero.comboTimer = 0
         emit(.swing(combo: hero.combo, style: m.style, angle: hero.facing, range: m.range ?? 1.7, arc: (m.arc ?? 100) * .pi / 180, duration: hero.swingDuration))
     }
@@ -209,6 +218,12 @@ public final class GameSim {
             hurt(e, stats.meleeDamage * combo, .melee, knock: kb, heavy: fin)
             if let c = stats.meleeFX[.echo], rng.chance(c) { hurt(e, stats.meleeDamage * combo * data.rules.combat.echoDamage, .melee, element: .light, knock: .zero) }
         }
+        if fin, let g = stats.meleeFX[.gravity] {
+            for e in enemies.indices where enemies[e].targetable && enemies[e].boss == nil && enemies[e].pos.distance(hero.pos) < range + g + enemies[e].radius && dungeon.clear(hero.pos, enemies[e].pos, shots: true) {
+                let d = hero.pos - enemies[e].pos; enemies[e].knock = d.normalized * (max(0, d.length - 1.1) * 7)
+            }
+            emit(.shockwave(pos: hero.pos, radius: range + g, element: .shadow))
+        }
         breakThings(around: hero.pos + Vec2.fromAngle(hero.facing) * (range * 0.55), radius: range * 0.75)
         if fin, let w = stats.meleeFX[.shockwave] { shockwave(hero.pos + Vec2.fromAngle(hero.facing) * 0.8, 2.6, stats.meleeDamage * w) }
     }
@@ -220,37 +235,64 @@ public final class GameSim {
     func shoot(_ mv: Vec2) {
         let r = loadout.ranged.definition(data)
         hero.shootCD = 1 / stats.rangedRate
-        guard hero.arrows > 0 else { emit(.noArrows); hero.shootCD = 0.5; return }
+        let ember = stats.rangedFX[.emberShots], lit = ember.map { hero.essence >= $0 } ?? false
+        guard hero.arrows > 0 || lit else { emit(.noArrows); hero.shootCD = 0.5; return }
         let a = aimDirection(mv, range: 11)
         hero.facing = a; hero.drawT = 0.22
-        if !rng.chance(stats.rangedFX[.arrowReturn] ?? 0) { hero.arrows -= 1 }
+        if lit { hero.essence -= ember! } else if !rng.chance(stats.rangedFX[.arrowReturn] ?? 0) { hero.arrows -= 1 }
+        payBlood()
         let n = (r.count ?? 1) + Int(stats.rangedFX[.multishot] ?? 0)
         let spread = max((r.spread ?? 0), n > (r.count ?? 1) ? 10 + 7 * Double(n) : 0) * .pi / 180
         for k in 0..<n {
             var o = n > 1 ? spread * (Double(k) / Double(n - 1) - 0.5) : 0
             if n == 1 && spread > 0 { o = rng.range(-spread / 2, spread / 2) }
             let dir = Vec2.fromAngle(a + o)
-            let boost = hero.quiverT > 0 ? 1 + (data.relic("tolba")?.power ?? 0) : 1
-            projectiles.append(Projectile(id: newID(), pos: hero.pos + dir * 0.45, vel: dir * (r.projectile ?? 15), radius: 0.16, damage: stats.rangedDamage * boost, hostile: false, life: 1.3, pierce: (r.pierce ?? 0) + Int(stats.rangedFX[.pierce] ?? 0), element: r.style == "sling" ? .fire : .physical, owner: nil))
+            let boost = hero.quiverT > 0 ? 1 + hero.quiver : 1
+            projectiles.append(Projectile(id: newID(), pos: hero.pos + dir * 0.45, vel: dir * (r.projectile ?? 15), radius: 0.16, damage: stats.rangedDamage * boost, hostile: false, life: stats.rangedFX[.boomerang] != nil ? data.rules.combat.boomerangTime : 1.3, pierce: (r.pierce ?? 0) + Int(stats.rangedFX[.pierce] ?? 0), element: lit || r.style == "sling" ? .fire : .physical, homing: stats.rangedFX[.homing] ?? 0, owner: nil))
         }
         emit(.shoot(pos: hero.pos, angle: a, hostile: false))
     }
 
+    /// Rostogolire exact prin pericol: cu efectul potrivit, lumea încetinește.
+    func nearMiss() {
+        if hero.alive, hero.rolling, hero.invulnerable > 0, hero.warpCD <= 0, let v = stats.all[.timeWarp] { hero.warpT = v; hero.warpCD = data.rules.combat.warpCooldown + v; emit(.warp(pos: hero.pos, time: v)) }
+    }
     func damageHero(_ raw: Double, from: Vec2, source: Int? = nil) {
+        nearMiss()
         guard hero.alive, hero.invulnerable <= 0, hero.dashT <= 0, outcome == .running, finishT <= 0 else { return }
         if let d = stats.all[.dodge], rng.chance(min(0.5, d)) { emit(.dodge(pos: hero.pos)); hero.invulnerable = 0.2; return }
         var dmg = Formula.mitigated(raw * tuning.enemyDamage, reduction: stats.reduction)
         if rules.contains(.sticla) { dmg *= data.rules.modes.glassTaken }
+        dmg *= 1 + (stats.all[.taken] ?? 0)
         if mode == .tutorial { dmg = min(dmg, max(0, hero.hp - stats.maxHP * data.rules.combat.tutorialMinHP)) }
         if hero.shield > 0 { let a = min(hero.shield, dmg); hero.shield -= a; dmg -= a; if dmg <= 0.01 { emit(.blocked(pos: hero.pos)); hero.invulnerable = 0.15; return } }
         hero.hp -= dmg; hero.lastHurt = 0; hero.hurtFlash = 1; hero.invulnerable = data.progression.hero.hurtInvulnerable
         emit(.heroHit(pos: hero.pos, amount: dmg))
         if let s = source, let e = enemies.firstIndex(where: { $0.id == s }), enemies[e].alive {
-            if let t = stats.all[.thorns] { hurt(e, dmg * t, .dot, element: .light) }
+            let t = (stats.all[.thorns] ?? 0) + (hero.thornsT > 0 ? hero.thorns : 0)
+            if t > 0 { hurt(e, dmg * t, .dot, element: .light) }
             for n in enemies[e].natures { guard let l = n.leech else { continue }; enemies[e].hp = min(enemies[e].maxHP, enemies[e].hp + enemies[e].maxHP * l * 0.2); emit(.heal(pos: enemies[e].pos, amount: enemies[e].maxHP * l * 0.2, hero: false)) }
         }
         if hero.hp <= 0, lastStand, (stats.all[.lastStand] ?? 0) > 0 { lastStand = false; hero.hp = stats.maxHP * 0.25; hero.invulnerable = 1.5; emit(.lastStand(pos: hero.pos)) }
         if hero.hp <= 0 { hero.hp = 0; hero.alive = false; hero.deadT = 0; hero.swingT = -1; hero.rollT = -1; emit(.heroDied) }
+    }
+    /// Stările care țin de felul în care te miști și lovești.
+    private func updateStances(_ dt: Double) {
+        let R = data.rules.combat
+        hero.warpT = max(0, hero.warpT - dt); hero.warpCD = max(0, hero.warpCD - dt); hero.reflectT = max(0, hero.reflectT - dt); hero.ghostT = max(0, hero.ghostT - dt)
+        hero.rageT = max(0, hero.rageT - dt); hero.thornsT = max(0, hero.thornsT - dt)
+        let moving = hero.rolling || hero.vel.length > 1
+        hero.momentum = clamp(hero.momentum + (moving ? dt / R.momentumTime : hero.swinging ? -dt * 0.3 : -dt * 1.5), 0, 1)
+        hero.still = hero.rolling || hero.vel.length > 0.4 ? 0 : hero.still + dt
+        if hero.frenzyT > 0 { hero.frenzyT -= dt; if hero.frenzyT <= 0 { hero.frenzy = 0 } }
+        if hero.drumLeft > 0 { hero.drumT -= dt; if hero.drumT <= 0 { hero.drumT = hero.drumStep; hero.drumLeft -= 1; shockwave(hero.pos, hero.drumRadius, hero.drumPower) } }
+    }
+    /// Prețul runelor de sânge; nu te poate omorî singur.
+    private func payBlood() { if let c = stats.all[.bloodCost] { hero.hp = max(min(hero.hp, stats.maxHP * data.rules.combat.bloodFloor), hero.hp - stats.maxHP * c) } }
+    /// Explozie a eroului: rănește tot ce e în rază și împinge.
+    func burst(_ p: Vec2, _ r: Double, _ dmg: Double, _ el: Element, knock k: Double = 2, except: Int? = nil) {
+        emit(.explosion(pos: p, radius: r, element: el))
+        for e in enemies.indices where enemies[e].id != except && enemies[e].targetable && enemies[e].pos.distance(p) < r + enemies[e].radius { hurt(e, dmg, .relic, element: el, knock: (enemies[e].pos - p).normalized * k) }
     }
     private func updateDead(_ dt: Double) {
         hero.deadT += dt; hero.vel = .zero

@@ -55,7 +55,7 @@ public enum SimEvent: Sendable {
     case rising(pos: Vec2)
     case summon(pos: Vec2), blink(pos: Vec2), burrow(pos: Vec2)
     case telegraph(id: Int, big: Bool), warn
-    case lastStand(pos: Vec2)
+    case lastStand(pos: Vec2), combo(id: String, pos: Vec2), warp(pos: Vec2, time: Double)
     case heroDied, respawn(pos: Vec2), missionComplete, missionFailed
     case interact(ObjectKind), wave(Int), tutorial(TutorialStep)
 }
@@ -67,6 +67,10 @@ public struct Hero: Sendable {
     public var potionCD = 0.0, healLeft = 0.0, healRate = 0.0, essence = 0.0, arrows = 0, shootCD = 0.0, drawT = 0.0
     public var relicCD = [0.0, 0.0, 0.0], relicMax = [1.0, 1.0, 1.0]
     public var shield = 0.0, shieldT = 0.0, hasteT = 0.0, haste = 0.0, quiverT = 0.0, whirlT = 0.0, whirlTick = 0.0
+    public var quiver = 0.0, whirlPower = 0.0, whirlRadius = 0.0
+    /// Stări ale efectelor care schimbă stilul: avânt, nemișcare, frenezie, timp încetinit.
+    public var momentum = 0.0, still = 0.0, frenzy = 0, frenzyT = 0.0, warpT = 0.0, warpCD = 0.0
+    public var reflectT = 0.0, reflectPower = 0.0, ghostT = 0.0, rage = 0.0, rageT = 0.0, thorns = 0.0, thornsT = 0.0, drumT = 0.0, drumLeft = 0, drumStep = 0.0, drumPower = 0.0, drumRadius = 0.0
     public var dashT = 0.0, dashPower = 0.0, dashDir = Vec2.zero, dashHit: Set<Int> = []
     public var lastHurt = 99.0, hurtFlash = 0.0, alive = true, light = 1.0, deadT = 0.0, auraTick = 0.0, slowT = 0.0
     public var rolling: Bool { rollT >= 0 }
@@ -118,13 +122,14 @@ public struct SweepBeam: Sendable { public var owner: Int, angle: Double, rate: 
 
 public struct Projectile: Sendable, Identifiable {
     public let id: Int
-    public var pos: Vec2, vel: Vec2, radius: Double, damage: Double, hostile: Bool, life: Double, pierce: Int, element: Element, homing = 0.0, hits: Set<Int> = [], owner: Int?, wisp = false, wave = false
+    public var pos: Vec2, vel: Vec2, radius: Double, damage: Double, hostile: Bool, life: Double, pierce: Int, element: Element, homing = 0.0, hits: Set<Int> = [], owner: Int?, wisp = false, wave = false, returning = false
 }
 public struct GroundZone: Sendable, Identifiable { public let id: Int; public var pos: Vec2, radius: Double, life: Double, maxLife: Double, dps: Double, hostile: Bool, kind: HazardKind, tick = 0.0 }
 
 public enum PickupKind: Sendable, Equatable { case coin(Int), arrows(Int), heart, essence(Double), item(Item), relic(String) }
 public struct Pickup: Sendable, Identifiable { public let id: Int; public var kind: PickupKind, pos: Vec2, vel: Vec2, age = 0.0, magnet = false }
-public struct Wisp: Sendable, Identifiable { public let id: Int; public var pos: Vec2, life: Double, cd = 0.4 }
+public struct Wisp: Sendable, Identifiable { public let id: Int; public var pos: Vec2, life: Double, cd = 0.4
+    public var power: Double, radius: Double, rate = 0.65, totem = false }
 
 public struct Prop: Sendable, Identifiable {
     public let id: Int

@@ -27,7 +27,7 @@ public enum Icons {
     public static func gallery(_ k: String) -> [(String, Int)] {
         let lib = ModelLibrary.shared
         switch k {
-        case "eroi": return ["cloak", "leather", "mail", "plate", "hunter", "robe", "salt"].map { ("hero_" + $0, 0) } + [("fierar", 0), ("negustor", 0), ("manechin", 0)]
+        case "eroi": return lib.models.keys.filter { $0.hasPrefix("hero_") }.sorted().map { ($0, 0) } + [("fierar", 0), ("negustor", 0), ("manechin", 0)]
         case "inamici": return GameData.shared.enemies.map { ($0.id, 0) }
         case "bosi": return GameData.shared.bosses.flatMap { b in (0..<3).map { (b.id, $0) } }
         case "arme": return lib.models.keys.filter { $0.hasPrefix("w_") }.sorted().map { ($0, 0) }
@@ -67,11 +67,11 @@ public enum Icons {
     private static func rawItem(_ d: ItemDef, unic: Bool, size: Int) -> Bitmap {
         let lib = ModelLibrary.shared
         if d.slot == .armor {
-            var (ids, l) = model(lib.model("hero_" + d.style), root: .identity)
+            var (ids, l) = model(lib.model(d.model), root: .identity)
             ids.removeLast(2); l.removeLast(2) // fără picioare
-            return render(l, meshes: ids, size: size, center: F3(0, 0.88, 0), span: 1.45)
+            return render(l, meshes: ids, size: size, center: F3(0, 0.9, 0), span: ["shell", "bear", "captain", "plate", "salt"].contains(d.style) ? 1.72 : 1.5)
         }
-        let id = lib.mesh("w_" + d.style), m = lib.meshes[id], c = (m.lo + m.hi) / 2, e = m.hi - m.lo
+        let id = lib.mesh(d.model), m = lib.meshes[id], c = (m.lo + m.hi) / 2, e = m.hi - m.lo
         // armele cu brațe late se văd de sus, ca un T; arcurile, din profil
         let flat = d.slot == .ranged && e.x > 0.5, r = flat ? Affine.rotZ(.pi * 0.77) * .rotX(1.15) * .move(-c) : Affine.rotZ(d.slot == .melee ? -0.75 : -0.35) * .rotY(d.slot == .ranged ? 1.25 : 0.25) * .move(-c)
         return render([Instance(r, tint: F4(1, 1, 1, unic ? 0.12 : 0))], meshes: [id], size: size, center: .zero, span: max(e.x, e.y, e.z) * 1.02 + 0.1, dir: F3(0.1, 0.25, 1))
@@ -87,7 +87,7 @@ public enum Icons {
         let pose = Animator.solve(m, root: .rotY(0.35), p)
         var ids = m.parts.map(\.mesh), li = pose.parts.map { Instance($0) }
         for (id, t, c) in lib.honors(l.rebirths, pose.parts, 0) { ids.append(lib.mesh(id)); li.append(Instance(t, tint: c)) }
-        ids.append(lib.mesh("w_" + l.melee.definition().style)); li.append(Instance(pose.hand * .rotX(1.0) * .rotZ(-0.3)))
+        ids.append(lib.mesh(l.melee.definition().model)); li.append(Instance(pose.hand * .rotX(1.0) * .rotZ(-0.3)))
         return render(li, meshes: ids, size: size, center: F3(0, 0.82, 0.1), span: 2.15, dir: F3(0.15, 0.35, 1))
     }
     public static func boss(_ id: String, size: Int = 256) -> Bitmap {
@@ -113,6 +113,35 @@ public enum Icons {
         "ghimpi": ("...#... .#.#.#. ..###.. ##.#.## ..###.. .#.#.#. ...#...", 0xD8A070), "aura": ("..###.. .#...#. #..#..# #.###.# #.###.# .#...#. ..###..", 0xFF8A3C),
         "avant": ("..####. .#...## #...### #...... #.....# .#...#. ..###..", 0x9AF0E0), "cale": ("...#... ..#.... ...##.. .##.... ..##.## ##....# .#####.", 0xFF6A2A),
         "alchimie": ("..###.. ...#... ..#.#.. .#...#. #.###.# ####### .#####.", 0xFF6A9A), "suflu": ("..#.... .#.###. ..#...# .....#. ####... ....#.. ..##...", 0x7FF0FF),
+        "furie": ("#.....# ##...## #.#.#.# ...#... ..###.. .#####. ..###..", 0xFF5A3A),
+        "platosa": ("##...## ####### #.###.# .#####. .#####. ..###.. ...#...", 0xA8B8C8),
+        "vanat": ("#.....# ##...## .#####. .#.#.#. .#####. ..###.. ...#...", 0xE0A05A),
+        "salt": ("...##.. ..###.. ....#.. ...##.. ..#.... .#..... #######", 0xFFE08A),
+        "tais": ("......# .....## ....##. #..##.. .###... .##.... #..#...", 0xE8F0FF),
+        "vraja": ("...#... ...#... .#.#.#. ..###.. ####### ..###.. .#.#.#.", 0x8AF0E0),
+        "clepsidra": ("####### .#...#. ..#.#.. ...#... ..###.. .#####. #######", 0xF0D080),
+        "hrana": ("..###.. .#...#. ####### .#####. .#####. ..###.. .#####.", 0xFF8A8A),
+        "coarda": ("##..... #.#.... #..#... #...### #..#... #.#.... ##.....", 0xD8C08A),
+        "tolba": ("#.#.#.. #.#.#.. ######. .####.. .####.. .####.. .####..", 0xC89A60),
+        "elixir": ("..###.. ...#... ..###.. .#####. .##.##. .#####. ..###..", 0xFF7AB0),
+        "radacina": ("...#... ...#... ..###.. .#.#.#. #..#..# ..#.#.. .#...#.", 0x7AC05A),
+        "banut": ("..###.. .#...#. #..#..# #..##.# #..#..# .#...#. ..###..", 0xFFD040),
+        "invatatura": ("##...## #.#.#.# #..#..# #..#..# #..#..# ##.#.## ..###..", 0x9AC8FF),
+        "nimb": (".#####. #.....# .#####. ....... ..###.. ..###.. .#####.", 0xFFF0B0),
+        "praf": ("....#.# ...#... ..#.#.. .###... #####.. #####.. .###...", 0xFFA060),
+        "magnet": ("##...## ##...## ....... ##...## ##...## .#####. ..###..", 0xD070FF),
+        "licurici": ("#..#..# .#...#. ..###.. #.###.# ..###.. .#...#. #..#..#", 0xFFF07A),
+        "frenezie": ("#.#.#.# #.#.#.# .#.#.#. ..###.. ..###.. .#...#. #.....#", 0xFF5A9A),
+        "bolid": ("....### ...#### ..####. .#.##.. #.#.... .#..... #......", 0xFFB04A),
+        "stavila": ("####### #..#..# #..#..# ####### #..#..# .#.#.#. ..###..", 0x7AB0FF),
+        "soim": ("....... ..####. .#.##.# #..##.# .#....# ..####. .......", 0xFFD890),
+        "stanca": ("....... ...##.. ..####. .#####. .###### ####### #######", 0xB8A898),
+        "jertfa": ("...#... ...#... ####### ...#... ..###.. ..###.. ...#...", 0xFF2A3A),
+        "os_sticla": ("##...## ###.### ..#.#.. ...#... ..#.#.. ###.### ##...##", 0xD8F4FF),
+        "lacomie": ("#.###.# ####### #.....# #.#.#.# ####### .#####. ..###..", 0xFFC020),
+        "foame": ("#.#.#.# #.#.#.# ####### ....... ####### #.#.#.# #.#.#.#", 0xE04060),
+        "povara": ("..###.. ..#.#.. .#####. ####### ####### ####### .#####.", 0x909CB0),
+        "navala": ("#...#.. .#...#. ..#...# ...#... ..#...# .#...#. #...#..", 0xFF7A4A),
         "noroc": (".##.##. ####### .##.##. ...#... .##.##. ####### .##.##.", 0x7AE07A), "pas": ("..##... ..##... ..##... ..###.. ..#####  .###### .#....#", 0xE8D8B0),
     ]
     /// Tăbliță de piatră cu semnul săpat și aprins, 34×34.

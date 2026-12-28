@@ -1,5 +1,5 @@
 [
   { "id": "scanteie", "name": "Scânteie", "basePower": 1, "enemyHP": 1.15, "enemyDamage": 1.25, "coins": 1.0, "xp": 1.0, "density": 1.0, "eliteChance": 0.05, "rarity": { "comun": 0.74, "rar": 0.23, "unic": 0.03 } },
-  { "id": "flacara", "name": "Flacără", "basePower": 15, "enemyHP": 1.5, "enemyDamage": 1.7, "coins": 1.8, "xp": 2.2, "density": 1.2, "eliteChance": 0.12, "rarity": { "comun": 0.55, "rar": 0.37, "unic": 0.08 } },
-  { "id": "infern", "name": "Infern", "basePower": 31, "enemyHP": 1.8, "enemyDamage": 2.05, "coins": 3.0, "xp": 4.5, "density": 1.4, "eliteChance": 0.2, "rarity": { "comun": 0.33, "rar": 0.5, "unic": 0.17 } }
+  { "id": "flacara", "name": "Flacără", "basePower": 15, "enemyHP": 1.5, "enemyDamage": 1.7, "coins": 1.8, "xp": 2.2, "density": 1.2, "eliteChance": 0.12, "rarity": { "comun": 0.55, "rar": 0.37, "unic": 0.08, "mitic": 0.002 } },
+  { "id": "infern", "name": "Infern", "basePower": 31, "enemyHP": 1.8, "enemyDamage": 2.05, "coins": 3.0, "xp": 4.5, "density": 1.4, "eliteChance": 0.2, "rarity": { "comun": 0.33, "rar": 0.5, "unic": 0.17, "mitic": 0.005 } }
 ]

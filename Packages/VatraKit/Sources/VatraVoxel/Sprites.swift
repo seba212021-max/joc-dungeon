@@ -56,10 +56,10 @@ public enum Sprites {
         func glow(_ r: Rarity) -> F4 { F4(0, 0, 0, charm(r)) }
         var ids = m.parts.map(\.mesh), li = s.parts.map { Instance($0) }
         for (id, t, c) in lib.honors(l.rebirths, s.parts, 0) { ids.append(lib.mesh(id)); li.append(Instance(t, tint: c)) }
-        if case .shoot = pose { ids.append(lib.mesh("w_" + l.ranged.definition().style)); li.append(Instance(s.offhand * .rotX(1.55), fx: glow(l.ranged.rarity))) } else {
+        if case .shoot = pose { ids.append(lib.mesh(l.ranged.definition().model)); li.append(Instance(s.offhand * .rotX(1.55), fx: glow(l.ranged.rarity))) } else {
             let a: Float; if case .attack = pose { a = 2.75 } else { a = 1.15 }
-            ids.append(lib.mesh("w_" + p.style)); li.append(Instance(s.hand * .rotX(a), fx: glow(l.melee.rarity)))
-            if p.style == "daggers" { ids.append(lib.mesh("w_daggers")); li.append(Instance(s.offhand * .rotX(a), fx: glow(l.melee.rarity))) }
+            ids.append(lib.mesh(l.melee.definition().model)); li.append(Instance(s.hand * .rotX(a), fx: glow(l.melee.rarity)))
+            if p.style == "daggers" { ids.append(lib.mesh(l.melee.definition().model)); li.append(Instance(s.offhand * .rotX(a), fx: glow(l.melee.rarity))) }
         }
         return Icons.outlined(draw(li, ids, size), width: max(1, size / 60), color: (255, 240, 196))
     }

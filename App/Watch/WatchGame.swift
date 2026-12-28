@@ -100,13 +100,13 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
 
     func startArena() {
         loadToken += 1; let token = loadToken
-        let m = mission(threat, seed: UInt64.random(in: 1 ... .max)), l = view.loadout, owned = Set(view.relics)
+        let m = mission(threat, seed: UInt64.random(in: 1 ... .max)), l = view.loadout, owned = Set(view.relics), combos = view.combos
         screen = .loading; result = nil; leaving = false; crown = 0; xp = 0; coins = 0; bankT = 0
         Task.detached(priority: .userInitiated) {
             let art = ArenaArt(m, l)
             await MainActor.run {
                 guard token == self.loadToken else { return }
-                let s = GameSim(mode: .arena, mission: m, loadout: l, tuning: .watch()); s.ownedRelics = owned
+                let s = GameSim(mode: .arena, mission: m, loadout: l, tuning: .watch()); s.ownedRelics = owned; s.knownCombos = combos
                 let sc = ArenaScene(sim: s, art: art); sc.game = self
                 self.scene = sc; self.hud = ArenaHUD(waves: GameData.shared.watch.waves.count)
                 self.screen = .arena; self.play(.start)
@@ -123,6 +123,7 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
             case .heroDied: play(.failure)
             case .missionComplete: play(.success)
             case .wave(let n): hud.message = "Valul \(n)"; let t = loadToken; DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { if t == self.loadToken { self.hud.message = nil } }
+            case .combo(let id, _): hud.message = GameData.shared.combos.first { $0.id == id }?.name; play(.success); let t = loadToken; DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if t == self.loadToken { self.hud.message = nil } }
             default: break
             }
         }

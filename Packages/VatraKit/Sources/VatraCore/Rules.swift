@@ -3,6 +3,8 @@ import Foundation
 /// Valorile de luptă, pradă și comerț din `rules.json`.
 public struct RulesDef: Codable, Sendable {
     public struct Combat: Codable, Sendable {
+        public let steamRadius, plagueRadius, novaRadius, rollReach, frenzyMax, frenzyTime, momentumTime, stillTime: Double
+        public let warp, warpCooldown, killShieldMax, killShieldTime, wispLife, homingRange, bloodFloor, rageCost, boomerangTime: Double, wispMax: Int
         public let shieldLeak, executeBelow, openerAbove, furyBelow, eliteKnock, bossKnock: Double
         public let burnTime, poisonTime, frostTime, weakenTime, weakenMax, leechCap, echoDamage, chainDamage: Double
         public let chainCount: Int
@@ -37,8 +39,10 @@ public struct RulesDef: Codable, Sendable {
 public enum Ro {
     /// Înlocuiește {%} și {n} dintr-o descriere cu valoarea dată.
     public static func fill(_ s: String, _ v: Double) -> String {
-        s.replacingOccurrences(of: "{%}", with: "\(Int((abs(v) * 100).rounded()))%").replacingOccurrences(of: "{n}", with: "\(Int(abs(v).rounded()))")
+        s.replacingOccurrences(of: "{%}", with: decimal(abs(v) * 100) + "%").replacingOccurrences(of: "{n}", with: "\(Int(abs(v).rounded()))")
     }
+    /// Număr cu cel mult o zecimală, scris românește: 1,4.
+    public static func decimal(_ v: Double) -> String { let r = (v * 10).rounded() / 10; return r == r.rounded() ? "\(Int(r))" : "\(r)".replacingOccurrences(of: ".", with: ",") }
     public static func count(_ n: Int, _ one: String, _ many: String) -> String {
         if n == 1 { return "1 \(one)" }
         let r = abs(n) % 100

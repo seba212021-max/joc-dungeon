@@ -145,6 +145,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
             switch x {
             case .item(let i): toast(i.name(), i.rarity.color, IconCache.item(i))
             case .relic(let id): if let d = GameData.shared.relic(id) { toast(known ? "\(d.name): o ai deja, primești monede" : "Relicvă nouă: \(d.name)", .cyan, IconCache.relic(id)); if !known { sim.ownedRelics.insert(id) } }
+            case .combo(let id): if let c = GameData.shared.combos.first(where: { $0.id == id }) { show("Combinație: \(c.name)", c.desc) }
             default: break
             }
         }
@@ -192,13 +193,13 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     private func go(_ mode: SimMode, _ m: MissionConfig, _ title: String, _ sub: String) {
         if screen == .playing { sim.collectRemaining(); collect() } // prada rămasă pe jos vine cu tine
         flush(); transition += 1
-        let token = transition, l = save.loadout, chest = save.campChestReady, owned = Set(save.relics), q = settings
+        let token = transition, l = save.loadout, chest = save.campChestReady, owned = Set(save.relics), combos = save.combos, q = settings
         loading = (title, sub, Self.tips.randomElement()!, mode == .mission ? m.zone : nil)
         withAnimation(.easeOut(duration: 0.2)) { screen = .loading; panel = nil; banner = nil; result = nil }
         struct Box: @unchecked Sendable { let s: GameSim, c: SceneComposer }
         Task.detached(priority: .userInitiated) {
             let t0 = Date()
-            let s = GameSim(mode: mode, mission: m, loadout: l, campChest: chest); s.ownedRelics = owned
+            let s = GameSim(mode: mode, mission: m, loadout: l, campChest: chest); s.ownedRelics = owned; s.knownCombos = combos
             let b = Box(s: s, c: SceneComposer(s))
             let left = (mode == .camp ? 0.5 : 1.3) - Date().timeIntervalSince(t0)
             if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1e9)) }

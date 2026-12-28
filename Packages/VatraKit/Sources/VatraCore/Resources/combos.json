@@ -1,0 +1,18 @@
+[
+  {"id": "abur", "runes": ["arsura", "ger"], "name": "Abur", "desc": "Un dușman care arde și îngheață deodată explodează în abur.", "fx": {"steam": 0.9}},
+  {"id": "ciuma", "runes": ["venin", "detunare"], "name": "Ciumă", "desc": "Otrava sare la dușmanii din jur când unul moare.", "fx": {"plague": 1}},
+  {"id": "gheata_vie", "runes": ["fulger", "ger"], "name": "Gheață Vie", "desc": "Fulgerul îngheață ce atinge.", "fx": {"overload": 1.1}},
+  {"id": "luna_rosie", "runes": ["sete", "calau"], "name": "Luna Roșie", "desc": "Fiecare dușman ucis îți pune un scut.", "fx": {"killShield": 0.04}},
+  {"id": "cutremur", "runes": ["unda", "ecou"], "name": "Cutremur", "desc": "A treia lovitură trage dușmanii laolaltă.", "fx": {"gravity": 1.2}},
+  {"id": "stol", "runes": ["manunchi", "intoarcere"], "name": "Stol", "desc": "Săgețile își caută ținta.", "fx": {"homing": 4}},
+  {"id": "roata", "runes": ["strapungere", "coarda"], "name": "Roata", "desc": "Săgețile se întorc la tine.", "fx": {"boomerang": 1}},
+  {"id": "cometa", "runes": ["cale", "avant"], "name": "Cometă", "desc": "Rostogolirea lovește tot ce atinge.", "fx": {"rollStrike": 0.8}},
+  {"id": "zid", "runes": ["ghimpi", "scoarta"], "name": "Zid Viu", "desc": "Poțiunea trimite o explozie în jur.", "fx": {"potionNova": 3}},
+  {"id": "ceasornic", "runes": ["clepsidra", "alchimie"], "name": "Ceasornic", "desc": "Dușmanii uciși grăbesc relicvele.", "fx": {"killRelic": 0.6}},
+  {"id": "roi", "runes": ["aura", "suflu"], "name": "Roi de Scântei", "desc": "Din dușmanii uciși se nasc licurici.", "fx": {"wispOnKill": 0.12}},
+  {"id": "dans", "runes": ["graba", "pas"], "name": "Dansul", "desc": "Lovești mai tare cât timp ești în mișcare.", "fx": {"momentum": 0.25}},
+  {"id": "tinta", "runes": ["precizie", "tais"], "name": "Ochi Deschis", "desc": "Lovești mai tare cât timp stai pe loc.", "fx": {"stillness": 0.35}},
+  {"id": "pact", "runes": ["jertfa", "foame"], "name": "Pactul", "desc": "Fiecare lovitură îți crește viteza.", "fx": {"frenzy": 0.015}},
+  {"id": "comoara", "runes": ["noroc", "banut"], "name": "Mână Bună", "desc": "Șansă mai mare la obiecte Mitice.", "fx": {"mythicLuck": 0.5}},
+  {"id": "clipa", "runes": ["nimb", "avant"], "name": "Clipa", "desc": "O rostogolire prin pericol încetinește lumea.", "fx": {"timeWarp": 1}}
+]
