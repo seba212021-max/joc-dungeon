@@ -16,6 +16,7 @@
 - [x] E1. Lupta din Galerii și HUD-ul nou: în cod, previzualizate local; de confirmat pe capturile din CI
 - [ ] E2. Lume, materiale, lumină: scrise pentru toate zonele, de finisat după capturi
 - [ ] E3. Personaje, arme, VFX: scrise, de finisat după capturi
+  - Finisat local după 65e1881: tabăra evoluează (rune și ghirlande), boșii rămân vizibili la schimbarea fazei, Ocna mai închisă, efectele elementare vizibile în capturi; de confirmat pe următoarele capturi
 - [ ] E4. Meniuri: toate rescrise (erou 3D, fierar cu forjare, negustor, harta adâncurilor, titlu, încărcare, setări, pauză, rezultat); de confirmat pe capturi
 - [ ] E5. Ceasul: arena, avertizările, meniul pe o pagină, echipamentul și rezultatul rescrise; de confirmat pe capturi
 - [ ] E6. Optimizare, comparația finală, build publicat
