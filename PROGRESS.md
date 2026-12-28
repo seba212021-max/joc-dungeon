@@ -24,11 +24,14 @@ Extinderea de conținut (renaștere, 10 zone, secrete) se lucrează pe ramura `e
 
 Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-tool ui <dosar> <lățime> <înălțime> <dreapta> <jos>`. Scenele din meniuri: `vatra-tool vitrina <dosar>`; harta: `vatra-tool harta <fișier> <lățime> <înălțime>`; arena de ceas: `vatra-tool watch <fișier> <zonă>`.
 
+## Proba jucată
+`scripts/ci-play.sh` (jobul `proba` din CI) pornește aplicațiile reale în simulator: o salvare veche, atingeri adevărate, prima oră a unui jucător nou, un tur prin toate zonele și tipurile de misiuni, renașterea și întoarcerea la copie, închiderea forțată, sincronizarea cu ceasul (și cu telefonul oprit) și toate arenele de pe ceasul mic. Doar proba: workflow-ul CI pornit manual cu `doar_proba`.
+
 ## Extinderea progresului (ramura `extindere`, criteriile I-M din SPEC.md)
-- [x] X1. Renașterea Jarului: logică, salvare v5, arbore cu 36 de noduri, regula pentru ceas, ecrane, aspectul eroului și al vetrei; teste în `RebirthTests`. Ecranele sunt verificate doar ca sintaxă: de confirmat pe Mac (scenele 29-32)
-- [x] X2. 51 de obiecte, 28 de relicve, 13 obiecte Mitice, 10 seturi, 53 de rune cu 5 trepte, 16 combinații, rune cu preț; teste în `GearTests`. Ecranele (scenele 33-34) de confirmat pe Mac
-- [x] X3. 10 zone cu mecanici proprii, 10 boși, peste 100 de camere, 5 tipuri noi de misiuni, Adâncul, 2 dificultăți, riscuri; teste în `DepthTests`. Ecranele (scenele 35-52, ceas 8-10) de confirmat pe Mac
-- [x] X4. 17 obiecte secrete, zona și bossul secret, stele cu inscripții, Codex; soluțiile doar în SECRETE.md, testele în `SecretTests` (fiecare secret e obținut prin acțiuni din joc). Ecranele (scenele 53-57, ceas 11) de confirmat pe Mac
+- [x] X1. Renașterea Jarului: logică, salvare v5, arbore cu 36 de noduri, regula pentru ceas, ecrane, aspectul eroului și al vetrei; teste în `RebirthTests`. Ecranele sunt confirmate pe capturi (29-32)
+- [x] X2. 51 de obiecte, 28 de relicve, 13 obiecte Mitice, 10 seturi, 53 de rune cu 5 trepte, 16 combinații, rune cu preț; teste în `GearTests`. Ecranele sunt confirmate pe capturi (33-34)
+- [x] X3. 10 zone cu mecanici proprii, 10 boși, peste 100 de camere, 5 tipuri noi de misiuni, Adâncul, 2 dificultăți, riscuri; teste în `DepthTests`. Ecranele sunt confirmate pe capturi (35-52, ceas 8-10)
+- [x] X4. 17 obiecte secrete, zona și bossul secret, stele cu inscripții, Codex; soluțiile doar în SECRETE.md, testele în `SecretTests` (fiecare secret e obținut prin acțiuni din joc). Ecranele sunt confirmate pe capturi (53-57, ceas 11)
 - [ ] X5. Balans cu botul pe toată cariera, seed-uri, capturi, build
   - Balans făcut (14 cariere întregi, `vatra-tool cariera 14 3 5 0.75`): prima renaștere la 4,3 h în medie (3,8–5,5), următoarele la 3,2 și 2,9 h, tot jocul în 14,5 h (13,3–16,8). Cea mai lungă pauză fără nimic nou: 13 minute.
   - Ora la care se termină ultima zonă, prima viață: Scânteie 0,8 h, Flacără 1,65 h, Infern 3,65 h. A patra viață: Scânteie 10,6 h, Flacără 11,0 h, Infern 11,5 h, Văpaie 12,2 h, Beznă 13,3 h, apoi zonele rămase.
