@@ -64,6 +64,20 @@ case "preview":
         let sec = Int(Date().timeIntervalSince(t0) * 10), fx = (f.blended.count + f.additive.count) / 3
         print("\(list[k]): \(f.instanceCount) instanțe, \(f.lights.count) lumini, \(tris) triunghiuri, fx \(fx), \(sec) zecimi s")
     }
+case "watch":
+    // compune un cadru de arenă ca pe ceas: fundal + sprite-uri
+    let zone = args.count > 3 ? args[3] : "galerii", k: Float = 44
+    let s = GameSim(mode: .arena, mission: MissionConfig(zone: zone, difficulty: "scanteie", threat: 1, seed: 4), loadout: BotRun.gear(power: 4), tuning: .watch())
+    var bot = Bot(seed: 2, skill: 0.6)
+    for _ in 0..<2000 { s.step(1.0 / 30, bot.input(s, 1.0 / 30)); if s.enemies.count >= 3 && s.hero.swinging && s.hero.swingT > 0.1 { break } }
+    let t0 = Date(), (bg, c) = Sprites.arena(s.dungeon, pixelsPerUnit: k); let t1 = Date()
+    var o = bg; let size = Int(k * Sprites.span)
+    func put(_ b: Bitmap, _ p: Vec2) { let a = Iso.project(p), q = Iso.project(c), cx = Double(bg.width) / 2 + (a.x - q.x) * Double(k), cy = Double(bg.height) / 2 - (a.y - q.y + 0.62 * 0.74) * Double(k); for y in 0..<b.height { for x in 0..<b.width { let X = Int(cx) - b.width / 2 + x, Y = Int(cy) - b.height / 2 + y, i = (y * b.width + x) * 4; if X >= 0, Y >= 0, X < o.width, Y < o.height, b.data[i + 3] > 127 { for n in 0..<3 { o.data[(Y * o.width + X) * 4 + n] = b.data[i + n] } } } } }
+    var list: [(Vec2, Bitmap)] = s.enemies.map { ($0.pos, Sprites.enemy($0.def.id, dir: Sprites.direction($0.facing), pose: $0.state == .windup ? .windup : .walk(1), size: size)) }
+    list.append((s.hero.pos, Sprites.hero(s.loadout, dir: Sprites.direction(s.hero.facing), pose: .attack(combo: 0, frame: 1), size: size)))
+    for (p, b) in list.sorted(by: { Iso.depth($0.0) < Iso.depth($1.0) }) { put(b, p) }
+    let r = Iso.unproject(Iso.project(Vec2(3, 5)).x, Iso.project(Vec2(3, 5)).y); print("invers", r.x, r.y, "fundal \(bg.width)x\(bg.height) în", t1.timeIntervalSince(t0), "s; sprite", Date().timeIntervalSince(t1) / Double(list.count))
+    try! o.png().write(to: URL(fileURLWithPath: args[2]))
 case "icons":
     // planșă cu toate iconițele, pentru verificare vizuală
     let S = 96, d = GameData.shared

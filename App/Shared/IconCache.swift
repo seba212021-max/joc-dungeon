@@ -24,6 +24,8 @@ enum IconCache {
     static func rune(_ id: String) -> UIImage { image("u-\(id)") { Icons.rune(id) } }
     static func boss(_ id: String) -> UIImage { image("b-\(id)") { Icons.boss(id, size: 200) } }
     static func hero(_ l: Loadout) -> UIImage { image("h-\(l.armor.def)-\(l.melee.def)") { Icons.hero(l, size: 420) } }
+    /// Portret mic, pentru ceas.
+    static func small(_ l: Loadout) -> UIImage { image("s-\(l.armor.def)-\(l.melee.def)") { Icons.hero(l, size: 130) } }
     /// Pregătește iconițele în fundal, ca meniurile să se deschidă imediat.
     static func warmUp() {
         DispatchQueue.global(qos: .utility).async {

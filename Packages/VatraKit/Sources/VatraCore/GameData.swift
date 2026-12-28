@@ -142,7 +142,7 @@ public struct WatchDef: Codable, Sendable {
     public let waves: [Int]
     public let restBetweenWaves, rewardItemChance, hapticLead: Double
     public let chestPrice: Int
-    public let autoShootMin: Double
+    public let autoShootMin, autoPotion: Double
 }
 
 /// O cameră scrisă manual, ca text.

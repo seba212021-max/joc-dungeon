@@ -6,6 +6,7 @@ extension GameSim {
     func automatic(_ i: Input) -> Input {
         var i = i
         i.attack = false; i.shoot = false
+        if hero.hp < stats.maxHP * data.watch.autoPotion && hero.potionCD <= 0 { i.potion = true } // un singur buton: poțiunea se bea singură
         guard let t = aimTarget(nil, range: 9, cone: 9) else { return i }
         let d = enemies[t].pos.distance(hero.pos) - enemies[t].radius
         if d < (loadout.melee.definition(data).range ?? 1.7) { i.attack = true }

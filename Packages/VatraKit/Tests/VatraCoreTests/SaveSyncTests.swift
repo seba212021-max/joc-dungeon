@@ -132,4 +132,14 @@ final class SyncTests: XCTestCase {
     func testTwoWatchesDoNotCollide() {
         var p = SaveGame(); p.apply(batch: [SyncEvent(device: "a", seq: 1, action: .reward(.coins(5))), SyncEvent(device: "b", seq: 1, action: .reward(.coins(7)))]); XCTAssertEqual(p.coins, 12)
     }
+    func testWatchStateSurvivesOldBase() throws {
+        var w = WatchState(device: "c"); w.base.coins = 70; w.record(.reward(.coins(5))); w.record(.arena(won: true, kills: 9))
+        XCTAssertEqual(WatchState.decode(try JSONEncoder().encode(w)), w)
+        // o salvare de bază ilizibilă nu pierde evenimentele
+        var o = try JSONSerialization.jsonObject(with: JSONEncoder().encode(w)) as! [String: Any]
+        o["base"] = ["version": 99]; o["nextSeq"] = nil
+        let r = WatchState.decode(try JSONSerialization.data(withJSONObject: o))
+        XCTAssertEqual(r?.pending, w.pending); XCTAssertEqual(r?.nextSeq, 3)
+        XCTAssertNil(WatchState.decode(Data("nimic".utf8)))
+    }
 }

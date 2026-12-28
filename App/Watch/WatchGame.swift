@@ -1,0 +1,170 @@
+import SwiftUI
+import WatchKit
+import VatraAudio
+import VatraCore
+import VatraVoxel
+
+struct ArenaHUD: Equatable { var hp = 1.0, shield = false, wave = 0, waves = 5, action = 0, ready = true, cooldown = 0.0, essence = 0.0, message: String? }
+struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: [String], kills: Int, time: Double }
+
+/// Starea aplicației de ceas: progresul văzut de jucător, arena curentă, sincronizarea.
+@MainActor final class WatchGame: ObservableObject {
+    enum Screen { case menu, loading, arena, result }
+    @Published var screen = Screen.menu
+    @Published private(set) var view: SaveGame
+    @Published private(set) var unsent = 0
+    @Published var hud = ArenaHUD()
+    @Published private(set) var result: ArenaResult?
+    @Published var zone: String { didSet { UserDefaults.standard.set(zone, forKey: "zona") } }
+    @Published var threat = 1
+    @Published var sound: Bool { didSet { UserDefaults.standard.set(sound, forKey: "sunet"); applySound() } }
+    /// Poziția coroanei; acțiunea aleasă e restul împărțirii la numărul de acțiuni.
+    @Published var crown = 0.0 { didSet { let a = actionIndex; if a != hud.action { hud.action = a } } }
+
+    private(set) var scene: ArenaScene?
+    let link = WatchLink()
+    private var state: WatchState, player: SoundPlayer?, xp = 0, coins = 0, bankT = 0.0, loadToken = 0
+    private let store: SaveStore, disk = DispatchQueue(label: "vatra.ceas.salvare", qos: .utility)
+    let demo: String?
+
+    init() {
+        let a = ProcessInfo.processInfo.arguments
+        demo = a.firstIndex(of: "-demo").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
+        store = SaveStore(directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(demo == nil ? "Vatra" : "VatraDemo"), name: "ceas")
+        var s = demo == nil ? (try? store.readPayload()).flatMap { WatchState.decode($0) } ?? WatchState() : WatchState(device: "demo")
+        if demo != nil { s.base = DemoSave.make() }
+        state = s; view = s.view; unsent = s.pending.count
+        zone = UserDefaults.standard.string(forKey: "zona") ?? "galerii"
+        sound = UserDefaults.standard.object(forKey: "sunet") as? Bool ?? true
+        if !openZones.contains(zone) { zone = openZones.last ?? "galerii" }
+        threat = bestThreat
+        link.pending = { [weak self] in self?.state.pending ?? [] }
+        link.onSave = { [weak self] in self?.receive($0) }
+        if let demo { startDemo(demo) } else { persist(); link.activate(); applySound() }
+    }
+
+    // MARK: Progres
+    private func persist() {
+        guard demo == nil else { return }
+        let s = state, st = store
+        disk.async { try? st.write(s) }
+    }
+    private func changed() { view = state.view; unsent = state.pending.count }
+    private func record(_ a: [SyncAction]) {
+        guard demo == nil, !a.isEmpty else { return }
+        let e = a.map { state.record($0) }
+        persist(); changed(); link.queue(e)
+    }
+    private func receive(_ s: SaveGame) {
+        guard state.receive(s) else { return }
+        persist(); changed()
+        if !openZones.contains(zone) { zone = openZones.last ?? "galerii" }
+        if screen == .menu { threat = min(threat, 6) }
+        if !state.pending.isEmpty { link.resend() }
+    }
+    func equip(_ i: Item) { record([.equip(itemID: i.id, at: Date().timeIntervalSince1970)]); play(.click) }
+    var chestPrice: Int { GameData.shared.watch.chestPrice }
+    @Published private(set) var lastChest: Item?
+    func buyChest() {
+        guard view.coins >= chestPrice else { play(.failure); return }
+        let i = SaveGame.arenaChest(power: view.loadout.power, seed: UInt64.random(in: 1 ... .max))
+        record([.purchase(cost: chestPrice, item: i)]); lastChest = i
+        play(.success); player?.play(i.rarity == .unic ? .itemUnique : .itemRare)
+    }
+
+    // MARK: Arena
+    var openZones: [String] { GameData.shared.zones.map(\.id).filter { view.isUnlocked(zone: $0, difficulty: "scanteie") } }
+    var difficulty: String { GameData.shared.difficulties.last { view.isUnlocked(zone: zone, difficulty: $0.id) }?.id ?? "scanteie" }
+    private func mission(_ t: Int, seed: UInt64 = 1) -> MissionConfig { MissionConfig(zone: zone, difficulty: difficulty, threat: t, seed: seed) }
+    var bestThreat: Int { (1...6).last { mission($0).power() <= view.loadout.power + 1 } ?? 1 }
+    func nextZone() { let o = openZones; zone = o[((o.firstIndex(of: zone) ?? 0) + 1) % o.count]; threat = bestThreat; play(.click) }
+
+    /// Acțiunile coroanei: rostogolire plus relicvele echipate.
+    var actions: [Int?] { [nil] + (scene?.sim.loadout.relics ?? view.loadout.relics).enumerated().compactMap { $1 == nil ? nil : $0 } }
+    var actionIndex: Int { let n = actions.count; return ((Int(crown.rounded()) % n) + n) % n }
+    var actionIcon: UIImage {
+        if let k = actions[min(actionIndex, actions.count - 1)], let id = scene?.sim.loadout.relics[k] { return IconCache.relic(id) }
+        return IconCache.rune("avant")
+    }
+
+    func startArena() {
+        loadToken += 1; let token = loadToken
+        let m = mission(threat, seed: UInt64.random(in: 1 ... .max)), l = view.loadout, owned = Set(view.relics)
+        screen = .loading; result = nil; crown = 0; xp = 0; coins = 0; bankT = 0
+        Task.detached(priority: .userInitiated) {
+            let art = ArenaArt(m, l)
+            await MainActor.run {
+                guard token == self.loadToken else { return }
+                let s = GameSim(mode: .arena, mission: m, loadout: l, tuning: .watch()); s.ownedRelics = owned
+                let sc = ArenaScene(sim: s, art: art); sc.game = self
+                self.scene = sc; self.hud = ArenaHUD(waves: GameData.shared.watch.waves.count)
+                self.screen = .arena; self.play(.start)
+            }
+        }
+    }
+    /// Apelată de scenă după fiecare pas.
+    func after(_ s: GameSim, _ events: [SimEvent], _ dt: Double) {
+        player?.play(events, hero: s.hero.pos)
+        for e in events {
+            switch e {
+            case .warn: play(.directionUp)       // înainte de lovitură
+            case .heroHit: play(.click)
+            case .heroDied: play(.failure)
+            case .missionComplete: play(.success)
+            case .wave(let n): hud.message = "Valul \(n)"; let t = loadToken; DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { if t == self.loadToken { self.hud.message = nil } }
+            default: break
+            }
+        }
+        var now: [SyncAction] = []
+        for r in s.drainRewards() {
+            switch r { case .xp(let v): xp += v; case .coins(let v): coins += v; default: now.append(.reward(r)); if case .relic(let id) = r { s.ownedRelics.insert(id) } }
+        }
+        bankT += dt
+        if !now.isEmpty || bankT > 15 || s.outcome != .running { now += bank() }
+        record(now)
+        if s.outcome != .running { finish(s) }
+    }
+    /// XP-ul și monedele se strâng, ca să nu trimitem un eveniment pentru fiecare dușman.
+    private func bank() -> [SyncAction] {
+        var a: [SyncAction] = []
+        if xp > 0 { a.append(.reward(.xp(xp))) }; if coins > 0 { a.append(.reward(.coins(coins))) }
+        xp = 0; coins = 0; bankT = 0
+        return a
+    }
+    private func finish(_ s: GameSim) {
+        guard screen == .arena else { return }
+        let won = s.outcome == .victory, e = s.earned
+        record([.arena(won: won, kills: s.kills)])
+        result = ArenaResult(won: won, xp: e.xp, coins: e.coins, items: e.items, relics: e.relics, kills: s.kills, time: s.time)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (won ? 0.2 : 0.9)) { guard self.screen == .arena else { return }; self.scene?.isPaused = true; self.scene = nil; self.screen = .result }
+    }
+    /// Abandonul păstrează tot ce s-a câștigat până acum.
+    func abandon() { guard let s = scene?.sim, s.outcome == .running else { return }; s.abandon(); after(s, s.drainEvents(), 0) }
+    func sleep() { if screen == .arena { record(bank()) }; scene?.asleep = true; player?.stop(); disk.sync {} }
+    func wake() { scene?.asleep = false; if sound { player?.start() }; link.resend() }
+
+    func play(_ h: WKHapticType) { WKInterfaceDevice.current().play(h) }
+    private func applySound() {
+        guard demo == nil else { return }
+        if sound { if player == nil { player = SoundPlayer(voices: 6); player?.effects = 0.6; player?.music = 0 }; player?.start() } else { player?.stop() }
+    }
+
+    // MARK: Capturi
+    enum Route: Hashable { case gear, options }
+    @Published var path: [Route] = []
+    private func startDemo(_ n: String) {
+        switch n {
+        case "arena", "arena2":
+            if n == "arena2" { zone = "bolta" } else { zone = "cisterne" }
+            let m = MissionConfig(zone: zone, difficulty: "scanteie", threat: 2, seed: n == "arena" ? 4 : 9), l = view.loadout
+            let s = GameSim(mode: .arena, mission: m, loadout: l, tuning: .watch()), sc = ArenaScene(sim: s, art: ArenaArt(m, l, warm: false))
+            var bot = Bot(seed: 2, skill: 0.6)
+            for _ in 0..<2400 { s.step(1.0 / 30, bot.input(s, 1.0 / 30)); if s.enemies.count >= 3 && s.hero.swinging && s.hero.swingT > 0.1 && s.telegraphs.count > 0 { break } }
+            sc.game = self; sc.frozen = true; scene = sc; screen = .arena
+            hud = ArenaHUD(wave: s.wave, waves: GameData.shared.watch.waves.count); crown = 1
+        case "echipament": path = [.gear]
+        case "rezultat": result = ArenaResult(won: true, xp: 96, coins: 41, items: Array(view.inventory.suffix(2)), relics: [], kills: 19, time: 102); screen = .result
+        default: break
+        }
+    }
+}

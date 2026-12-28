@@ -3,8 +3,8 @@ import VatraCore
 
 /// Iconițe randate din aceleași modele voxel ca în joc.
 public enum Icons {
-    static func render(_ list: [Instance], meshes ids: [Int], size: Int, center: F3, span: Float, dir: F3 = F3(0.5, 0.55, 1), width: Int? = nil) -> Bitmap {
-        let ss = 2, h = size * ss, w = (width ?? size) * ss, d = normalize(dir)
+    static func render(_ list: [Instance], meshes ids: [Int], size: Int, center: F3, span: Float, dir: F3 = F3(0.5, 0.55, 1), width: Int? = nil, supersample ss: Int = 2) -> Bitmap {
+        let h = size * ss, w = (width ?? size) * ss, d = normalize(dir)
         let vp = Mat4.ortho(span * Float(w) / Float(h), span, near: 0.1, far: 20) * Mat4.look(from: center + d * 8, to: center)
         let u = Uniforms(viewProj: vp, shadow: vp, eye: F4(center.x + d.x * 8, center.y + d.y * 8, center.z + d.z * 8, 0), sun: F4(0.35, 0.75, 0.6, 1.15), sunColor: F4(1, 0.95, 0.86, 0), sky: F4(0.5, 0.55, 0.7, 0), ground: F4(0.32, 0.24, 0.24, 0), fog: F4(0, 0, 0, 0), focus: F4(center.x, 0, center.z, 0), params: F4(0, 1.05, 0, 1.08))
         var f = RenderFrame(uniforms: u)

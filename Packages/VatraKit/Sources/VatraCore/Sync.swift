@@ -54,6 +54,20 @@ public struct WatchState: Codable, Equatable, Sendable {
     public var base = SaveGame(), pending: [SyncEvent] = []
     public init(device: String = UUID().uuidString) { self.device = device }
 
+    /// Citește starea de pe disc. Salvarea din interior trece prin migrare, iar evenimentele neconfirmate se păstrează
+    /// chiar dacă restul nu mai poate fi citit.
+    public static func decode(_ d: Data) -> WatchState? {
+        guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let device = o["device"] as? String else { return nil }
+        var w = WatchState(device: device)
+        w.nextSeq = o["nextSeq"] as? Int ?? 1
+        if let b = o["base"], let bd = try? JSONSerialization.data(withJSONObject: b), let s = try? Migration.decode(bd) { w.base = s }
+        for e in o["pending"] as? [Any] ?? [] {
+            if let ed = try? JSONSerialization.data(withJSONObject: e), let x = try? JSONDecoder().decode(SyncEvent.self, from: ed) { w.pending.append(x) }
+        }
+        w.nextSeq = max(w.nextSeq, (w.pending.map(\.seq).max() ?? 0) + 1)
+        return w
+    }
+
     /// Ce vede jucătorul: starea telefonului plus tot ce nu a fost încă confirmat.
     public var view: SaveGame { var s = base; s.apply(batch: pending); return s }
 
