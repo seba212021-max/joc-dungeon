@@ -21,8 +21,6 @@ struct HUDView: View {
             }
             VStack(spacing: 6) {
                 Spacer().frame(height: 48) // sub rândul de sus, ca să nu acopere viețile și monedele
-                if h.boss == nil, !h.objective.isEmpty { Text(h.objective).font(.chunky(13)).framed(.plate, h: 16, v: 7).bump(h.objective, 1.08) }
-                if let t = h.tutorial { TutorialCard(text: t) }
                 if let d = h.dps { Text("\(d) daune pe secundă").font(.chunky(16)).foregroundStyle(Color.gold).framed(.plate, h: 14, v: 8) }
                 if let b = game.banner {
                     VStack(spacing: 3) { CarvedTitle(b.title, 34); RuneDivider(); Text(b.subtitle).font(.chunky(15, .semibold)).shadow(color: .black, radius: 2).shadow(color: .black, radius: 3) }
@@ -33,6 +31,9 @@ struct HUDView: View {
             }.allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 5) {
                 Spacer().frame(height: 84)
+                // obiectivul și sfaturile stau sub viață, nu peste luptă
+                if h.boss == nil, h.tutorial == nil, !h.objective.isEmpty { HStack(spacing: 6) { Symbol("harta", 18); Text(h.objective).font(.chunky(12)) }.framed(.plate, h: 11, v: 6).bump(h.objective, 1.08) }
+                if let t = h.tutorial { TutorialCard(text: t) }
                 ForEach(game.toasts) { t in
                     HStack(spacing: 7) { if let i = t.icon { Image(uiImage: i).resizable().scaledToFit().frame(width: 26, height: 26) }; Text(t.text).font(.chunky(13)).foregroundStyle(t.color) }
                         .framed(.plate, h: 11, v: 6).transition(.move(edge: .leading).combined(with: .opacity))
@@ -84,5 +85,5 @@ private struct BossBar: View {
 private struct TutorialCard: View {
     @EnvironmentObject var game: Game
     var text: String
-    var body: some View { Text(text).font(.chunky(18)).multilineTextAlignment(.center).framed(.panel, h: 26, v: 14).animation(.default, value: text) }
+    var body: some View { Text(text).font(.chunky(15)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 230, alignment: .leading).framed(.panel, h: 18, v: 12).animation(.default, value: text) }
 }

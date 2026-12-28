@@ -12,7 +12,7 @@ public func rarityColor(_ r: Rarity) -> F3 { switch r { case .comun: F3(0.75, 0.
 /// Venele de lumină ale obiectelor fermecate: albastre la rare, de jar la unice, trandafirii la mitice.
 func charm(_ r: Rarity) -> Float { switch r { case .comun: 0; case .rar: -0.8; case .unic: 1; case .mitic: 2 } }
 /// Lumina de contur a eroului: cu fiecare renaștere jarul devine tot mai alb.
-func heroRim(_ rebirths: Int) -> F3 { mix(F3(0.95, 0.62, 0.28), F3(0.86, 0.93, 1.05), min(1, Float(rebirths) / 5)) }
+func heroRim(_ rebirths: Int) -> F3 { mix(F3(1.15, 1.0, 0.72), F3(0.86, 0.93, 1.05), min(1, Float(rebirths) / 5)) }
 
 /// Transformă starea simulării și evenimentele ei în cadre de desenat. Independent de platformă.
 public final class SceneComposer {
@@ -36,6 +36,11 @@ public final class SceneComposer {
     public var cameraDistance: Float = 15.5, cameraOffset = F3.zero
     /// Cât se mută eroul față de centrul ecranului, ca butoanele să nu acopere lupta (dreapta, sus), în unități de lume.
     public var framing = SIMD2<Float>(0, 0)
+    /// Așezarea din luptă: eroul stă în stânga centrului, ca dușmanii din dreapta lui să nu ajungă sub butoane.
+    public static let fightFraming = SIMD2<Float>(-1.35, 0.4)
+    private var lastVP = Mat4(F4(1, 0, 0, 0), F4(0, 1, 0, 0), F4(0, 0, 1, 0), F4(0, 0, 0, 1)), eyeNow = F3(0, 0, 0)
+    /// Locul unui punct din lume pe ecran, în fracțiuni (0...1, de sus în jos).
+    public func screen(_ p: Vec2, _ h: Float = 0.6) -> SIMD2<Float> { let c = lastVP * F4(Float(p.x), h, Float(p.y), 1), w = max(0.01, c.w); return SIMD2(0.5 + c.x / w * 0.5, 0.5 - c.y / w * 0.5) }
     /// Câte zone au fost terminate: tabăra crește odată cu ele.
     public var campStage = 0
     /// Când e pusă, cadrul arată alcovul din meniuri în locul lumii.
@@ -155,12 +160,20 @@ public final class SceneComposer {
         if !crit, let i = popups.firstIndex(where: { !$0.crit && $0.t < 0.3 && $0.c == c && length($0.p - p) < 0.8 }) { popups[i].value += v; popups[i].t = min(popups[i].t, 0.06); return }
         guard popups.count < 22 else { return }
         func at(_ q: F3, _ s: Int) -> SIMD2<Float> { SIMD2<Float>(dot(q, Self.right), dot(q, Self.up)) + Self.slots[s] }
+        func half(_ v: Double, _ z: Float) -> Float { Float(String(Int(max(1, v))).count) * 0.11 * z + 0.05 }
+        let mine = half(v, size)
         func free(_ s: Int) -> Bool {
             let a = at(p, s)
-            for o in popups where o.t < 0.75 { let d: SIMD2<Float> = at(o.p, o.slot) - a; if Swift.abs(d.x) < 0.62 && Swift.abs(d.y) < 0.4 { return false } }
+            for o in popups where o.t < 0.75 { // cifrele urcă: se compară și locul de acum, și cel de pornire
+                let d: SIMD2<Float> = at(o.p, o.slot) - a, w = mine + half(o.value, o.size), h = 0.24 * (size + o.size), k = 1 - o.t / 0.85, up = 0.75 * (1 - k * k)
+                if Swift.abs(d.x) < w, Swift.abs(d.y) < h || Swift.abs(d.y + up) < h { return false }
+            }
             return true
         }
-        let slot = Self.slots.indices.first(where: free) ?? popups.count % Self.slots.count
+        guard let slot = Self.slots.indices.first(where: free) ?? (crit ? 5 : nil) else { // nu mai e loc: se adună la cea mai apropiată
+            if let i = popups.indices.filter({ !popups[$0].crit && popups[$0].plus == plus }).min(by: { length(popups[$0].p - p) < length(popups[$1].p - p) }) { popups[i].value += v }
+            return
+        }
         popups.append(Popup(p: p, value: v, plus: plus, crit: crit, c: c, t: 0, size: size, slot: slot))
     }
 
@@ -266,6 +279,7 @@ public final class SceneComposer {
         func put(_ mesh: Int, _ m: Affine, _ tint: F4 = F4(1, 1, 1, 0), _ fx: F4 = .zero) { buckets[mesh].append(Instance(m, tint: tint, fx: fx)) }
         func shadowBlob(_ p: Vec2, _ r: Float, _ a: Float = 0.42) { disc(&blend, w3(p, 0.03), r, F4(0, 0, 0.02, a)) }
 
+        lastVP = vp; eyeNow = eye
         hero(s, put, &blend, &lights)
         if s.hero.alive { shadowBlob(s.hero.pos, 0.48) }
         for e in s.enemies where near(e.pos) { enemy(e, put, &blend, &add, &lights, right, up); if e.state != .burrowed { shadowBlob(e.pos, Float(e.radius) * 1.35) } }
@@ -367,8 +381,17 @@ public final class SceneComposer {
     private func quadFX(_ o: inout [FXVertex], _ a: F3, _ b: F3, _ c: F3, _ d: F3, _ k: F4, _ kind: Float, z: Float = 0, w: Float = 0) { let v = [FXVertex(a, k, -1, kind == FX.fog || kind == FX.circle || kind == FX.sigil || kind == FX.cone || kind == FX.dome ? -1 : 0, kind: kind, z: z, w: w), FXVertex(b, k, 1, kind == FX.fog || kind == FX.circle || kind == FX.sigil || kind == FX.cone || kind == FX.dome ? -1 : 0, kind: kind, z: z, w: w), FXVertex(c, k, 1, 1, kind: kind, z: z, w: w), FXVertex(d, k, -1, 1, kind: kind, z: z, w: w)]; o += [v[0], v[1], v[2], v[0], v[2], v[3]] }
     private func weight(_ l: PointLight) -> Float { let d = F3(l.p.x, l.p.y, l.p.z) - focus; return l.c.w * l.p.w / (2 + length(d)) }
 
+    /// Când bossul acoperă eroul, eroul se desenează mai aproape de cameră, pe aceeași rază: rămâne în același loc pe ecran, dar în fața bossului.
+    private func forward(_ s: GameSim) -> Affine {
+        guard s.hero.alive, let b = s.enemies.first(where: { $0.boss != nil && $0.alive && $0.state != .asleep }) else { return .scale(1) }
+        let d = b.pos - s.hero.pos, front = Float(d.x + d.y) * 0.7071, side = abs(Float(d.x - d.y)) * 0.7071, R = Float(b.radius) * Float(b.scale), tall: Float = 4.6
+        let k = smooth(-R - 0.8, -R * 0.4, front) * (1 - smooth(tall * 0.85, tall * 1.1, front)) * (1 - smooth(R + 0.4, R + 1.2, side))
+        guard k > 0.01 else { return .scale(1) }
+        let q = min(0.5, k * (max(0, front) + R + 2.2) / max(1, length(eyeNow - w3(s.hero.pos, 0.6))))
+        return .move(eyeNow * q) * .scale(1 - q)
+    }
     private func hero(_ s: GameSim, _ put: (Int, Affine, F4, F4) -> Void, _ blend: inout [FXVertex], _ lights: inout [PointLight]) {
-        let h = s.hero, m = lib.model("hero_" + s.loadout.armor.definition().style)
+        let h = s.hero, m = lib.model("hero_" + s.loadout.armor.definition().style), near = forward(s)
         var p = Pose(); p.time = time; p.walk = heroWalk; p.speed = Float(min(1, h.vel.length / 4))
         if h.swinging { p.attack = Float(h.swingT / max(0.01, h.swingDuration)); p.combo = h.combo; p.style = swingInfo.style }
         if h.rolling { p.roll = Float(h.rollT / 0.34) }
@@ -381,12 +404,12 @@ public final class SceneComposer {
         if h.shield > 0 { tint = F4(0.95, 0.95, 1.1, 0.12); fx.z = 1.2 }
         if h.rageT > 0 { tint = F4(1.25, 0.72, 0.66, 0.2); fx.z = 1.2 }
         if h.ghostT > 0 { tint = F4(0.6, 0.85, 1.15, 0.45); fx.z = 1.6 }
-        for (i, t) in pose.parts.enumerated() { put(m.parts[i].mesh, t, tint, fx); ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.62, 0.25, 0.6))); contour(m.parts[i].mesh, t, heroRim(s.loadout.rebirths)) }
-        for (id, t, c) in lib.honors(s.loadout.rebirths, pose.parts, time) { put(lib.mesh(id), t, c, .zero) }
+        for (i, t0) in pose.parts.enumerated() { let t = near * t0; put(m.parts[i].mesh, t, tint, fx); ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.62, 0.25, 0.6))); contour(m.parts[i].mesh, t, heroRim(s.loadout.rebirths), s.bossActive ? 1.7 : 1.3) }
+        for (id, t, c) in lib.honors(s.loadout.rebirths, pose.parts, time) { put(lib.mesh(id), near * t, c, .zero) }
         if s.loadout.rebirths > 0, !reduceEffects, rng.chance(0.03 * Double(min(5, s.loadout.rebirths))) { mote(w3(h.pos, r(0.3, 1.3)) + F3(r(-0.3, 0.3), 0, r(-0.3, 0.3)), heroRim(s.loadout.rebirths), size: 0.04, life: 1, up: 0.8) }
         let w = s.loadout.melee, style = w.definition().style, shape = w.definition().model, idle = s.mode == .camp && !h.swinging
         let rim = heroRim(s.loadout.rebirths)
-        func hold(_ id: String, _ t: Affine, _ r: Rarity) { put(lib.mesh(id), t, F4(1, 1, 1, 0), F4(fx.x, 0, 0.55, charm(r))); contour(lib.mesh(id), t, r == .comun ? rim : rarityColor(r), 0.8) }
+        func hold(_ id: String, _ t0: Affine, _ r: Rarity) { let t = near * t0; put(lib.mesh(id), t, F4(1, 1, 1, 0), F4(fx.x, 0, 0.55, charm(r))); contour(lib.mesh(id), t, r == .comun ? rim : rarityColor(r), 0.8) }
         let back = pose.parts[0] * .move(0, 0.34, -0.33)
         if bowT > 0 { let r = s.loadout.ranged; hold(r.definition().model, pose.offhand * .rotX(1.55), r.rarity) }
         else if idle { // în tabără arma stă pe spate, în diagonală
@@ -432,13 +455,15 @@ public final class SceneComposer {
         if e.shade { tint = F4(0.34, 0.30, 0.62, 0.12); fx.y = max(fx.y, 0.16 + 0.06 * sin(time * 5 + Float(e.id))); if !reduceEffects, rng.chance(0.2) { mote(w3(e.pos, r(0.2, 1.1)) + F3(r(-0.3, 0.3), 0, r(-0.3, 0.3)), F3(0.5, 0.4, 0.95), size: 0.07, life: 0.7, up: 0.7) } } // ridicat din moarte: doar conturul și ochii au rămas
         if e.ward > 0 { let q = Self.right * (Float(e.radius) + 0.5), v = Self.up * (m.height * sc * 0.62 + 0.15), o = w3(e.pos, m.height * sc * 0.5); quadUV(&add, o - q - v, o + q - v, o + q + v, o - q + v, F4(1, 0.62, 0.2, 0.55 + 0.12 * sin(time * 4)), FX.dome, v0: -1, v1: 1) }
         if let el = e.elite { // elitele: coroană proprie, semn rotitor sub picioare, lumină
-            let c = Self.eliteColor(el.id); fx.z = 1.5; fx.w = c.x > c.z ? 0.45 : -0.45
+            let c = Self.eliteColor(el.id); fx.z = 0.7; fx.w = c.x > c.z ? 0.35 : -0.35
             quadUV(&add, w3(e.pos, 0.05) + F3(-1, 0, -1) * Float(e.radius) * 2, w3(e.pos, 0.05) + F3(1, 0, -1) * Float(e.radius) * 2, w3(e.pos, 0.05) + F3(1, 0, 1) * Float(e.radius) * 2, w3(e.pos, 0.05) + F3(-1, 0, 1) * Float(e.radius) * 2, F4(c.x, c.y, c.z, 0.6), FX.sigil, v0: -1, v1: 1, z: 1, w: time * 0.8)
             put(lib.mesh("e_" + el.id), .move(w3(e.pos, m.height * sc + 0.02 + 0.03 * sin(time * 3))) * .rotY(el.id == "insetat" || el.id == "iute" ? yaw(e.facing) : time * 1.6) * .scale(sc), F4(1, 1, 1, 0), .zero)
-            lights.append(PointLight(w3(e.pos, 1), radius: 3.2, color: c, intensity: 0.9)); if !reduceEffects, rng.chance(0.12) { mote(w3(e.pos, 0.2) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), c, size: 0.06, life: 0.8, up: 1.4) }
+            lights.append(PointLight(w3(e.pos, 0.3), radius: 3, color: c, intensity: 0.55)); if !reduceEffects, rng.chance(0.12) { mote(w3(e.pos, 0.2) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), c, size: 0.06, life: 0.8, up: 1.4) }
         }
         if e.invulnerable > 0 { fx.x = max(fx.x, 0.07 + 0.06 * sin(time * 22)); fx.z = -0.8 } // schimbarea fazei: contur aprins, forma rămâne vizibilă
         if id == "ocnasul", e.freezeT <= 0, e.frostT <= 0 { tint = F4(0.52, 0.47, 0.58, tint.w) } // sare umedă, mai închisă decât sala
+        if id == "mesterul", e.freezeT <= 0, e.frostT <= 0 { tint = F4(0.46, 0.40, 0.44, tint.w) } // zgură arsă: jarul din crăpături rămâne singurul luminos
+        if id == "stingatorul", e.freezeT <= 0, e.frostT <= 0 { tint = F4(0.78, 0.74, 0.82, tint.w) }
         if e.boss != nil && e.state == .asleep { tint = F4(0.75, 0.75, 0.8, 0) }
         var lift: Float = 0
         if e.boss != nil, e.state == .windup, let b = e.boss, e.attack >= 0, b.phases[e.phase].attacks[e.attack].kind == .leap { let k = 1 - Float(e.t) / a.windMax; lift = k > 0.4 ? sin((k - 0.4) / 0.6 * .pi) * 2.6 : 0 }
@@ -463,7 +488,7 @@ public final class SceneComposer {
         case "sporar": if e.state == .windup { lights.append(PointLight(w3(e.pos, 0.8), radius: 3, color: F3(1, 0.4, 0.8), intensity: 1.6 * p.windup)) }
         default: break
         }
-        if e.boss != nil { lights.append(PointLight(w3(e.pos, 2.2), radius: 6.5, color: Self.bossTone(id), intensity: 0.7 + 0.25 * Float(e.phase))); lights.append(PointLight(w3(e.pos, 2.4) + F3(1.6, 0.6, 1.6), radius: 4.6, color: F3(1, 0.93, 0.85), intensity: 0.45)) }
+        if e.boss != nil { let dim: Float = id == "mesterul" ? 0.5 : 1; lights.append(PointLight(w3(e.pos, 2.2), radius: 6.5, color: Self.bossTone(id), intensity: (0.7 + 0.25 * Float(e.phase)) * dim)); lights.append(PointLight(w3(e.pos, 2.4) + F3(1.6, 0.6, 1.6), radius: 4.6, color: F3(1, 0.93, 0.85), intensity: 0.45 * dim)) }
         if e.target2 { // însemnat la vânătoare: ochi de jar deasupra și cerc sub picioare
             let q = w3(e.pos, m.height * sc + 0.75 + 0.08 * sin(time * 3)), g = F4(1, 0.55, 0.15, 0.95), v = right * 0.2, h = up * 0.28; tri(&blend, q - v, q + v, q - h, g); tri(&blend, q - v, q + h, q + v, g); arc(&add, w3(e.pos, 0.06), Float(e.radius) + 0.45, 0.08, time * 1.5, 4.6, F4(1, 0.55, 0.15, 0.9))
         }
@@ -662,7 +687,7 @@ public final class SceneComposer {
         }
         for t in s.telegraphs {
             let k = Float(min(1, t.t / t.duration)), mine = t.hitsEnemies
-            let base = mine ? F3(0.4, 0.8, 1) : t.wild ? F3(1, 0.86, 0.34) : t.harmless ? F3(1, 0.62, 0.15) : F3(1, 0.16, 0.08)
+            let base = mine ? F3(0.4, 0.8, 1) : t.peaceful ? F3(1, 0.62, 0.15) : t.wild ? F3(1, 0.44, 0.04) : t.harmless ? F3(1, 0.30, 0.05) : F3(1, 0.16, 0.08) // auriu doar când nu urmează nicio lovitură
             let a: Float = (t.harmless && !mine ? 0.55 : 0.85) * min(1, Float(t.t) * 8), c = F4(base.x, base.y, base.z, a), p = w3(t.pos, 0.05)
             switch t.shape {
             case .circle(let r): let q = Float(r) * 1.0; quadFX(&blend, p + F3(-q, 0, -q), p + F3(q, 0, -q), p + F3(q, 0, q), p + F3(-q, 0, q), c, FX.circle, z: k, w: q)

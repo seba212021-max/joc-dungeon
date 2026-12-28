@@ -31,7 +31,8 @@ public enum SpritePose: Hashable, Sendable {
 
 /// Sprite-uri randate din modelele voxel, pentru SpriteKit.
 public enum Sprites {
-    public static let span: Float = 2.3 // câte unități de lume acoperă un sprite
+    public static let span: Float = 2.3 // câte unități de lume acoperă un sprite de dușman
+    public static let heroSpan: Float = 4.8 // eroul are nevoie de loc pentru arma ridicată
 
     public static func enemy(_ id: String, dir: Int, pose: SpritePose, size: Int, elite: Bool = false) -> Bitmap {
         let lib = ModelLibrary.shared, m = lib.model(id), root = Affine.rotY(angle(dir))
@@ -61,12 +62,12 @@ public enum Sprites {
             ids.append(lib.mesh(l.melee.definition().model)); li.append(Instance(s.hand * .rotX(a), fx: glow(l.melee.rarity)))
             if p.style == "daggers" { ids.append(lib.mesh(l.melee.definition().model)); li.append(Instance(s.offhand * .rotX(a), fx: glow(l.melee.rarity))) }
         }
-        return Icons.outlined(draw(li, ids, size), width: max(1, size / 60), color: (255, 240, 196))
+        return Icons.outlined(draw(li, ids, size, heroSpan), width: max(1, size / 88), color: (255, 240, 196))
     }
     /// Direcția privirii: 0 = +x în lume, apoi din 45 în 45 de grade.
     public static func direction(_ a: Double) -> Int { ((Int((a / (.pi / 4)).rounded()) % 8) + 8) % 8 }
     static func angle(_ d: Int) -> Float { yaw(Double(d) * .pi / 4) }
-    static func draw(_ l: [Instance], _ ids: [Int], _ size: Int) -> Bitmap { Icons.render(l, meshes: ids, size: size, center: F3(0, 0.62, 0), span: span, dir: Iso.dir, supersample: 1) }
+    static func draw(_ l: [Instance], _ ids: [Int], _ size: Int, _ span: Float = span) -> Bitmap { Icons.render(l, meshes: ids, size: size, center: F3(0, 0.62, 0), span: span, dir: Iso.dir, supersample: 1) }
 
     /// Fundalul arenei, randat o singură dată. `center` = punctul din lume aflat în mijlocul imaginii.
     public static func arena(_ d: Dungeon, pixelsPerUnit k: Float, margin: Float = 3) -> (image: Bitmap, center: Vec2) {
@@ -87,11 +88,11 @@ public enum Sprites {
     }
 
     /// Semnul de avertizare al telefonului, desenat în planul podelei. Imaginea are centrul în punctul lovit.
-    /// `style`: 0 pericol, 1 efectul eroului, 2 inofensiv.
+    /// `style`: 0 pericol, 1 efectul eroului, 2 pericol care vine după semn (șarjă, proiectil).
     public static func telegraph(_ s: TelegraphShape, angle: Double, fill: Float, style: Int, pixelsPerUnit k: Float) -> Bitmap {
         let R: Float; switch s { case .circle(let r): R = Float(r); case .cone(let r, _): R = Float(r); case .rect(let l, let w): R = Float((l * l + w * w / 4).squareRoot()) }
         let W = Int(R * k) * 2 + 2, H = Int(R * abs(Iso.up.x) * 1.41421356 * k) * 2 + 2, u = Vec2.fromAngle(angle), v = u.perpendicular
-        let base = [F3(1, 0.24, 0.16), F3(0.36, 0.86, 1), F3(1, 0.72, 0.22)][min(2, max(0, style))], c = F4(base.x, base.y, base.z, 0.95)
+        let base = [F3(1, 0.24, 0.16), F3(0.36, 0.86, 1), F3(1, 0.36, 0.08)][min(2, max(0, style))], c = F4(base.x, base.y, base.z, 0.95)
         var o = Bitmap(W, H)
         for y in 0..<H { for x in 0..<W {
             let p = Iso.unproject(Double((Float(x) + 0.5 - Float(W) / 2) / k), Double((Float(H) / 2 - Float(y) - 0.5) / k)), a = Float(p.dot(u)), b = Float(p.dot(v)), f: F4

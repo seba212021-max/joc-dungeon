@@ -89,3 +89,22 @@ final class GuidanceTests: XCTestCase {
         }
     }
 }
+
+final class SpriteEdgeTests: XCTestCase {
+    /// Pe ceas, nicio armă ridicată nu iese din imaginea eroului.
+    func testHeroSpritesAreNotCut() {
+        var jobs: [(Loadout, Int, SpritePose)] = []
+        for w in GameData.shared.items where w.slot == .melee || w.slot == .ranged {
+            var l = Loadout.starter
+            if w.slot == .melee { l.melee.def = w.id } else { l.ranged.def = w.id }
+            let poses: [SpritePose] = w.slot == .melee ? (0..<3).flatMap { c in (0..<SpritePose.attackFrames).map { .attack(combo: c, frame: $0) } } + [.idle] : [.shoot]
+            for d in stride(from: 0, to: 8, by: 1) { for p in poses { jobs.append((l, d, p)) } }
+        }
+        let bad = NSLock(); var cut: Set<String> = []
+        DispatchQueue.concurrentPerform(iterations: jobs.count) { k in
+            let (l, d, p) = jobs[k], n = 144, b = Sprites.hero(l, dir: d, pose: p, size: n)
+            for i in 0..<n where [i, (n - 1) * n + i, i * n, i * n + n - 1].contains(where: { b.data[$0 * 4 + 3] > 0 }) { bad.lock(); cut.insert("\(l.melee.def)/\(l.ranged.def) \(p) \(d)"); bad.unlock(); break }
+        }
+        XCTAssertTrue(cut.isEmpty, "tăiate (\(cut.count)): \(cut.sorted().prefix(8))")
+    }
+}

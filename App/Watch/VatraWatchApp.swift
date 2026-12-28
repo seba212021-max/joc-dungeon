@@ -35,7 +35,8 @@ struct MenuView: View {
             GeometryReader { g in
                 ScrollView {
                     VStack(spacing: 0) {
-                        main(g.size.height).frame(height: g.size.height)
+                        // pagina ține până la marginea ecranului, ca rândul următor să nu apară tăiat
+                        main(g.size.height).frame(height: g.size.height + g.safeAreaInsets.bottom, alignment: .top).overlay(alignment: .bottom) { Symbol("jos", 13).opacity(0.55).padding(.bottom, 7).accessibilityHidden(true) }
                         more.padding(.top, 6).padding(.bottom, 14)
                     }.foregroundStyle(.white).padding(.horizontal, 5)
                 }.scrollIndicators(.hidden)
@@ -105,7 +106,7 @@ struct GearView: View {
     var body: some View {
         let s = game.view, l = list, n = max(1, l.count), k = ((Int(turn.rounded()) % n) + n) % n, on = s.equippedItem(slot)
         GeometryReader { g in
-            let cell = min(44, (g.size.width - 60) / 3), big = max(44, min(74, g.size.height - cell - 84))
+            let cell = min(44, (g.size.width - 60) / 3), big = max(44, min(92, g.size.height - cell - 106))
             VStack(spacing: 4) {
                 HStack(spacing: 4) { ForEach(Slot.allCases, id: \.self) { x in Button { slot = x; show(x) } label: { ItemCell(item: s.equippedItem(x), size: cell, selected: x == slot) }.buttonStyle(CellButton()) } }
                 if l.indices.contains(k) {
@@ -115,7 +116,11 @@ struct GearView: View {
                         ItemCell(item: i, size: big, equipped: worn, fresh: false)
                         Button { turn += 1 } label: { Symbol("dreapta", 20).frame(width: 34, height: big).contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel("Obiectul următor")
                     }
-                    Text(i.name()).font(.chunky(13)).foregroundStyle(i.rarity.color).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(i.name()).font(.chunky(15)).foregroundStyle(i.rarity.color).lineLimit(1).minimumScaleFactor(0.6)
+                    if let x = StatLine.compare(i, from: s.loadout, to: s.loadout.replacing(i)).first {
+                        let up = x.new > x.old + 0.04, down = x.new < x.old - 0.04
+                        HStack(spacing: 4) { Text("\(x.name) \(Int(x.new.rounded()))").font(.chunky(13)); if up || down { Symbol(up ? "sus" : "jos", 14); Text("\(Int(abs(x.new - x.old).rounded()))").font(.chunky(13)).foregroundStyle(up ? Color.leaf : .blood) } }.monospacedDigit().frame(height: 16)
+                    }
                     if worn { HStack(spacing: 4) { Symbol("bifa", 18); Text("Echipat").font(.chunky(14)).foregroundStyle(Color.leaf) }.frame(maxWidth: .infinity, minHeight: 38) }
                     else { Button { game.equip(i) } label: { Text("Echipează").font(.chunky(15)).frame(maxWidth: .infinity, minHeight: 38) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
                 }
@@ -132,13 +137,18 @@ struct OptionsView: View {
     @EnvironmentObject var game: WatchGame
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                Toggle(isOn: $game.sound) { HStack(spacing: 6) { Symbol("sunet", 20); Text("Sunete").font(.chunky(15)) } }.tint(.ember).padding(.horizontal, 10).padding(.vertical, 7).background(ArtFrame(.stone))
-                tip("rostogol", "Atinge un loc ca să mergi acolo sau trage ca pe un joystick.")
+            VStack(alignment: .leading, spacing: 6) {
+                Button { game.sound.toggle(); game.play(.click) } label: {
+                    HStack(spacing: 6) {
+                        Symbol("sunet", 20); Text("Sunete").font(.chunky(15)); Spacer(minLength: 0)
+                        ZStack(alignment: game.sound ? .trailing : .leading) { ArtFrame(.track).frame(width: 46, height: 24); Rectangle().fill(game.sound ? Color.ember : .gray).frame(width: 17, height: 17).overlay(Rectangle().stroke(Color.ink, lineWidth: 2)).padding(.horizontal, 3) }
+                    }.padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 42).background(ArtFrame(.stone)).contentShape(Rectangle())
+                }.buttonStyle(CellButton()).accessibilityValue(game.sound ? "Pornite" : "Oprite")
+                tip("rostogol", "Atinge ca să mergi sau trage ca pe un joystick.")
                 tip("sabie", "Eroul atacă singur.")
-                tip("rotita", "Coroana alege acțiunea, butonul o pornește.")
+                tip("rotita", "Coroana alege, butonul pornește.")
                 tip("vibratie", "Vibrația anunță o lovitură.")
-                Text("Runele și relicvele se aleg pe telefon.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.7))
+                tip("stea", "Runele se aleg pe telefon.")
             }.foregroundStyle(.white).padding(.horizontal, 6).padding(.bottom, 12)
         }.background(WatchBackdrop())
     }

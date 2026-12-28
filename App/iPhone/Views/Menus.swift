@@ -6,7 +6,8 @@ struct TitleView: View {
     @EnvironmentObject var game: Game
     var body: some View {
         ZStack {
-            LinearGradient(colors: [.black.opacity(0.75), .black.opacity(0.15), .black.opacity(0.65)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            // titlul stă în stânga, pe întuneric; eroul și vatra rămân libere în dreapta
+            LinearGradient(colors: [.black.opacity(0.86), .black.opacity(0.62), .black.opacity(0.05)], startPoint: .leading, endPoint: .trailing).ignoresSafeArea()
             VStack(spacing: 10) {
                 Spacer()
                 VoxelLogo().modifier(EmberGlow())
@@ -17,14 +18,15 @@ struct TitleView: View {
                 HStack(spacing: 12) {
                     if game.save.tutorialDone { HStack(spacing: 5) { Symbol("stea", 18); Text("Nivel \(game.save.level)") }.framed(.capsule, h: 14, v: 9); CoinLabel(game.save.coins, size: 14).framed(.capsule, h: 14, v: 9) }
                     Button { game.panel = .settings } label: { HStack(spacing: 5) { Symbol("rotita", 22); Text("Setări") } }.buttonStyle(BlockButton(color: .edge, dark: false))
-                }.font(.chunky(14)).foregroundStyle(.white.opacity(0.85)).padding(.bottom, 8)
-            }
+                }.font(.chunky(14)).foregroundStyle(.white.opacity(0.85))
+                Spacer()
+            }.frame(width: Style.wide ? 400 : 350).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, Style.wide ? 6 : 0)
         }
     }
 }
 /// Strălucirea care respiră în spatele logoului.
 private struct EmberGlow: ViewModifier {
-    func body(content: Content) -> some View { content.background { RadialGradient(colors: [Color.ember.opacity(0.55), .clear], center: .center, startRadius: 10, endRadius: 230).frame(width: 520, height: 220).phaseAnimator([0.55, 1.0]) { v, o in v.opacity(o) } animation: { _ in .easeInOut(duration: 1.6) } } }
+    func body(content: Content) -> some View { content.background { EllipticalGradient(colors: [Color.ember.opacity(0.55), Color.ember.opacity(0.2), .clear], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5).frame(width: 520, height: 240).phaseAnimator([0.55, 1.0]) { v, o in v.opacity(o) } animation: { _ in .easeInOut(duration: 1.6) } } }
 }
 /// Ecranul dintre lumi: numele zonei, bossul care așteaptă și un sfat.
 struct LoadingView: View {
@@ -187,7 +189,7 @@ struct MapView: View {
     private func sign(_ z: ZoneDef, _ open: Bool, _ done: [Int], _ on: Bool, _ side: HorizontalAlignment) -> some View {
         VStack(alignment: side, spacing: 3) {
             Text(z.name).font(.chunky(12)).multilineTextAlignment(side == .trailing ? .trailing : .leading).lineLimit(2).minimumScaleFactor(0.7).foregroundStyle(on ? Color.gold : .white)
-            if open { HStack(spacing: 3) { ForEach(1...6, id: \.self) { t in Rectangle().fill(done.contains(t) ? Color.ember : .black.opacity(0.5)).frame(width: 6, height: 6).overlay(Rectangle().stroke(done.contains(t) ? Color.gold : .white.opacity(0.45), lineWidth: 1)).rotationEffect(.degrees(45)) } } }
+            if open { HStack(spacing: 3) { ForEach(1...6, id: \.self) { t in Rectangle().fill(t <= (done.max() ?? 0) ? Color.ember : .black.opacity(0.5)).frame(width: 6, height: 6).overlay(Rectangle().stroke(t <= (done.max() ?? 0) ? Color.gold : .white.opacity(0.45), lineWidth: 1)).rotationEffect(.degrees(45)) } } }
             else { Text("Închisă").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.7)) }
         }.shadow(color: .black, radius: 1).shadow(color: .black, radius: 3).shadow(color: .black, radius: 3).opacity(open ? 1 : 0.8)
     }
@@ -204,7 +206,7 @@ struct MapView: View {
                             TabButton(text: x.name, on: difficulty == x.id, locked: !can) { difficulty = x.id; if !game.save.isUnlocked(zone: zone, difficulty: x.id) { zone = d.zones.last { game.save.isUnlocked(zone: $0.id, difficulty: x.id) }?.id ?? zone } }.disabled(!can)
                         }
                     }
-                    Text("Amenințare: \(threat)").font(.chunky(13))
+                    HStack(spacing: 4) { Text("Amenințare: \(threat)").font(.chunky(13)); Spacer(minLength: 4); Text("Boss: \(d.bosses.first { $0.id == z.boss }?.name ?? "")").font(.chunky(12)).foregroundStyle(.white.opacity(0.8)) }.lineLimit(1).minimumScaleFactor(0.75)
                     HStack(spacing: 3) {
                         ForEach(1...6, id: \.self) { k in
                             Button { threat = k } label: { Symbol("craniu", k <= threat ? 26 : 20).saturation(k <= threat ? 1 : 0).opacity(k <= threat ? 1 : 0.4).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(k <= threat ? .danger : .tab)).overlay { if k == threat { ArtFrame(.selected) } }.contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel("Amenințare \(k)").accessibilityAddTraits(k == threat ? .isSelected : [])
@@ -215,7 +217,6 @@ struct MapView: View {
                         value("Pradă rară", "\(Int((w[.rar] ?? 0) * 100))%", Rarity.rar.color)
                         value("Pradă unică", "\(Int((w[.unic] ?? 0) * 100))%", Rarity.unic.color)
                     }.framed(.inset, h: 9, v: 6)
-                    HStack(spacing: 6) { Symbol("craniu", 18); Text("Păzită de \(d.bosses.first { $0.id == z.boss }?.name ?? "")").font(.chunky(12)).foregroundStyle(.white.opacity(0.85)) }
                 }.padding(.bottom, 10)
             }.softEdges(10)
             Button { var q = m; q.seed = UInt64.random(in: 1 ... .max); game.startMission(q) } label: { Text("Coboară").font(.chunky(18, .black)) }.buttonStyle(BlockButton(wide: true)).disabled(!open)
@@ -230,21 +231,21 @@ struct MerchantView: View {
     private static let relic = "relicva"
     private var sel: Item? { let s = game.save; if pick == Self.relic, s.merchant.relic != nil { return nil }; return s.merchant.items.first { $0.id == pick } ?? s.merchant.items.first }
     var body: some View {
-        let s = game.save, item = sel, side: CGFloat = Style.wide ? 62 : 48, row: CGFloat = Style.wide ? 19 : 16, gap: CGFloat = Style.wide ? 6 : 4
+        let s = game.save, item = sel, side: CGFloat = Style.wide ? 53 : 46, row: CGFloat = 16, gap: CGFloat = 4 // trei pe rând: toată marfa și prețurile încap
         VStack(spacing: 8) {
             PanelHeader(title: "Negustor")
             HStack(alignment: .top, spacing: 10) {
                 Stage().frame(width: Game.stageWidth(.merchant))
                 VStack(spacing: 6) {
                     ScrollView {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: side), spacing: 6)], spacing: gap) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: gap) {
                             ForEach(s.merchant.items) { i in
                                 let sold = s.merchant.sold.contains(i.id)
-                                Button { pick = i.id } label: { VStack(spacing: 1) { ItemCell(item: i, size: side, selected: item?.id == i.id, fresh: false); if sold { Text("Vândut").font(.chunky(12)).foregroundStyle(.white.opacity(0.75)).frame(height: row) } else { CoinLabel(s.price(of: i), size: 12).frame(height: 19) } } }.buttonStyle(CellButton()).opacity(sold ? 0.5 : 1)
+                                Button { pick = i.id } label: { VStack(spacing: 1) { ItemCell(item: i, size: side, selected: item?.id == i.id, fresh: false); if sold { Text("Vândut").font(.chunky(12)).foregroundStyle(.white.opacity(0.75)).frame(height: row) } else { CoinLabel(s.price(of: i), size: 12).frame(height: row) } } }.buttonStyle(CellButton()).opacity(sold ? 0.5 : 1)
                             }
                             if let r = s.merchant.relic { Button { pick = Self.relic } label: { VStack(spacing: 1) { RelicCell(id: r, size: side, selected: item == nil); CoinLabel(s.relicCost, size: 12).frame(height: row) } }.buttonStyle(CellButton()).accessibilityLabel(GameData.shared.relic(r)?.name ?? "Relicvă") }
-                        }.padding(.horizontal, 2).padding(.top, 4).padding(.bottom, Style.wide ? 12 : 6)
-                    }.softEdges(Style.wide ? 12 : 6)
+                        }.padding(.horizontal, 2).padding(.top, 4).padding(.bottom, 4)
+                    }.softEdges(4)
                     Button { let ok = game.save.coins >= SaveGame.rerollPrice; game.edit { $0.rerollMerchant(seed: UInt64.random(in: 1 ... .max)) }; game.sound.play(ok ? .buy : .denied); pick = nil } label: { HStack(spacing: 6) { Text("Marfă nouă"); CoinLabel(SaveGame.rerollPrice, size: 13) } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)).disabled(s.coins < SaveGame.rerollPrice)
                 }.frame(maxWidth: .infinity).slab(9)
                 Group {

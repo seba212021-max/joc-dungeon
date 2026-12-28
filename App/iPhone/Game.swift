@@ -69,6 +69,9 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     /// Câte zone au fost terminate măcar o dată: tabăra crește cu fiecare.
     private var campStage: Int { GameData.shared.zones.filter { save.everCleared.contains($0.id) }.count }
 
+    /// Pe titlu privirea se mută spre stânga scenei, ca eroul și vatra să rămână în dreapta textului.
+    private static let titleView = F3(-2.7, 0, 0.9)
+
     // MARK: Cadru
     var paused: Bool { screen != .playing || (panel != nil && sim.mode != .camp) }
     func tick(_ real: Double) {
@@ -77,12 +80,12 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         if UIApplication.shared.isIdleTimerDisabled != (playing && !frozen) { UIApplication.shared.isIdleTimerDisabled = playing && !frozen }
         let dt = min(real, 1.0 / 20)
         if composer.showcase != nil { composer.updateShowcase(dt) }
-        if frozen { controls?.refresh(sim, save.loadout); return }
+        if frozen { controls?.refresh(sim, save.loadout, composer); return }
         sound.update(dt)
-        composer.cameraOffset = screen == .title ? F3(Float(cos(titleTime * 0.12)) * 1.6 - 0.8, 0, Float(sin(titleTime * 0.12)) * 1.6 - 2.2) : .zero
+        composer.cameraOffset = screen == .title ? Self.titleView + F3(Float(cos(titleTime * 0.12)), 0, Float(sin(titleTime * 0.12))) * 0.5 : .zero
         titleTime += dt
         if demo == nil { composer.campStage = campStage }
-        composer.framing = sim.mode == .camp ? .zero : SIMD2(-0.45, 0.4) // eroul stă puțin spre stânga-sus, departe de butoane
+        composer.framing = sim.mode == .camp ? .zero : SceneComposer.fightFraming
         if playing {
             PadMenu.shared.hide()
             // Apăsările scurte așteaptă următorul pas de simulare, ca să nu se piardă în oprirea de la lovituri.
@@ -100,7 +103,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
             composer.update(dt, sim)
             collect()
         }
-        controls?.refresh(sim, save.loadout)
+        controls?.refresh(sim, save.loadout, composer)
         hudT -= dt; if hudT <= 0 { hudT = 1.0 / 12; refreshHUD() }
         if bannerT > 0 { bannerT -= dt; if bannerT <= 0 { withAnimation(.easeOut(duration: 0.4)) { banner = nil } } }
         if dirty { saveT -= dt; if saveT <= 0 { flush() } }
@@ -321,6 +324,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         let (s, c) = Demo.scene(world, zone: zone)
         sim = s; composer = c; composer.quality = .high
         screen = name == "titlu" ? .title : .playing
+        if screen == .title { composer.cameraOffset = Self.titleView; for _ in 0..<90 { composer.update(1.0 / 60, sim) } }
         frozen = name != "liber"
         refreshHUD()
         switch name {

@@ -59,3 +59,7 @@
 | **Combinațiile se declanșează și înainte de a fi descoperite**; numele și explicația apar la prima folosire în luptă | Se descoperă jucând, nu citind o listă |
 | **Prețul runelor stă în aceleași date ca efectul** și apare cu roșu pe rună | Jucătorul vede dezavantajul înainte să plătească |
 | **Prețul de sânge nu poate omorî eroul** | O apăsare de buton nu trebuie să încheie misiunea |
+- Un subagent care nu a scris codul a comparat cele 42 de capturi cu cererea de redesign; cele 20 de observații au fost reparate într-un singur lot.
+- Când bossul acoperă eroul, eroul se desenează în fața lui, pe aceeași rază a camerei. O plasă transparentă pe boss strica silueta bossului și tot nu arăta eroul.
+- Obiectivul și lecțiile stau în coloana din stânga, sub viață; mijlocul ecranului rămâne liber pentru luptă. Butoanele se estompează când au un dușman în spate.
+- Numerele de daune caută un loc liber; când nu mai e niciunul, se adună în ultimul.

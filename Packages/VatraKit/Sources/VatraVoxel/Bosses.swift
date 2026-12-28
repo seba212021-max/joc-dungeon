@@ -58,7 +58,7 @@ extension ModelLibrary {
         }
         // Meșterul Zgură: un cuptor care merge. Fier deschis la culoare, muchii de bronz, foc în piept
         do {
-            let z: Float = 0.086, iron = Vox.metal(0x7E7A90), pale = Vox.metal(0xA8A6BC), brass = Vox.bronze(0xE09A48), hot = Vox(0xFF6A1E, 1), core = Vox(0xFFD868, 1)
+            let z: Float = 0.086, iron = Vox.metal(0x544F62), pale = Vox.metal(0x787488), brass = Vox.bronze(0xE09A48), hot = Vox(0xFF6A1E, 1), core = Vox(0xFFD868, 1)
             let body = part(.body, 33, 29, 23, z, pivot: F3(16.5, 0, 11), joint: F3(0, 8 * z, 0)) { b in
                 b.ball(16.5, 13, 11, 15, 15, 10.6, iron); b.box(0, 0, 0, 32, 1, 22, nil); for y in [4, 5, 20, 21] { b.paint(brass) { _, yy, _ in yy == y } }; for k in 0..<12 { let a = Float(k) * 0.5236; for y: Float in [4.5, 20.5] { let r: Float = y < 10 ? 12.4 : 13.4; b.ball(16.5 + r * cos(a), y, 11 + r * 0.7 * sin(a), 1, 1, 1, .bronze(0xFFD080)) } }
                 // gura cuptorului
