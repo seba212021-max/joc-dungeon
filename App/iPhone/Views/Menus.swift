@@ -105,7 +105,9 @@ struct SettingsView: View {
 
 struct MapView: View {
     @EnvironmentObject var game: Game
-    @State private var zone = "galerii", difficulty = "scanteie", threat = 1
+    @State private var zone = "galerii"
+    @State private var difficulty = "scanteie"
+    @State private var threat = 1
     private let d = GameData.shared
     var body: some View {
         VStack(spacing: 10) {

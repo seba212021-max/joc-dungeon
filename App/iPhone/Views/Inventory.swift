@@ -39,7 +39,10 @@ struct InventoryView: View {
     enum Tab: String, CaseIterable { case all = "Toate", melee = "Arme", ranged = "Arcuri", armor = "Armuri", relics = "Relicve" }
     @EnvironmentObject var game: Game
     var smith: Bool
-    @State private var tab = Tab.all, pick: String?, relic: String?, confirm: String?
+    @State private var tab = Tab.all
+    @State private var pick: String?
+    @State private var relic: String?
+    @State private var confirm: String?
     var body: some View {
         let s = game.save, list = items, sel = list.first { $0.id == pick } ?? list.first
         VStack(spacing: 8) {
