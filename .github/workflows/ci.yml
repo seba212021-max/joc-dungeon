@@ -63,6 +63,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: ipa, path: 'JocDungeon.ipa*' }
   publicare:
+    if: github.ref == 'refs/heads/main'
     needs: [logica, aplicatii, ipa]
     runs-on: ubuntu-latest
     env:

@@ -28,7 +28,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     @Published private(set) var loading: (title: String, subtitle: String, tip: String, zone: String?) = ("", "", "", nil)
     @Published var rendererError: String?
     @Published private(set) var hasSnapshot = false
-    private var reborn = false
+    private var reborn = false, called = false
     /// Progresul de pe disc e făcut de o versiune mai nouă: jocul merge, dar nu suprascrie nimic.
     let readOnly: Bool
 
@@ -123,7 +123,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     private func handle(_ e: SimEvent) {
         switch e {
         case .interact(let k):
-            switch k { case .blacksmith: panel = .smith; case .merchant: panel = .merchant; case .map: panel = .map; case .hearth: panel = save.canRebirth ? .rebirth : .tree; default: break }
+            switch k { case .blacksmith: panel = .smith; case .merchant: panel = .merchant; case .map: panel = .map; case .hearth: sim.collectRemaining(); collect(); panel = save.canRebirth ? .rebirth : .tree; default: break }
         case .bossIntro(let id): if let b = GameData.shared.boss(id) { show(b.name, b.title); sound.play(.boss) }
         case .bossPhase(let p, _): show("Faza \(p + 1)", "Atacurile se schimbă")
         case .bossDefeated: updateMusic(boss: false)
@@ -209,19 +209,19 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
                 withAnimation(.easeIn(duration: 0.35)) { self.screen = .playing }
                 if mode == .mission { self.show(title, sub) }
                 if self.reborn, mode == .camp { self.reborn = false; self.composer.celebrate(b.s); self.show("Viața \(self.save.rebirths + 1)", "Jarul s-a aprins din nou") }
+                else if mode == .camp, self.save.canRebirth, !self.called { self.called = true; self.toast("Vatra te cheamă: poți renaște", .orange, IconCache.symbol("cenusa")) }
             }
         }
     }
     func abandon() { panel = nil; sim.abandon(); collect(); finishMission(left: true) }
     private func finishMission(left: Bool = false) {
         collect()
-        let win = sim.outcome == .victory, tut = sim.mode == .tutorial, could = save.canRebirth
+        let win = sim.outcome == .victory, tut = sim.mode == .tutorial
         if tut { edit { $0.tutorialDone = true } }
         else if win { let seed = UInt64.random(in: 1 ... .max), m = sim.mission; edit { $0.missionCompleted(m, seed: seed); $0.kills += sim.kills } }
         else if !left { sound.play(.defeat) }
         let e = sim.earned
         result = MissionResult(victory: win, mission: sim.mission, xp: e.xp, coins: e.coins, items: e.items, relics: e.relics, kills: sim.kills, time: sim.time, levels: save.level - startXP, tutorial: tut, left: left)
-        if !could, save.canRebirth { toast("Vatra din tabără te cheamă: poți renaște", .orange, IconCache.symbol("cenusa")) }
         sound.play(.tabara); flush()
         withAnimation(.easeOut(duration: 0.35)) { screen = .result; panel = nil }
     }
@@ -251,13 +251,14 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         do { try store.snapshot(save) } catch { NSLog("VATRA copie: %@", "\(error)"); return false }
         var s = save
         guard s.rebirth(keep: keep, seed: UInt64.random(in: 1 ... .max)) else { return false }
-        save = s; touch(); hasSnapshot = true
+        save = s; touch(); hasSnapshot = true; called = false
         sound.play(.hearth); haptics.play([.missionComplete]); reborn = true
         enterCamp()
         return true
     }
     /// Copia făcută înaintea ultimei renașteri.
     func restoreSnapshot() {
+        sim.collectRemaining(); collect()
         guard let s = store.restoreSnapshot(over: save), !readOnly else { sound.play(.denied); return }
         save = s; touch(); panel = nil; enterCamp()
     }
@@ -315,7 +316,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     // MARK: Scene pentru capturi
     private func startDemo(_ name: String, zone: String) {
         settings.quality = 2
-        let world = name == "arbore" || name.hasPrefix("renastere") ? "tabara" : name == "pauza" ? "lupta" : ["lupta", "boss", "cufar", "nivel", "vatra", "vindecare"].contains(name) || name.hasPrefix("efect-") || name.hasPrefix("relicva-") ? name : "tabara"
+        let world = name == "arbore" || name.hasPrefix("renastere") ? "tabara" : name == "pauza" ? "lupta" : ["lupta", "viata", "boss", "cufar", "nivel", "vatra", "vindecare"].contains(name) || name.hasPrefix("efect-") || name.hasPrefix("relicva-") ? name : "tabara"
         let (s, c) = Demo.scene(world, zone: zone)
         sim = s; composer = c; composer.quality = .high
         screen = name == "titlu" ? .title : .playing

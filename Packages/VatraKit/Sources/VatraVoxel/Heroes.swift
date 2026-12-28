@@ -144,16 +144,16 @@ extension ModelLibrary {
     /// Semnele renașterilor: cioburi de jar în arc deasupra capului, apoi pe umeri. Fiecare viață adaugă unul, până la cinci.
     func honors(_ n: Int, _ parts: [Affine], _ time: Float) -> [(String, Affine, F4)] {
         guard n > 0, parts.count > 3 else { return [] }
-        let k = min(5, n), c = heroRim(n), tint = F4(c.x, c.y, c.z, 0.35)
+        let k = min(5, n), tint = F4(1, 1, 1, 0.05)
         var o: [(String, Affine, F4)] = (0..<k).map { i in
             let a = (Float(i) - Float(k - 1) / 2) * 0.46, bob = 0.02 * sin(time * 2 + Float(i) * 1.3)
-            return ("d_ciobjar", parts[1] * .move(sin(a) * 0.62, 0.52 + cos(a) * 0.62 + bob, -0.3) * .rotZ(-a) * .scale(i * 2 == k - 1 ? 1.25 : 1), tint)
+            return ("d_ciobjar", parts[1] * .move(sin(a) * 0.62, 0.52 + cos(a) * 0.62 + bob, -0.3) * .rotZ(-a) * .scale(i * 2 == k - 1 ? 1.75 : 1.4), tint)
         }
-        if n >= 2 { for (i, s) in [(2, Float(1)), (3, -1)] { o.append(("d_ciobjar", parts[i] * .move(s * 0.09, 0.2, 0) * .rotZ(-s * 0.45) * .scale(1.15), tint)); if n >= 4 { o.append(("d_ciobjar", parts[i] * .move(s * 0.16, 0.12, -0.1) * .rotZ(-s * 0.95) * .scale(0.85), tint)) } } }
+        if n >= 2 { for (i, s) in [(2, Float(1)), (3, -1)] { o.append(("d_ciobjar", parts[i] * .move(s * 0.09, 0.2, 0) * .rotZ(-s * 0.45) * .scale(1.6), tint)); if n >= 4 { o.append(("d_ciobjar", parts[i] * .move(s * 0.16, 0.12, -0.1) * .rotZ(-s * 0.95) * .scale(0.85), tint)) } } }
         return o
     }
     mutating func rebirthPieces() {
-        single("d_ciobjar", 5, 13, 5, 0.03, pivot: F3(2.5, 3, 2.5)) { b in for y in 0..<13 { let r: Float = y < 4 ? 0.9 + Float(y) * 0.4 : 2.4 * (1 - Float(y - 4) / 9.5); b.plate(2.5, 2.5, y, max(0.6, r), Vox(y > 8 ? 0xFFF6DC : y > 3 ? 0xFFC46A : 0xFF8A30, 1)) } }
+        single("d_ciobjar", 5, 13, 5, 0.03, pivot: F3(2.5, 3, 2.5)) { b in for y in 0..<13 { let r: Float = y < 4 ? 0.9 + Float(y) * 0.4 : 2.4 * (1 - Float(y - 4) / 9.5); b.plate(2.5, 2.5, y, max(0.6, r), Vox(y > 9 ? 0xFFE27A : y > 5 ? 0xFF7A1C : y > 2 ? 0xE23A12 : 0x7A1A14, 1)) } }
         single("d_menhir", 11, 25, 7, 0.05, pivot: F3(5.5, 0, 3.5)) { b in
             let rock = Vox(0x7C7486), hot = Vox(0xFFB04A, 1)
             for y in 0..<25 { let i = y < 3 ? 0 : y < 19 ? 1 : 1 + (y - 18) / 2; b.box(min(4, i), y, y < 3 ? 0 : 1, 10 - min(5, i + (y > 20 ? 1 : 0)), y, y < 3 ? 6 : 5, rock.dim(0.9 + 0.2 * hash(y / 4, 2))) }

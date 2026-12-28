@@ -87,16 +87,16 @@ public extension SaveGame {
     }
     func rebirthPreview(keep ids: [String]) -> RebirthPreview {
         var p = RebirthPreview(ash: ashGain, level: level, coins: max(0, coins), zonesLost: clears, relics: relics.count, secrets: secrets.count, codex: codex.count, next: rebirths + 1)
-        p.kept = ids.compactMap { item($0) }.map { dormant($0) }
+        p.kept = ids.compactMap { item($0) }.map { dormant($0, best: 1) }
         p.itemsLost = inventory.count - p.kept.count
         if let c = Self.def.cycles.first(where: { $0.at == rebirths + 1 }) { p.cycleName = c.name; p.cycleDesc = c.desc }
         return p
     }
     /// Un obiect dintr-o viață veche: puterea scade la început, runele se golesc, iar puterea veche rămâne ținută minte.
-    func dormant(_ i: Item) -> Item {
+    func dormant(_ i: Item, best: Int? = nil) -> Item {
         var o = i
         let start = Self.def.startPower + Int(ashFX[.headstart] ?? 0)
-        o.full = max(i.power, i.full ?? 0); o.power = min(o.full!, max(start, min(i.power, bestPower)))
+        o.full = max(i.power, i.full ?? 0); o.power = min(o.full!, max(start, min(i.power, best ?? bestPower)))
         for k in o.slots.indices { o.slots[k].chosen = nil; o.slots[k].tier = 0 }
         o.isNew = false
         return o

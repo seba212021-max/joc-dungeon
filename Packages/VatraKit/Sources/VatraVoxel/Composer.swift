@@ -422,13 +422,14 @@ public final class SceneComposer {
         let pose = Animator.solve(m, root: root, p)
         for (i, t) in pose.parts.enumerated() where m.parts[i].from <= p.phase && p.phase <= m.parts[i].to { put(m.parts[i].mesh, t, tint, fx); contour(m.parts[i].mesh, t, e.elite.map { Self.eliteColor($0.id) } ?? (e.boss != nil ? Self.bossRim(id) : e.shade ? F3(0.45, 0.4, 0.95) : F3(0.42, 0.10, 0.07)), e.elite != nil || e.boss != nil ? 1.5 : 0.8); if e.boss == nil && e.state != .asleep { ghosts[m.parts[i].mesh, default: []].append(Instance(t, tint: F4(1, 0.2, 0.15, 0.32))) } }
         switch id {
-        case "pandar", "vanatoare": put(lib.mesh("w_bow"), pose.offhand * .rotX(1.4), tint, fx)
+        case "pandar": put(lib.mesh("w_bow"), pose.offhand * .rotX(1.4), tint, fx)
+        case "vanatoare": put(lib.mesh("w_bow"), pose.offhand * .rotX(1.4), tint, fx); lights.append(PointLight(w3(e.pos, 1.1), radius: 3, color: F3(1, 0.45, 0.12), intensity: 0.9))
         case "scufar": put(lib.mesh("scut"), root * .move(0.1, 0.72, 0.42) * .rotX(-0.35 * p.windup - (e.state == .recover ? 0.6 : 0)), tint, fx); put(lib.mesh("w_spear"), pose.hand * .rotX(1.5) * .scale(0.85), tint, fx)
         case "cioplitor": put(lib.mesh("w_pick"), pose.hand * .rotX(1.0), tint, fx)
         case "ocnasul": put(lib.mesh("w_boss_pick"), pose.hand * .rotX(0.9), tint, fx)
         case "mesterul": put(lib.mesh("w_boss_hammer"), pose.hand * .rotX(0.9), tint, fx)
         case "licurig": lights.append(PointLight(w3(e.pos, 0.9), radius: 2.6, color: F3(1, 0.8, 0.25), intensity: 0.9))
-        case "taciunar", "vanatoare", "colos": lights.append(PointLight(w3(e.pos, 1.1), radius: 3, color: F3(1, 0.45, 0.12), intensity: 0.9))
+        case "taciunar", "colos": lights.append(PointLight(w3(e.pos, 1.1), radius: 3, color: F3(1, 0.45, 0.12), intensity: 0.9))
         case "prisma", "meduz": lights.append(PointLight(w3(e.pos, 1), radius: 2.8, color: F3(0.75, 0.45, 1), intensity: 0.8 + p.windup))
         case "sporar": if e.state == .windup { lights.append(PointLight(w3(e.pos, 0.8), radius: 3, color: F3(1, 0.4, 0.8), intensity: 1.6 * p.windup)) }
         default: break

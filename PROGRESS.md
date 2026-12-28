@@ -22,3 +22,12 @@
 - [ ] E6. Optimizare, comparația finală, build publicat
 
 Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-tool ui <dosar> <lățime> <înălțime> <dreapta> <jos>`. Scenele din meniuri: `vatra-tool vitrina <dosar>`; harta: `vatra-tool harta <fișier> <lățime> <înălțime>`; arena de ceas: `vatra-tool watch <fișier> <zonă>`.
+
+## Extinderea progresului (ramura `extindere`, criteriile I-M din SPEC.md)
+- [x] X1. Renașterea Jarului: logică, salvare v5, arbore cu 36 de noduri, regula pentru ceas, ecrane, aspectul eroului și al vetrei; teste în `RebirthTests`. Ecranele sunt verificate doar ca sintaxă: de confirmat pe Mac (scenele 29-32)
+- [ ] X2. Obiecte, relicve, Mitic, seturi, rune, combinații, rune cu preț
+- [ ] X3. Zone, camere, misiuni, Adâncul, dificultăți, riscuri
+- [ ] X4. Secrete și Codex (lista doar în SECRETE.md)
+- [ ] X5. Balans cu botul pe toată cariera, seed-uri, capturi, build
+
+Previzualizare: `tabara:viata4` = tabăra în a patra viață, `viata:forja` = luptă în a cincea viață.

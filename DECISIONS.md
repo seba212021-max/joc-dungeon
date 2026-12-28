@@ -39,3 +39,18 @@
 - Bara bossului stă jos, între joystick și butoane: sus acoperea capul bossului pe iPhone SE.
 - Capturile din CI folosesc un singur simulator o dată: trei deodată blocau lansările.
 - Jucătorul a cerut explicit doar iPhone 17 Pro și Apple Watch Series 10. Capturile pe iPhone SE au fost scoase; ceasul se verifică pe Series 10, 46 și 42 mm.
+
+## Extinderea progresului
+
+| Decizie | De ce |
+|---|---|
+| **Renașterea la nivelul 30**, nu 50 | Cererea avea ambele valori; ultima regulă scrisă, cu ținta de 4-6 ore, spune 30 |
+| **Toate bonusurile trec prin aceeași listă de efecte** (`FX`): arbore, rune, obiecte unice | Un singur loc unde se adună și se testează; niciun caz special în luptă |
+| **Cenușa liberă se calculează** (câștigată − investită) și se poate reașeza oricând | La fel ca punctele de rune: nu se poate pierde sau dubla |
+| **Obiectele păstrate „adorm”**: pornesc de la puterea 3 și urmează cel mai bun obiect găsit în viața nouă, până la puterea veche | Le recâștigi jucând; începutul rămâne provocator |
+| **Regula „viața veche”** pentru ceas: fiecare eveniment ține minte în ce viață s-a întâmplat. Dacă telefonul a renăscut între timp, XP-ul și monedele devin Cenușă, obiectele intră adormite, relicvele, victoriile și recordurile se adună normal | Nimic pierdut, nimic dublat, iar viața nouă nu începe cu nivelul vechi |
+| **Renașterea se face doar pe telefon** | Telefonul deține salvarea oficială; ceasul arată viața și Cenușa |
+| **Fără copie de siguranță verificată nu se renaște**; copia stă separat și se pune la loc din Setări | Salvările obișnuite nu o pot suprascrie |
+| **Ecranul și renașterea folosesc aceeași funcție**, verificată de test | Ce scrie pe ecran este exact ce se întâmplă |
+| **Dificultățile deblocate înainte de actualizare rămân deschise** (`legacyDifficulty`) | Zonele noi nu iau înapoi ce era câștigat |
+| **Build-ul se publică numai din `main`** | Ramura `extindere` se poate verifica pe Mac fără să ajungă la install.ps1 |
