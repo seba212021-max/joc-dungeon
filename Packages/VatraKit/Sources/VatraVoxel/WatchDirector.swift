@@ -212,7 +212,8 @@ public final class WatchDirector {
                 best = s; i.rim = F4(Float(d.x) / m, Float(d.y) / m, min(1, 0.35 + s), 0); i.glow = k.c * min(1.3, 0.5 + near)
             }
             let g = SIMD2(Float(p.x), Float(p.y)), w = lift > 0 ? 0 : WatchLight.puddle(g, WatchLight.wet(sim.mission.zone)) * (1 - dissolve) // oglindirea din baltă
-            if w > 0.05 { var m = i; m.z = 11; m.sy = -sy; m.alpha = 0.34 * w * alpha; m.y = Float(q.y); m.rim = .zero; items.append(m) }
+            // imaginea răsturnată cade spre privitor, cam doi pași: are nevoie de podea liberă până acolo, altfel ar ieși în bucăți de sub marginea ei
+            if w > 0.05, [0.5, 1, 1.5, 2].allSatisfy({ (d: Double) -> Bool in let e = Vec2(p.x + d * 0.7071, p.y + d * 0.7071); return sim.dungeon.walkable(e) }) { var m = i; m.z = 11; m.sy = -sy; m.alpha = 0.34 * w * alpha; m.y = Float(q.y); m.rim = .zero; items.append(m) }
         }
         items.append(i)
     }
