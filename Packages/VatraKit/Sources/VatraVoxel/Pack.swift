@@ -48,7 +48,7 @@ public struct Pack: Sendable {
         return nil
         #endif
     }
-    /// Imagine fără transparență: 0 = brut, 2 = orice format știut de sistem (JPEG de pe Apple, WebP din `scripts/pack-atlas.py`).
+    /// Imagine fără transparență: 0 = brut, 2 = orice format știut de sistem (JPEG și PNG din `scripts/pack-atlas.py`; watchOS nu citește WebP).
     static func photo(_ b: Bitmap, quality: Double) -> Data {
         #if canImport(ImageIO)
         if let p = CGDataProvider(data: Data(b.data) as CFData), let c = CGImage(width: b.width, height: b.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: b.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: p, decode: nil, shouldInterpolate: false, intent: .defaultIntent) {
@@ -126,6 +126,13 @@ public struct SheetFile: Sendable {
         }
         #if canImport(ImageIO)
         let a = parts[0].lowerBound + at
+        if n > 5, d[a] == 4 { // culorile JPEG, apoi opacitatea fără pierderi
+            let j = (0..<4).reduce(0) { $0 | Int(d[a + 1 + $1]) << (8 * $1) }; guard j > 0, j + 5 < n else { return nil }
+            var c = Data([2]); c.append(d.subdata(in: (a + 5)..<(a + 5 + j)))
+            guard var o = Pack.photo(c, f.w, f.h), let m = Pack.expand(d.subdata(in: (a + 5 + j)..<(a + n))), m.count == f.w * f.h else { return nil }
+            for i in m.indices { let v = Int(m[i]); o.data[i * 4 + 3] = m[i]; if v < 255 { for q in 0..<3 { o.data[i * 4 + q] = UInt8(Int(o.data[i * 4 + q]) * v / 255) } } }
+            return o
+        }
         guard let s = CGImageSourceCreateWithData(d.subdata(in: a..<(a + n)) as CFData, nil), let c = CGImageSourceCreateImageAtIndex(s, 0, nil), c.width == f.w, c.height == f.h else { return nil }
         var o = Bitmap(f.w, f.h)
         let ok = o.data.withUnsafeMutableBytes { p -> Bool in

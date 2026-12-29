@@ -101,8 +101,9 @@ final class ArenaScene: SKScene {
     private func draw() {
         let d = director, k = ArenaArt.points
         shaders.clock.floatValue = d.time; ArenaSheets.shared.tick()
-        for i in shaders.spots.indices { if i < d.lamps.count { let l = d.lamps[i]; shaders.spots[i].vectorFloat4Value = F4(Float(l.p.x), Float(l.p.y), l.h, max(0.01, l.r)); shaders.colors[i].vectorFloat3Value = l.c } else { shaders.colors[i].vectorFloat3Value = .zero } }
-        if d.tier < 0 { for i in shaders.solids.indices { shaders.solids[i].vectorFloat4Value = i < d.solids.count ? d.solids[i] : F4(-99, -99, 0.1, 0) } }
+        ArenaShaders.put(shaders.spots, d.lamps.map { F4(Float($0.p.x), Float($0.p.y), $0.h, max(0.01, $0.r)) }, rest: F4(0, 0, 1, 0.01))
+        ArenaShaders.put(shaders.colors, d.lamps.map { F4($0.c.x, $0.c.y, $0.c.z, 0) }, rest: .zero)
+        if d.tier < 0 { ArenaShaders.put(shaders.solids, d.solids, rest: F4(-99, -99, 0.1, 0)) }
         // camera stă pe pixeli întregi față de fundal, ca imaginea să rămână clară
         let g: CGPoint = ground.position, dx: CGFloat = CGFloat(d.camera.x) * k - g.x, dy: CGFloat = CGFloat(d.camera.y) * k - g.y
         eye.position = CGPoint(x: g.x + (dx * 2).rounded() / 2, y: g.y + (dy * 2).rounded() / 2)

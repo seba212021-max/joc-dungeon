@@ -22,6 +22,12 @@ final class CareerTests: XCTestCase {
         XCTAssertTrue((2...4).contains(next), "următoarele \(next) h")
         XCTAssertTrue((12...20).contains(story), "povestea \(story) h")
     }
+    /// Un paznic plecat departe de camera lui îl făcea pe bot să se răzgândească la nesfârșit pe prag.
+    func testBotDoesNotHesitateOnTheDoorstep() throws {
+        let m = try JSONDecoder().decode(MissionConfig.self, from: Data(#"{"rebirth":3,"floor":0,"seed":11084321843553231361,"threat":1,"risks":[],"kind":"drum","difficulty":"bezna","zone":"stup"}"#.utf8))
+        let l = try JSONDecoder().decode(Loadout.self, from: Data(#"{"relics":["samanta","corn","inima"],"melee":{"s":[{"o":["venin","unda","vanat"],"c":"venin","t":4},{"o":["slabire","calau","magnet"],"c":"slabire","t":4},{"o":["sete","hrana","licurici"],"c":"sete","t":2}],"p":73,"n":false,"i":"BA0ED280-D59F-4CA4-A21F-932C36CC27B6","d":"secere","r":"unic"},"armor":{"s":[{"t":1,"c":"suflu","o":["suflu","bolid","ghimpi"]},{"t":0,"o":["alchimie","platosa","stavila"]},{"t":0,"o":["invatatura","clepsidra","radacina"]}],"p":73,"n":false,"i":"F32535BA-F612-4A80-8445-5BC3456F3A6B","d":"zale","r":"unic"},"bonus":{"essence":0.36,"rollCooldown":0.21000000000000002,"luck":0.18,"relicDamage":0.1,"moveSpeed":0.09,"discount":0.18,"reduction":0.06,"xp":0.18,"coins":0.30000000000000004,"damage":0.15000000000000002,"arrows":20,"arrowDamage":0.21000000000000002,"crit":0.09,"maxHP":0.18,"attackSpeed":0.12,"potionHeal":0.2,"potionCooldown":0.24,"critDamage":0.36},"rebirths":3,"ranged":{"s":[{"o":["venin","navala","ger"],"t":1,"c":"venin"},{"o":["coarda","licurici","tais"],"t":0},{"o":["arsura","tolba","praf"],"t":0}],"p":73,"n":false,"i":"94FA565B-E2BB-4398-BFDA-057784917EDB","d":"teava","r":"unic"}}"#.utf8))
+        XCTAssertEqual(BotRun.play(m, loadout: l, skill: 0.75, limit: 900).0.outcome, .victory)
+    }
     /// M2: cele mai bune echipamente găsite de căutarea `vatra-tool combinatii` nu pot bate dușmani de patru ori mai puternici.
     func testStrongestBuildsAreNotInvincible() {
         let d = GameData.shared

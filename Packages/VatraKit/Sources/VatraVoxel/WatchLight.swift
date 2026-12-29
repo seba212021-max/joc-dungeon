@@ -76,12 +76,19 @@ public enum WatchLight {
     }
 
     static func f(_ x: Float) -> String { String(format: "%.5f", x) }
+    /// Două reguli ale SpriteKit, verificate de `scripts/check-spritekit.swift` (când un shader nu se compilează, imaginea se desenează simplu, fără nicio eroare):
+    /// `gl_FragColor` se scrie o singură dată, la sfârșit, fără `return`; valorile și imaginile trimise nu pot trece de 31, așa că lămpile stau câte patru într-o matrice.
     /// Totul e scris pe loc, în `main`: SpriteKit nu garantează că funcțiile ajutătoare văd texturile și uniformele.
+    static func lampAt(_ k: Int) -> String { "u_lamp\(k / 4)[\(k % 4)]" }
+    static func toneAt(_ k: Int) -> String { "u_tone\(k / 4)[\(k % 4)].rgb" }
+    static func solidAt(_ k: Int) -> String { "u_solid\(k / 4)[\(k % 4)]" }
+    /// Valorile unei grupe de patru, coloană cu coloană; `rest` ține locul celor care lipsesc.
+    public static func four(_ v: [F4], _ group: Int, rest: F4 = .zero) -> [F4] { (group * 4..<group * 4 + 4).map { $0 < v.count ? v[$0] : rest } }
     static func nz(_ p: String, _ ch: String = "r") -> String { tap("u_noise", "(\(p)) / 16.0", ch) }
     private static func lamp(_ k: Int) -> String { """
-            d = u_l\(k).xy - g; k = max(0.0, 1.0 - length(d) / u_l\(k).w);
-            v = normalize(vec3((d.x - d.y) * 0.7071, (d.x + d.y) * \(f(Iso.up.x)) + u_l\(k).z * \(f(Iso.up.y)), (d.x + d.y) * \(f(Iso.dir.x)) + u_l\(k).z * \(f(Iso.dir.y))));
-            l += u_c\(k) * (k * k * (3.0 - 2.0 * k) * (0.35 + 0.8 * max(0.0, dot(n3, v))));
+            d = \(lampAt(k)).xy - g; k = max(0.0, 1.0 - length(d) / \(lampAt(k)).w);
+            v = normalize(vec3((d.x - d.y) * 0.7071, (d.x + d.y) * \(f(Iso.up.x)) + \(lampAt(k)).z * \(f(Iso.up.y)), (d.x + d.y) * \(f(Iso.dir.x)) + \(lampAt(k)).z * \(f(Iso.dir.y))));
+            l += \(toneAt(k)) * (k * k * (3.0 - 2.0 * k) * (0.35 + 0.8 * max(0.0, dot(n3, v))));
     """ }
     /// Fundalul. `a_map` = scara și decalajul din coordonatele texturii proprii în cele ale fundalului (decupajele au foaia lor).
     public static func groundSource(lamps n: Int, mist: Bool, lava: Bool) -> String { """
@@ -121,7 +128,7 @@ public enum WatchLight {
     \((0..<n).map(lamp).joined(separator: "\n"))
         vec3 o = c * l + c * (glow * (0.82 + 0.3 * \(nz("vec2(t * 1.7 + g.x * 0.2, g.y * 0.2)", "b"))));
     \(mist ? """
-        float far = smoothstep(1.6, 6.5, length(g - u_l0.xy));
+        float far = smoothstep(1.6, 6.5, length(g - \(lampAt(0)).xy));
         float m = \(nz("g * 0.34 + vec2(t * 0.11, -t * 0.07)")) * 0.65 + \(nz("g * 0.9 + vec2(-t * 0.13, t * 0.05)", "g")) * 0.35;
         o = mix(o, u_mist.rgb, u_mist.a * smoothstep(0.38, 0.85, m) * far);
     """ : "")
@@ -131,20 +138,22 @@ public enum WatchLight {
     /// Personajele: lumină, sclipirea loviturii, nuanța stărilor, dizolvarea. `a_light` = rgb + sclipire; `a_tint` = rgb + cantitate; `a_melt` = dizolvare, opacitate, mărimea imaginii.
     public static let bodySource = """
     void main() {
-        vec4 s = texture2D(u_texture, v_tex_coord);
-        if (s.a < 0.004) { gl_FragColor = vec4(0.0); return; }
-        vec3 c = s.rgb / s.a;
-        c = c * c * a_light.rgb;
-        float y = dot(c, vec3(0.3, 0.6, 0.1));
-        c = mix(c, a_tint.rgb * (0.25 + 1.3 * y), a_tint.a);
-        c = mix(c, vec3(1.0, 0.95, 0.86), a_light.a);
-        float a = s.a * a_melt.y;
-        if (a_melt.x > 0.0) {
-            float d = \(tap("u_noise", "floor(v_tex_coord * a_melt.zw / 4.0) * vec2(0.137, 0.273)", "r")) * 0.9 + 0.05 - a_melt.x;
-            if (d < 0.0) { gl_FragColor = vec4(0.0); return; }
-            if (d < 0.12) { c += vec3(1.5, 0.62, 0.16) * (1.0 - d / 0.12); }
+        vec4 s = texture2D(u_texture, v_tex_coord); vec4 done = vec4(0.0);
+        if (s.a >= 0.004) {
+            vec3 c = s.rgb / s.a;
+            c = c * c * a_light.rgb;
+            float y = dot(c, vec3(0.3, 0.6, 0.1));
+            c = mix(c, a_tint.rgb * (0.25 + 1.3 * y), a_tint.a);
+            c = mix(c, vec3(1.0, 0.95, 0.86), a_light.a);
+            float a = s.a * a_melt.y;
+            if (a_melt.x > 0.0) {
+                float d = \(tap("u_noise", "floor(v_tex_coord * a_melt.zw / 4.0) * vec2(0.137, 0.273)", "r")) * 0.9 + 0.05 - a_melt.x;
+                if (d < 0.0) { a = 0.0; }
+                if (d < 0.12) { c += vec3(1.5, 0.62, 0.16) * (1.0 - d / 0.12); }
+            }
+            done = vec4(sqrt(min(c, vec3(1.0))) * a, a);
         }
-        gl_FragColor = vec4(sqrt(min(c, vec3(1.0))) * a, a);
+        gl_FragColor = done;
     }
     """
     // MARK: Mareea

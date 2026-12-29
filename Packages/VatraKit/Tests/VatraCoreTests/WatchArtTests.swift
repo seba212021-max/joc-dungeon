@@ -98,4 +98,14 @@ final class WatchArtTests: XCTestCase {
         XCTAssertGreaterThan(WatchLight.blocked(F3(1.3, 0.1, 7.3), lamp, 10, r), 0.5, "umbra unui corp")
         var p = WatchPace(.quality); p.hold = true; for _ in 0..<900 { XCTAssertFalse(p.frame(0.2)) }; XCTAssertEqual(p.step.tier, -1)
     }
+    /// SpriteKit nu spune nimic când un shader nu se compilează: desenează imaginea simplă. Regulile lui se verifică aici.
+    func testShadersFitSpriteKit() {
+        for (n, s) in WatchLight.sources {
+            XCTAssertFalse(s.contains("return"), "\(n): return")
+            XCTAssertEqual(s.components(separatedBy: "gl_FragColor").count, 2, "\(n): gl_FragColor se scrie o singură dată")
+            let r = try! NSRegularExpression(pattern: "\\bu_\\w+"), t = s as NSString, names = Set(r.matches(in: s, range: NSRange(location: 0, length: t.length)).map { t.substring(with: $0.range) })
+            XCTAssertLessThan(names.count, 26, "\(n): \(names.count) valori")
+        }
+        XCTAssertTrue(WatchLight.richBody.contains("a_rim"))
+    }
 }

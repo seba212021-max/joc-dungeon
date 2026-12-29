@@ -89,11 +89,11 @@ extension WatchLight {
     // MARK: Perechea GLSL
     private static func richLamp(_ k: Int) -> String {
         let bodies = (0..<Self.bodies).map { j in """
-                bv = u_b\(j).xy - w0.xz; q = clamp(dot(bv, e.xz) / ll, 0.0, 1.0);
-                oc = max(oc, (1.0 - smoothstep(u_b\(j).z * 0.5, u_b\(j).z * 1.15, length(bv - e.xz * q))) * smoothstep(0.0, 0.08, q) * (1.0 - smoothstep(u_b\(j).w - 0.3, u_b\(j).w, w0.y + e.y * q)) * smoothstep(u_b\(j).z * 0.6, u_b\(j).z * 1.4, length(u_b\(j).xy - u_l\(k).xy)));
+                bv = \(solidAt(j)).xy - w0.xz; q = clamp(dot(bv, e.xz) / ll, 0.0, 1.0);
+                oc = max(oc, (1.0 - smoothstep(\(solidAt(j)).z * 0.5, \(solidAt(j)).z * 1.15, length(bv - e.xz * q))) * smoothstep(0.0, 0.08, q) * (1.0 - smoothstep(\(solidAt(j)).w - 0.3, \(solidAt(j)).w, w0.y + e.y * q)) * smoothstep(\(solidAt(j)).z * 0.6, \(solidAt(j)).z * 1.4, length(\(solidAt(j)).xy - \(lampAt(k)).xy)));
         """ }.joined(separator: "\n")
         let cast = k >= casters ? "" : """
-                e = vec3(u_l\(k).x, u_l\(k).z, u_l\(k).y) - w0; oc = 0.0;
+                e = vec3(\(lampAt(k)).x, \(lampAt(k)).z, \(lampAt(k)).y) - w0; oc = 0.0;
                 for (int i = 0; i < \(march[k]); i++) {
                     vec3 s = w0 + e * ((float(i) + 0.5) / \(march[k]).0);
                     oc = max(oc, smoothstep(0.0, 0.35, texture2D(u_walls, vec2(s.x / u_room.x, 1.0 - s.z / u_room.y)).r * 4.0 - s.y));
@@ -102,17 +102,17 @@ extension WatchLight {
         \(bodies)
                 k *= 1.0 - \(f(deepShade)) * oc;
         """
-        let halo = k >= casters ? "" : "    e.xy = vec2(0.70711 * (u_l\(k).x - u_l\(k).y - u_center.x + u_center.y), (u_l\(k).x + u_l\(k).y - u_center.x - u_center.y) * \(f(Iso.up.x)) + u_l\(k).z * \(f(Iso.up.y))) - p; ha += u_c\(k) * (exp(-dot(e.xy, e.xy) * 1.5) * mi * \(k == 0 ? "0.05" : "0.3"));\n"
+        let halo = k >= casters ? "" : "    e.xy = vec2(0.70711 * (\(lampAt(k)).x - \(lampAt(k)).y - u_center.x + u_center.y), (\(lampAt(k)).x + \(lampAt(k)).y - u_center.x - u_center.y) * \(f(Iso.up.x)) + \(lampAt(k)).z * \(f(Iso.up.y))) - p; ha += \(toneAt(k)) * (exp(-dot(e.xy, e.xy) * 1.5) * mi * \(k == 0 ? "0.05" : "0.3"));\n"
         return halo + """
-            d = u_l\(k).xy - g; k = max(0.0, 1.0 - length(d) / u_l\(k).w);
+            d = \(lampAt(k)).xy - g; k = max(0.0, 1.0 - length(d) / \(lampAt(k)).w);
             if (k > 0.0) {
                 k = k * k * (3.0 - 2.0 * k);
-                float dh = u_l\(k).z - h;
+                float dh = \(lampAt(k)).z - h;
                 v = normalize(vec3((d.x - d.y) * 0.7071, (d.x + d.y) * \(f(Iso.up.x)) + dh * \(f(Iso.up.y)), (d.x + d.y) * \(f(Iso.dir.x)) + dh * \(f(Iso.dir.y))));
         \(cast)
-                l += u_c\(k) * (k * (0.35 + 0.8 * max(0.0, dot(n3, v))) * \(f(gain)));
+                l += \(toneAt(k)) * (k * (0.35 + 0.8 * max(0.0, dot(n3, v))) * \(f(gain)));
                 float sh = max(0.0, dot(n3, normalize(v + vec3(0.0, 0.0, 1.0)))); sh *= sh; sh *= sh; sh *= sh; sh *= sh;
-                sp += u_c\(k) * (k * sh);
+                sp += \(toneAt(k)) * (k * sh);
             }
         """
     }
@@ -121,7 +121,8 @@ extension WatchLight {
         return """
     void main() {
         vec4 own = texture2D(u_texture, v_tex_coord);
-        if (own.a < 0.004) { gl_FragColor = vec4(0.0); return; }
+        vec4 done = vec4(0.0);
+        if (own.a >= 0.004) {
         vec2 uv = v_tex_coord * a_map.xy + a_map.zw;
         vec2 p = (uv - 0.5) * u_size;
         float h = max(-0.5, texture2D(u_deep, uv).r * 4.0 - 0.5);
@@ -180,15 +181,17 @@ extension WatchLight {
             }
             if (hit < 0.5) {
                 vec3 to = vec3(\(f(bounce.x)), \(f(bounce.y)), \(f(bounce.z))); float al;
-    \((0..<casters).map { "            e = vec3(u_l\($0).x - g.x, u_l\($0).z - h, u_l\($0).y - g.y) + vec3(rip, 0.0, -rip) * 2.0; al = max(0.0, dot(e, to)); e -= to * al; m += u_c\($0) * (exp(-dot(e, e) * 2.2) * 1.7 * max(0.0, 1.0 - al / u_l\($0).w));" }.joined(separator: "\n"))
+    \((0..<casters).map { "            e = vec3(\(lampAt($0)).x - g.x, \(lampAt($0)).z - h, \(lampAt($0)).y - g.y) + vec3(rip, 0.0, -rip) * 2.0; al = max(0.0, dot(e, to)); e -= to * al; m += \(toneAt($0)) * (exp(-dot(e, e) * 2.2) * 1.7 * max(0.0, 1.0 - al / \(lampAt($0)).w));" }.joined(separator: "\n"))
             }
             o = mix(o, m, wet * \(f(mirror)));
         }
-        float far = smoothstep(1.6, 6.5, length(g - u_l0.xy));
+        float far = smoothstep(1.6, 6.5, length(g - \(lampAt(0)).xy));
         float mm = \(nz("g * 0.34 + vec2(t * 0.11, -t * 0.07)")) * 0.65 + \(nz("g * 0.9 + vec2(-t * 0.13, t * 0.05)", "g")) * 0.35;
         o = mix(o, u_mist.rgb * (0.55 + l * 0.6), min(0.85, u_mist.a * 1.5) * smoothstep(0.34, 0.85, mm) * (0.25 + 0.75 * far) * (1.0 - 0.75 * smoothstep(0.0, 1.3, h))) + ha;
         o = mix(vec3(dot(o, vec3(0.3, 0.6, 0.1))), o, \(f(vivid)));
-        gl_FragColor = vec4(sqrt(max(o, vec3(0.0))) * own.a, own.a);
+        done = vec4(sqrt(max(o, vec3(0.0))) * own.a, own.a);
+        }
+        gl_FragColor = done;
     }
     """ }
 

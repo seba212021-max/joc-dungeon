@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Strânge imaginile ceasului: pack-atlas.py <dosar brut> <dosar final>.
-Cadrele devin WebP, fiecare separat, ca aplicația să citească de pe disc doar ce arată; fundalurile devin WebP întregi.
-Mărimea în pixeli nu se schimbă. Cere Pillow cu WebP."""
+Cadrele se strâng fiecare separat, ca aplicația să citească de pe disc doar ce arată: culorile JPEG, opacitatea fără pierderi. Fundalurile sunt JPEG.
+Doar JPEG și PNG: watchOS nu citește WebP, deși iOS și macOS da. Mărimea în pixeli nu se schimbă. Cere Pillow."""
 import io, json, os, struct, sys, zlib
 from multiprocessing import Pool
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
-# calitatea culorilor și a marginilor: aproape de original; limita ține doar de cât durează copierea pe ceas
-ACTOR, BOSS, SCENE, RELIEF = (92, 100), (88, 95), 93, 90
+# calitatea culorilor: aproape de original; limita ține doar de cât durează copierea pe ceas
+ACTOR, BOSS, SCENE, RELIEF = 92, 88, 93, 90
 LIMIT_MB = 400
 BOSSES = {b['id'] for b in json.load(open(os.path.join(os.path.dirname(__file__), '../Packages/VatraKit/Sources/VatraCore/Resources/bosses.json')))}
 
@@ -29,13 +29,36 @@ def rgba(b, w, h):
     return Image.frombytes('RGBA', (w, h), b[1:])
 
 
-def webp(i, **k):
-    o = io.BytesIO(); i.save(o, 'WEBP', method=6, **k); return o.getvalue()
+def jpeg(i, q):
+    o = io.BytesIO(); i.save(o, 'JPEG', quality=q, subsampling=0, optimize=True); return o.getvalue()
+
+
+def png(i):
+    o = io.BytesIO(); i.save(o, 'PNG', optimize=True); return o.getvalue()
+
+
+def flat(b):
+    return b'\3' + zlib.compress(b, 9)[2:-4]
+
+
+def cel(i, q):
+    """Culorile se întind puțin sub marginea transparentă, altfel JPEG-ul ar păta conturul."""
+    a = i.getchannel('A'); solid = a.point(lambda v: 255 if v else 0); c = i.convert('RGB'); s = ImageStat.Stat(c, solid)
+    o = Image.new('RGB', i.size, tuple(int(m) for m in s.mean) if s.count[0] else (0, 0, 0))
+    for r in (6, 4, 3, 2, 1):
+        for x, y in ((-r, -r), (r, -r), (-r, r), (r, r), (-r, 0), (r, 0), (0, -r), (0, r)): o.paste(ImageChops.offset(c, x, y), (0, 0), edge(solid, x, y))
+    o.paste(c, (0, 0), solid); j = jpeg(o, q)
+    return b'\4' + struct.pack('<I', len(j)) + j + flat(a.tobytes())
+
+
+def edge(m, x, y):
+    """Masca mutată, fără ce ar intra înapoi prin partea cealaltă."""
+    o = Image.new('L', m.size, 0); o.paste(m, (x, y)); return o
 
 
 def scene(src, dst):
     h, b = read(src); w, H = h['width'], h['height']
-    write(dst, h, [b'\2' + webp(rgba(b[0], w, H).convert('RGB'), quality=SCENE), b'\2' + webp(rgba(b[1], w // 2, H // 2 * 3).convert('RGB'), quality=RELIEF), b'\3' + zlib.compress(b[2][1:], 9)[2:-4], b'\2' + webp(rgba(b[3], w // 2, H // 2).convert('RGB'), lossless=True)])
+    write(dst, h, [b'\2' + jpeg(rgba(b[0], w, H).convert('RGB'), SCENE), b'\2' + jpeg(rgba(b[1], w // 2, H // 2 * 3).convert('RGB'), RELIEF), flat(b[2][1:]), b'\2' + png(rgba(b[3], w // 2, H // 2).convert('RGB'))])
 
 
 def sheet(src, dst, name):
@@ -45,7 +68,7 @@ def sheet(src, dst, name):
         for f in h[part].values():
             i = pages[f['p']].crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h']))
             # obiectele mici (cifre, monede) rămân neatinse
-            d = webp(i, lossless=True) if name == 'obiecte' or i.width * i.height < 400 else webp(i, quality=q[0], alpha_quality=q[1])
+            d = png(i) if name == 'obiecte' or i.width * i.height < 400 else cel(i, 40 if part == 'shadow' else q)
             if d not in seen: seen[d] = at; out.append(d); at += len(d)
             f.update(p=0, x=0, y=0, at=seen[d], n=len(d))
     write(dst, h, [b''.join(out)])

@@ -63,7 +63,7 @@ final class ArenaSheets: @unchecked Sendable {
     /// Citește un cadru, dacă nu e deja în memorie.
     @discardableResult private func read(_ k: Key) -> Cel? {
         let (have, file) = locked { (cels.get(k), files[k.sheet]) }; if let have { return have }
-        guard let file, let f = k.dark ? file.info.shadow[k.key] : file.info.body[k.key], let b = file.image(f) else { return nil }
+        guard let file, let f = k.dark ? file.info.shadow[k.key] : file.info.body[k.key], let b = file.image(f) else { NSLog("VATRA ceas: cadru necitit %@ %d", k.sheet, k.key); return nil }
         let t = b.texture
         return locked { if let c = cels.get(k) { return c }; let c = Cel(frame: f, texture: t); cels.put(k, c, size: Self.weight(f)); return c }
     }
@@ -149,9 +149,11 @@ final class ArenaArt: @unchecked Sendable {
 final class ArenaShaders {
     static let noise = WatchLight.noise.watchTexture
     let clock = SKUniform(name: "u_clock", float: 0), relief: SKUniform, scene: SKUniform, size: SKUniform, center: SKUniform, ambient: SKUniform, glint: SKUniform, mist: SKUniform
-    let spots = (0..<WatchLight.rich).map { SKUniform(name: "u_l\($0)", vectorFloat4: F4(0, 0, 1, 0.01)) }, colors = (0..<WatchLight.rich).map { SKUniform(name: "u_c\($0)", vectorFloat3: .zero) }
+    /// Patru lămpi în fiecare matrice: SpriteKit are loc pentru cel mult 31 de valori, iar peste ele shaderul nu se mai compilează.
+    let spots = (0..<(WatchLight.rich + 3) / 4).map { SKUniform(name: "u_lamp\($0)", matrixFloat4x4: .init()) }, colors = (0..<(WatchLight.rich + 3) / 4).map { SKUniform(name: "u_tone\($0)", matrixFloat4x4: .init()) }
     /// Doar pentru modul Calitate: corpurile care aruncă umbră, înălțimile, zidurile, podeaua udă.
-    let solids = (0..<WatchLight.bodies).map { SKUniform(name: "u_b\($0)", vectorFloat4: F4(-99, -99, 0.1, 0)) }
+    let solids = (0..<(WatchLight.bodies + 3) / 4).map { SKUniform(name: "u_solid\($0)", matrixFloat4x4: .init()) }
+    static func put(_ u: [SKUniform], _ v: [F4], rest: F4) { for (g, q) in u.enumerated() { let c = WatchLight.four(v, g, rest: rest); q.matrixFloat4x4Value = matrix_float4x4(columns: (c[0], c[1], c[2], c[3])) } }
     private let extra: [SKUniform]
     private let noise = SKUniform(name: "u_noise", texture: ArenaShaders.noise), lava: Bool
     init(_ a: ArenaArt, _ m: WatchLight.Mood, wet: Float) {
@@ -166,7 +168,7 @@ final class ArenaShaders {
         if let s = grounds[tier] { return s }
         let base: [SKUniform] = [noise, relief, scene, size, center, clock, ambient, glint, mist]
         if tier < 0 { let u: [SKUniform] = base + extra + spots + colors + solids, s = Self.make(WatchLight.richSource(lava: lava), u, [("a_map", .vectorFloat4)]); grounds[tier] = s; return s }
-        let n = [WatchLight.lamps, 3, 2][min(2, tier)], s = Self.make(WatchLight.groundSource(lamps: n, mist: tier < 2, lava: lava), base + spots.prefix(n) + colors.prefix(n), [("a_map", .vectorFloat4)]); grounds[tier] = s; return s
+        let n = [WatchLight.lamps, 3, 2][min(2, tier)], s = Self.make(WatchLight.groundSource(lamps: n, mist: tier < 2, lava: lava), base + spots.prefix((n + 3) / 4) + colors.prefix((n + 3) / 4), [("a_map", .vectorFloat4)]); grounds[tier] = s; return s
     }
     lazy var body = Self.make(WatchLight.bodySource, [noise], [("a_light", .vectorFloat4), ("a_tint", .vectorFloat4), ("a_melt", .vectorFloat4)])
     lazy var richBody = Self.make(WatchLight.richBody, [noise], [("a_light", .vectorFloat4), ("a_tint", .vectorFloat4), ("a_melt", .vectorFloat4), ("a_rim", .vectorFloat4), ("a_glow", .vectorFloat3)])

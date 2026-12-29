@@ -94,6 +94,9 @@ watch() { # watch <dispozitiv> <prefixul capturilor>
     go "$W" "${d%%:*}" $id -demo "${d#*:}" || continue; sleep 7
     shot "$W" "$OUT/$pre-${d%%:*}.png"; say "$pre: ${d%%:*}"
   done
+  # SpriteKit desenează imaginea simplă când un shader nu se compilează, iar un cadru necitit lipsește: se văd doar în jurnal
+  local bad; bad=$(LIM=150 sim spawn "$W" log show --last 60m --style compact --predicate 'process == "VatraWatch"' 2>/dev/null | grep -E "SKShader failed|program_source.*error|VATRA ceas: cadru necitit" | sort | uniq -c | sort -rn | head -12)
+  [ -z "$bad" ] || { echo "$bad" | cut -c1-300; say "$pre: shadere sau imagini care nu merg"; return 1; }
   alive "$W" "$id" && say "$pre: aplicația rulează" || { say "$pre: aplicația s-a închis"; return 1; }
 }
 # un singur simulator o dată: trei deodată au blocat lansările pe Mac-ul din CI
@@ -101,6 +104,7 @@ R=0; phone || R=1; sim shutdown "$P" || true; watch "$W" ceas || R=1; sim shutdo
 [ -n "${SCURT:-}" ] || { watch "$W2" ceas42 || R=1; sim shutdown "$W2" || true; }
 # rapoartele de închidere, dacă există
 find ~/Library/Logs/DiagnosticReports -name 'Vatra*' 2>/dev/null | head -3 | while read -r f; do cp "$f" "$OUT/"; done
+! ls "$OUT"/Vatra*.ips >/dev/null 2>&1 || { say "o aplicație s-a închis singură"; R=1; }
 N=$(ls "$OUT"/iphone-*.png "$OUT"/ceas*.png | wc -l | tr -d ' '); say "$N capturi"
 [ -n "${SCURT:-}" ] || [ "$N" -eq 135 ] || { echo "Lipsesc capturi: $N din 135"; R=1; }
 exit $R

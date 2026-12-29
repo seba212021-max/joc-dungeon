@@ -26,14 +26,16 @@ public enum WatchCheck {
             var b = Bitmap(W, H); for y in 0..<H { for x in 0..<W { let o = WatchLight.ground(st, x, y, m, l, hero: s.hero.pos, t: t), i = (y * W + x) * 4; for e in 0..<3 { b.data[i + e] = byte(o[e]) }; b.data[i + 3] = 255 } }
             save("scena-" + z, st.color); save("relief-" + z, st.relief); save("asteptat-" + z, b)
             var v: [String: [Float]] = ["u_clock": [t], "a_map": [1, 1, 0, 0], "u_size": [Float(W) / Stage.scale, Float(H) / Stage.scale], "u_center": [Float(st.info.x), Float(st.info.y)], "u_ambient": flat(m.ambient), "u_glint": flat(m.glint), "u_mist": flat(m.mist) + [m.amount]]
-            for (k, q) in l.enumerated() { v["u_l\(k)"] = [Float(q.p.x), Float(q.p.y), q.h, q.r]; v["u_c\(k)"] = flat(q.c) }
+            func group(_ n: String, _ a: [F4]) { for g in 0..<(a.count + 3) / 4 { v[n + "\(g)"] = WatchLight.four(a, g).flatMap { [$0.x, $0.y, $0.z, $0.w] } } }
+            func lights() { group("u_lamp", l.map { F4(Float($0.p.x), Float($0.p.y), $0.h, $0.r) }); group("u_tone", l.map { F4($0.c.x, $0.c.y, $0.c.z, 0) }) }
+            lights()
             cases.append(Case(name: sh, shader: sh, w: W, h: H, tex: ["u_texture": "scena-\(z).png", "u_scene": "scena-\(z).png", "u_relief": "relief-\(z).png", "u_noise": "zgomot.png"], val: v, expect: "asteptat-\(z).png"))
             // același loc, în modul Calitate
             for k in WatchLight.lamps..<WatchLight.rich { l.append(.init(s.hero.pos + Vec2.fromAngle(Double(k)) * 2, h: 0.8, radius: 2.2, F3(0.4, 0.5, 0.3))) }
             let R = WatchLight.Rich(walls: WatchLight.walls(st.info), room: WatchLight.room(st.info), wet: WatchLight.wet(z), bodies: (0..<WatchLight.bodies).map { let p = s.hero.pos + Vec2.fromAngle(Double($0) * 1.1) * 1.4; return F4(Float(p.x), Float(p.y), 0.35, 1.1) })
             for y in 0..<H { for x in 0..<W { let o = WatchLight.ground(st, x, y, m, l, hero: s.hero.pos, t: t, rich: R), i = (y * W + x) * 4; for e in 0..<3 { b.data[i + e] = byte(o[e]) } } }
             save("asteptat-bogat-" + z, b); save("inalt-" + z, st.deep); save("ziduri-" + z, R.walls)
-            for (k, q) in l.enumerated() { v["u_l\(k)"] = [Float(q.p.x), Float(q.p.y), q.h, q.r]; v["u_c\(k)"] = flat(q.c) }; for (k, q) in R.bodies.enumerated() { v["u_b\(k)"] = flat(q) }; v["u_room"] = [R.room.x, R.room.y]; v["u_wet"] = [R.wet]
+            lights(); group("u_solid", R.bodies); v["u_room"] = [R.room.x, R.room.y]; v["u_wet"] = [R.wet]
             cases.append(Case(name: sh + "-bogat", shader: sh + "-bogat", w: W, h: H, tex: ["u_texture": "scena-\(z).png", "u_scene": "scena-\(z).png", "u_relief": "relief-\(z).png", "u_deep": "inalt-\(z).png", "u_walls": "ziduri-\(z).png", "u_noise": "zgomot.png"], val: v, expect: "asteptat-bogat-\(z).png"))
             if z == "cisterne" {
                 let q = WatchLight.tide(s.dungeon, st.info), n = 4, w = q.width * n, h = q.height * n, c = Theme.of(z).liquid; var o = Bitmap(w, h); save("maree", q)
