@@ -112,6 +112,11 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 8) {
             PanelHeader(title: "Setări", coins: false)
+            // antetul rămâne mereu pe ecran; ce nu încape sub el se derulează
+            GeometryReader { g in ScrollView(showsIndicators: false) { columns.frame(minHeight: g.size.height) }.scrollBounceBehavior(.basedOnSize) }
+        }.frame(maxWidth: 720).padding(.vertical, 10).foregroundStyle(.white)
+    }
+    private var columns: some View {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 6) {
                     title("Imagine", "vibratie")
@@ -119,11 +124,12 @@ struct SettingsView: View {
                     HStack(spacing: 4) { ForEach(GameSettings.rates, id: \.self) { n in TabButton(text: "\(n) FPS", on: game.settings.fps == n) { game.settings.fps = n } } }
                     Text(game.settings.fps > 60 ? "Mișcarea cea mai fină. Pe Ultra, efectele se simplifică puțin." : "Imaginea cea mai bogată. Pe Ultra, telefonul lucrează la maximum.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.8)
                     Toggle(isOn: $game.settings.reduceEffects) { label("Efecte reduse", "Mai puține particule și tresăriri") }.toggleStyle(RuneToggle()).padTarget { game.settings.reduceEffects.toggle() }
-                    Toggle(isOn: $game.settings.numbers) { label("Cifre de daune") }.toggleStyle(RuneToggle()).padTarget { game.settings.numbers.toggle() }
-                    Toggle(isOn: $game.settings.showFPS) { label("Arată FPS") }.toggleStyle(RuneToggle()).padTarget { game.settings.showFPS.toggle() }
+                    HStack(spacing: 14) {
+                        Toggle(isOn: $game.settings.numbers) { label("Cifre daune") }.toggleStyle(RuneToggle()).padTarget { game.settings.numbers.toggle() }
+                        Toggle(isOn: $game.settings.showFPS) { label("Arată FPS") }.toggleStyle(RuneToggle()).padTarget { game.settings.showFPS.toggle() }
+                    }
                     slider("Tremurul camerei", $game.settings.shake)
                     Spacer(minLength: 0)
-                    if game.screen == .title || game.sim.mode == .camp { Button("Testează versiunea de ceas") { game.openWatchLab() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).slab()
                 VStack(alignment: .leading, spacing: 6) {
                     title("Sunet și atingere", "sunet")
@@ -132,11 +138,11 @@ struct SettingsView: View {
                     Toggle(isOn: $game.settings.haptics) { label("Vibrații") }.toggleStyle(RuneToggle()).padTarget { game.settings.haptics.toggle() }
                     Spacer(minLength: 0)
                     if game.hasSnapshot { Button(restore == 0 ? "Copia dinaintea renașterii" : restore == 1 ? "Te întorci la viața veche?" : "Sigur? Viața de acum se pierde") { if restore < 2 { restore += 1 } else { game.restoreSnapshot() } }.buttonStyle(BlockButton(color: restore > 0 ? .blood : .edge, dark: false, wide: true)) }
+                    if game.screen == .title || game.sim.mode == .camp { Button("Testează versiunea de ceas") { game.openWatchLab() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
                     if game.screen == .title || game.sim.mode == .camp { Button("Joacă din nou tutorialul") { game.startTutorial() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
-                    Text("Vatra, versiunea \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"). Grafica, sunetele și muzica sunt generate din cod.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
+                    Text("Vatra, versiunea \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"). Totul e generat din cod.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.65)).lineLimit(1).minimumScaleFactor(0.8)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).slab()
             }
-        }.frame(maxWidth: 720).padding(.vertical, 10).foregroundStyle(.white)
     }
     private func title(_ t: String, _ s: String) -> some View { HStack(spacing: 6) { Symbol(s, 22); Text(t).font(.carved(17)).foregroundStyle(Color.gold) }.accessibilityAddTraits(.isHeader) }
     private func label(_ t: String, _ s: String? = nil) -> some View { VStack(alignment: .leading, spacing: 0) { Text(t).font(.chunky(14)); if let s { Text(s).font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.7)) } }.lineLimit(1).minimumScaleFactor(0.8) }

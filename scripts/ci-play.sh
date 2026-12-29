@@ -20,7 +20,7 @@ run() { # run <dispozitiv> <id> <probă>: pornește aplicația de la zero
   rm -f "$(file "$1" "$2")"; local k; for k in 1 2 3; do LIM=300 sim launch --terminate-running-process "$1" "$2" -auto "$3" >/dev/null && return 0; say "lansarea $3 a eșuat ($k)"; done; bad "lansarea $3"; return 1; }
 alive() { sim spawn "$1" launchctl list 2>/dev/null | grep -q "$2"; }
 finish() { # finish <dispozitiv> <id> <probă> <limită s>: așteaptă GATA, apoi arată jurnalul
-  local f t=0; f=$(file "$1" "$2"); while [ $t -lt "$4" ]; do grep -q "^GATA $3" "$f" 2>/dev/null && break; sleep 5; t=$((t+5)); [ $((t % 60)) = 0 ] && { alive "$1" "$2" || { sleep 5; alive "$1" "$2" || { bad "$3: aplicația s-a închis"; break; }; }; LIM=60 sim io "$1" screenshot "$OUT/$3-$t.png" >/dev/null 2>&1; }; done
+  local f t=0; f=$(file "$1" "$2"); while [ $t -lt "$4" ]; do grep -q "^GATA $3" "$f" 2>/dev/null && break; sleep 5; t=$((t+5)); [ $((t % 60)) = 0 ] && { alive "$1" "$2" || { sleep 5; alive "$1" "$2" || { bad "$3: aplicația s-a închis"; LIM=60 sim spawn "$1" log show --last 3m --style compact --predicate 'process BEGINSWITH "Vatra" OR eventMessage CONTAINS "ro.vatra"' 2>/dev/null | grep -v "VATRA proba" | tail -400 > "$OUT/$3-jurnal.txt"; break; }; }; LIM=60 sim io "$1" screenshot "$OUT/$3-$t.png" >/dev/null 2>&1; }; done
   echo "--- $3"; cat "$f"; cp "$f" "$OUT/$3.txt"
   grep -q "^GATA $3" "$f" || bad "$3: nu s-a terminat în $4 s"
   grep "^EROARE" "$f" >> "$OUT/probleme.txt" && R=1
@@ -78,7 +78,9 @@ fi; if pas 6; then
 boot "$W2" "ceas 42"; LIM=200 sim install "$W2" "$WAPP"; run "$W2" $WID tur && { rm -f "$OUT/tur-ceas.txt"; mv "$OUT/tur.txt" "$OUT/tur-telefon.txt" 2>/dev/null; finish "$W2" $WID tur 1200; mv "$OUT/tur.txt" "$OUT/tur-ceas.txt"; }
 xcrun simctl shutdown "$W2"
 fi
-find ~/Library/Logs/DiagnosticReports -name 'Vatra*' 2>/dev/null | head -5 | while read -r f; do cp "$f" "$OUT/"; echo "raport de închidere $(basename "$f")" >> "$OUT/probleme.txt"; done
+# rapoartele de închidere apar cu întârziere; în jurnal intră motivul și primele apeluri
+[ -s "$OUT/probleme.txt" ] && grep -q 's-a închis' "$OUT/probleme.txt" && sleep 45
+find ~/Library/Logs/DiagnosticReports -name 'Vatra*' 2>/dev/null | head -5 | while read -r f; do cp "$f" "$OUT/"; echo "raport de închidere $(basename "$f")" >> "$OUT/probleme.txt"; python3 scripts/crash.py "$f"; done
 for f in "$OUT"/*.png; do [ -f "$f" ] && sips -Z 1000 "$f" >/dev/null; done
 [ -s "$OUT/probleme.txt" ] && { echo "=== Probleme"; cat "$OUT/probleme.txt"; R=1; }
 say "gata, $R"; exit $R
