@@ -37,9 +37,9 @@ struct WatchOptions: Codable, Equatable {
     @Published private(set) var leaving = false
     /// Numărătoarea de la întoarcerea în luptă.
     @Published private(set) var countdown = 0
-    var dimmed = false { didSet { if dimmed != oldValue { dimmed ? settle() : resume() } } }
+    var dimmed = false { didSet { if dimmed != oldValue { dimmed || leaving ? settle() : resume() } } }
     private var awake = true
-    private func settle() { scene?.asleep = leaving || dimmed || !awake || countdown > 0; if scene?.asleep == true { pad.cancel() } }
+    private func settle() { guard scene?.frozen != true else { return }; scene?.asleep = leaving || dimmed || !awake || countdown > 0; if scene?.asleep == true { pad.cancel() } }
 
     /// Mișcarea coroanei, în pași.
     let crownTicks = CrownTicks()
