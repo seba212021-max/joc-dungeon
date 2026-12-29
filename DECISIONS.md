@@ -102,6 +102,11 @@
 | Ieșirea neterminată de pe ceas stă în preferințele ceasului, nu în salvare | Ține de ceas; prada ei e deja trimisă pe măsură ce se câștigă |
 | Imaginile ceasului se desenează în CI pe Linux, nu pe Mac | Coada pentru Mac-uri e cea mai lungă așteptare; desenul nu are nevoie de Mac |
 | Botul de ceas mișcă un deget simulat prin același cititor de gesturi | Probează și recunoașterea, nu doar lupta; are 350 ms reacție și direcții greșite cu până la 20 de grade |
+| **Praful luminat de pe Ultra e la o treime** din prima variantă și curge în fuioare | Un văl întins spăla culorile, iar Ridicată arăta mai bine; `-aer 0…2` la pornire compară variantele |
+| Ultra vede mai departe și are ceața de la sol mai subțire decât Ridicată | Diferența trebuie să vină din relief, umbre, reflexii și adâncime, nu din ceață |
+| Lumina adunată pe un personaj de pe ceas e limitată după culoarea cea mai puternică | Mai multe lămpi deodată albeau boșii; așa rămân în culoarea lor |
+| Bossul de pe ceas are viața doar sus, în HUD | Două bare spuneau același lucru, iar a doua ajungea sub oră |
+| Ceasul își construiește modelele în fundal, sub siglă; eroul de început vine gata desenat | Prima pornire ținea ecranul negru câteva secunde |
 - Un subagent care nu a scris codul a comparat cele 42 de capturi cu cererea de redesign; cele 20 de observații au fost reparate într-un singur lot.
 - Când bossul acoperă eroul, eroul se desenează în fața lui, pe aceeași rază a camerei. O plasă transparentă pe boss strica silueta bossului și tot nu arăta eroul.
 - Obiectivul și lecțiile stau în coloana din stânga, sub viață; mijlocul ecranului rămâne liber pentru luptă. Butoanele se estompează când au un dușman în spate.
