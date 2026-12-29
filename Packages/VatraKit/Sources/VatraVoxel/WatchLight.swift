@@ -46,11 +46,11 @@ public enum WatchLight {
         return s
     }
     /// Lumina de pe un personaj: aceleași lămpi, din față, cu o parte minimă ca să se citească mereu.
-    /// `most` = cât poate primi: luminile adunate (erou, lovitură, foc) ar albi culorile, mai ales la un boss.
-    public static func body(_ p: Vec2, _ mood: Mood, _ l: [Lamp], hero: Bool, most: Float = 1.12) -> F3 {
+    /// `most` = cât poate primi: luminile adunate (erou, lovitură, foc) ar albi culorile, mai ales la un boss. `pure` = cât de albă devine lumina, ca un trup albastru să nu se facă gri lângă torța eroului.
+    public static func body(_ p: Vec2, _ mood: Mood, _ l: [Lamp], hero: Bool, most: Float = 1.12, pure: Float = 0) -> F3 {
         let v = light(SIMD2(Float(p.x), Float(p.y)), 0, 0.35, mood, l) + mood.ambient * 0.5
         if hero { return pointwiseMin(pointwiseMax(v, F3(repeating: 0.98)), F3(repeating: 1.08)) }
-        let lit = pointwiseMax(v, F3(repeating: 0.62)), peak = max(lit.x, max(lit.y, lit.z)); return peak > most ? lit * (most / peak) : lit
+        let lit = pointwiseMax(v, F3(repeating: 0.62)), peak = max(lit.x, max(lit.y, lit.z)); let even = mix(lit, F3(repeating: peak), pure); return peak > most ? even * (most / peak) : even
     }
 
     /// Culoarea finală a unui pixel din fundal, în Swift. `x, y` = pixelul din imagine.
