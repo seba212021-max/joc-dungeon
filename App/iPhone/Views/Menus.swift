@@ -120,6 +120,7 @@ struct SettingsView: View {
                     Toggle(isOn: $game.settings.numbers) { label("Cifre de daune") }.toggleStyle(RuneToggle()).padTarget { game.settings.numbers.toggle() }
                     slider("Tremurul camerei", $game.settings.shake)
                     Spacer(minLength: 0)
+                    if game.screen == .title || game.sim.mode == .camp { Button("Testează versiunea de ceas") { game.openWatchLab() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).slab()
                 VStack(alignment: .leading, spacing: 6) {
                     title("Sunet și atingere", "sunet")
@@ -128,7 +129,6 @@ struct SettingsView: View {
                     Toggle(isOn: $game.settings.haptics) { label("Vibrații") }.toggleStyle(RuneToggle()).padTarget { game.settings.haptics.toggle() }
                     Spacer(minLength: 0)
                     if game.hasSnapshot { Button(restore == 0 ? "Copia dinaintea renașterii" : restore == 1 ? "Te întorci la viața veche?" : "Sigur? Viața de acum se pierde") { if restore < 2 { restore += 1 } else { game.restoreSnapshot() } }.buttonStyle(BlockButton(color: restore > 0 ? .blood : .edge, dark: false, wide: true)) }
-                    if game.screen == .title || game.sim.mode == .camp { Button("Testează versiunea de ceas") { game.openWatchLab() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
                     if game.screen == .title || game.sim.mode == .camp { Button("Joacă din nou tutorialul") { game.startTutorial() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
                     Text("Vatra, versiunea \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"). Grafica, sunetele și muzica sunt generate din cod.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).slab()

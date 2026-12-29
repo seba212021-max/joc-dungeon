@@ -112,7 +112,7 @@ struct LessonCard: View {
                 }
                 HStack(spacing: 5) { ForEach(0..<5, id: \.self) { k in Rectangle().fill(k < lesson.step.rawValue || lesson.won && k == lesson.step.rawValue ? Color.ember : .black.opacity(0.6)).frame(width: 7, height: 7).overlay(Rectangle().stroke(Color.gold, lineWidth: 1)).rotationEffect(.degrees(45)) } }.position(x: g.size.width / 2, y: g.size.height - 12)
             }
-        }.animation(.spring(duration: 0.3), value: lesson).accessibilityElement(children: .combine)
+        }.animation(.spring(duration: 0.3), value: lesson).accessibilityElement(children: .combine).accessibilityValue(lesson.way.map { "Lumina e spre " + LessonHUD.ways[$0] } ?? "")
     }
 }
 /// Pauza: aceleași două butoane mari și în luptă, și în tutorial.

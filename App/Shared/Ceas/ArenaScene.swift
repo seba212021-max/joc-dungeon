@@ -153,7 +153,9 @@ final class ArenaScene: SKScene {
         n.cooldown = (max(0, min(1, n.cooldown)) * 20).rounded() / 20
         if n != g.hud { g.hud = n }
         guard let l = sim.lesson, g.lesson != nil else { return }
-        let d = sim.data.lesson, won = l.after && l.rest > 0.25, x = LessonHUD(step: won ? LessonStep(rawValue: l.step.rawValue - 1)! : l.step, hand: l.t < d.showFor && l.step != .fight && l.step != .done && !l.used, slow: l.helping(d), resting: l.rest > 0, won: won)
+        let d = sim.data.lesson, won = l.after && l.rest > 0.25
+        var x = LessonHUD(step: won ? LessonStep(rawValue: l.step.rawValue - 1)! : l.step, hand: l.t < d.showFor && l.step != .fight && l.step != .done && !l.used, slow: l.helping(d), resting: l.rest > 0, won: won)
+        if let t = l.goal { let a = at(h.pos), b = at(t); x.way = (Int((atan2(b.y - a.y, b.x - a.x) / (.pi / 4)).rounded()) + 8) % 8 }
         if x != g.lesson { g.lesson = x }
     }
     private func draw(_ dt: Double) {

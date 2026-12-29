@@ -39,7 +39,7 @@ fi; if pas 2; then
 # 2. atingeri adevărate, pe o instalare nouă
 fresh; sim terminate "$P" $ID >/dev/null 2>&1
 if lim 900 xcodebuild -project App/Vatra.xcodeproj -scheme Proba -configuration Release -destination "id=$P" -derivedDataPath "$DD" -resultBundlePath "$OUT/atingeri.xcresult" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO test-without-building > "$OUT/atingeri.log" 2>&1; then say "atingerile merg"; else bad "proba cu atingeri"; fi
-grep -E 'error:|Test Case|\*\*' "$OUT/atingeri.log" | tail -20; xcrun xcresulttool export attachments --path "$OUT/atingeri.xcresult" --output-path "$OUT/atingeri" >/dev/null 2>&1; rm -rf "$OUT/atingeri.xcresult"
+grep -E 'error:|Test Case|\*\*' "$OUT/atingeri.log" | tail -20; xcrun xcresulttool export attachments --path "$OUT/atingeri.xcresult" --output-path "$OUT/atingeri" >/dev/null 2>&1; rm -rf "$OUT/atingeri.xcresult"; rm -f "$OUT"/atingeri/*.mp4 # filmările trec de limita GitHub
 fi
 # 3. prima oră a unui jucător nou, apoi închidere forțată și repornire: nu se pierde nimic
 keep() { local a b; a=$(last "$P" $ID); sim terminate "$P" $ID; run "$P" $ID verifica && finish "$P" $ID verifica 120; b=$(last "$P" $ID); [ -n "$a" ] && [ "$a" = "$b" ] && say "$1: progresul e la loc după repornire" || bad "$1: după repornire „${b}”, era „${a}”"; }

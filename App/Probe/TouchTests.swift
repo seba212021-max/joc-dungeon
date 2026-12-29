@@ -55,9 +55,13 @@ import XCTest
         func pull(_ dx: Double, _ dy: Double, _ hold: Double) { let a = at(0.5, 0.6); a.press(forDuration: 0.12, thenDragTo: a.withOffset(CGVector(dx: dx * 40, dy: dy * 40)), withVelocity: .slow, thenHoldForDuration: hold) }
         func flick() { let a = at(0.4, 0.6); a.press(forDuration: 0, thenDragTo: at(0.75, 0.55), withVelocity: .fast, thenHoldForDuration: 0) }
         XCTAssert(text("Ține și trage").waitForExistence(timeout: 60), "tutorialul de ceas nu a pornit"); snap("ceas-1-mers")
-        // spre lumini: sunt la câțiva pași de mijlocul camerei, deci se încearcă pe rând direcțiile
-        let around = [(0.9, -0.5), (0.9, 0.5), (-0.9, -0.5), (-0.9, 0.5), (0.0, -1.0), (0.0, 1.0), (1.0, 0.0), (-1.0, 0.0)]
-        for k in 0..<48 where text("Ține și trage").exists { let d = around[k % 8]; pull(d.0, d.1, 0.7) }
+        // spre lumini, după direcția spusă de VoiceOver
+        let ways = ["dreapta", "dreapta sus", "sus", "stânga sus", "stânga", "stânga jos", "jos", "dreapta jos"]
+        for k in 0..<40 where text("Ține și trage").exists {
+            let v = app.descendants(matching: .any).matching(NSPredicate(format: "value BEGINSWITH 'Lumina e spre '")).firstMatch
+            guard v.exists, let s = v.value as? String, let n = ways.firstIndex(of: String(s.dropFirst(14))) else { sleep(1); continue }
+            let a = Double(n) * .pi / 4; pull(cos(a), -sin(a), 0.25); if k == 1 { snap("ceas-1-dupa-mers") }
+        }
         XCTAssert(text("Ridică degetul").waitForExistence(timeout: 15), "tragerea nu duce eroul la lumini"); snap("ceas-2-atac")
         for _ in 0..<12 where text("Ridică degetul").exists { pull(0.5, 0.2, 0.2); sleep(3) }
         XCTAssert(text("Glisează").waitForExistence(timeout: 15), "eroul nu atacă singur"); snap("ceas-3-rostogolire")

@@ -7,7 +7,11 @@ struct ArenaHUD: Equatable {
     var hp = 1.0, shield = false, wave = 0, waves = 5, ready = true, cooldown = 0.0, message: String?, tip: String?
 }
 /// Ce arată tutorialul deasupra luptei.
-struct LessonHUD: Equatable { var step: LessonStep, hand = true, slow = false, resting = false, won = false }
+struct LessonHUD: Equatable { var step: LessonStep, hand = true, slow = false, resting = false, won = false
+    /// Spre ce parte a ecranului e lumina din prima lecție (0 = dreapta, apoi din 45 în 45 de grade spre sus); pentru VoiceOver.
+    var way: Int?
+    static let ways = ["dreapta", "dreapta sus", "sus", "stânga sus", "stânga", "stânga jos", "jos", "dreapta jos"]
+}
 struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: [String], kills: Int, time: Double, left = false, floor = 0, record = false }
 
 /// Opțiunile ceasului; țin de ceas, nu de personaj.
