@@ -370,14 +370,14 @@ fragment Space f_space(Quad in [[stage_in]], texture2d<float> geo [[texture(0)]]
     }
     // aerul: praf luminat de soare, torțe și magie, tăiat de umbrele adevărate
     float3 ray = x.ray0.xyz + x.rayX.xyz * (uv.x * 2.0 - 1.0) + x.rayY.xyz * (1.0 - uv.y * 2.0), air = float3(0.0); int steps = int(x.knobs.y);
-    float from = (3.0 - u.eye.y) / min(-0.05, ray.y), to = min(z, (-2.0 - u.eye.y) / min(-0.05, ray.y)), dz = max(0.0, to - from) / float(max(1, steps)), ds = dz * length(ray); int near = min(int(u.sunColor.w), 6), torches = int(x.knobs.x);
+    float from = (3.0 - u.eye.y) / min(-0.05, ray.y), to = min(z, (-0.2 - u.eye.y) / min(-0.05, ray.y)), dz = max(0.0, to - from) / float(max(1, steps)), ds = dz * length(ray); int near = min(int(u.sunColor.w), 6), torches = int(x.knobs.x);
     for (int i = 0; i < steps; i++) {
         float3 q = u.eye.xyz + ray * (from + (float(i) + dither) * dz);
         float dust = exp(-max(0.0, q.y) * 0.5) * (0.35 + 1.1 * vn(q.x * 0.55 + t * 0.13 + q.y * 0.4, q.z * 0.55 - t * 0.09));
         float4 sq = u.shadow * float4(q, 1.0); float2 su = float2(sq.x * 0.5 + 0.5, 0.5 - sq.y * 0.5);
-        float3 l = u.sunColor.xyz * (u.sun.w * 0.075 * shadowMap.sample_compare(cs, su, sq.z - 0.001));
-        for (int k = 0; k < torches; k++) { float len = length(x.tp[k].xyz - q), r = x.tp[k].w; if (len < r) { float f = 1.0 - len / r; l += x.tc[k].xyz * (f * f * f * x.tc[k].w * 0.20 * torchlit(torchMap, q, k, x, 1, 0.0)); } }
-        for (int k = 0; k < near; k++) { float len = length(lights[k].p.xyz - q), r = lights[k].p.w; if (len < r) { float f = 1.0 - len / r; l += lights[k].c.xyz * (f * f * f * 0.10); } }
+        float3 l = u.sunColor.xyz * (u.sun.w * 0.011 * shadowMap.sample_compare(cs, su, sq.z - 0.001));
+        for (int k = 0; k < torches; k++) { float len = length(x.tp[k].xyz - q), r = x.tp[k].w; if (len < r) { float f = 1.0 - len / r; l += x.tc[k].xyz * (f * f * f * x.tc[k].w * 0.12 * torchlit(torchMap, q, k, x, 1, 0.0)); } }
+        for (int k = 0; k < near; k++) { float len = length(lights[k].p.xyz - q), r = lights[k].p.w; if (len < r) { float f = 1.0 - len / r; l += lights[k].c.xyz * (f * f * f * 0.05); } }
         air += l * (dust * ds);
     }
     // reflexii: raza oglindită merge pe ecran până atinge ceva
@@ -394,7 +394,7 @@ fragment Space f_space(Quad in [[stage_in]], texture2d<float> geo [[texture(0)]]
         }
         mirror = float4(c, amount);
     }
-    Space o; o.air = float4(air, 1.0 - shade); o.mirror = mirror; return o;
+    Space o; o.air = float4(air * x.more.w, 1.0 - shade); o.mirror = mirror; return o;
 }
 // netezește grăuntele, fără să treacă peste marginile obiectelor
 fragment Space f_smooth(Quad in [[stage_in]], texture2d<float> air [[texture(0)]], texture2d<float> mirror [[texture(1)]], texture2d<float> geo [[texture(2)]]) {
@@ -432,7 +432,7 @@ fragment float4 f_grand(Quad in [[stage_in]], texture2d<float> t [[texture(0)]],
     float4 m = mirror.sample(s, uv), w = air.sample(s, uv);
     c = mix(c, m.xyz, saturate(m.w));
     c *= mix(w.w, 1.0, ss(0.7, 1.8, max(c.x, max(c.y, c.z))));      // ce luminează singur nu se umbrește
-    c += w.xyz + bloom.sample(s, uv).xyz * 0.42;
+    c += w.xyz + bloom.sample(s, uv).xyz * 0.20;
     c *= u.params.y;
     c = saturate((c * (c * 2.51 + 0.03)) / (c * (c * 2.43 + 0.59) + 0.14));
     float l = dot(c, float3(0.3, 0.59, 0.11));

@@ -34,7 +34,7 @@ final class ArenaSheets: @unchecked Sendable {
     subscript(_ n: String) -> ArenaSheet? { lock.lock(); defer { lock.unlock() }; return ready[n] }
     private func put(_ n: String, _ s: ArenaSheet) { lock.lock(); ready[n] = s; busy.remove(n); lock.unlock() }
     /// Numele sub care stă eroul în memorie: se schimbă cu echipamentul.
-    static func hero(_ l: Loadout) -> String { "erou-\(l.armor.def)-\(l.melee.def)-\(l.melee.rarity.rawValue)-\(l.ranged.def)-\(l.ranged.rarity.rawValue)-\(min(5, l.rebirths))" }
+    static func hero(_ l: Loadout) -> String { Sheet.hero(name: l) }
     private static let folder: URL = { let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("VatraCeas"); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }()
 
     /// Aduce în memorie ce lipsește. Se cheamă din fundal.
@@ -49,6 +49,7 @@ final class ArenaSheets: @unchecked Sendable {
         }
     }
     private static func drawHero(_ l: Loadout, _ n: String) -> Sheet {
+        if let s = file(Sheet.file(n)).flatMap({ Sheet(packed: $0) }) { return s } // eroul de la prima pornire vine gata desenat
         let v = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0", u = folder.appendingPathComponent("\(n)-\(v).vatra")
         if let s = (try? Data(contentsOf: u, options: .mappedIfSafe)).flatMap({ Sheet(packed: $0) }) { return s }
         let s = Sheet.hero(l)

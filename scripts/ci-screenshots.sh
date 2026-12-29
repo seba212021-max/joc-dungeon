@@ -63,6 +63,10 @@ phone() {
   for s in 61-ridicata-galerii:lupta:galerii 62-ridicata-cisterne:lupta:cisterne 63-ridicata-bolta:lupta:bolta; do
     IFS=: read -r n d z <<<"$s"; go "$P" "$n" $id -demo "$d" -zona "$z" -calitate 2 || continue; sleep 4; shot "$P" "$OUT/iphone-$n.png"; say "iPhone: $n"
   done
+  # doar la cerere (nume „aer”): cât praf luminat e în aer pe Ultra, pentru reglaj
+  [[ "${SCURT:-}" == *aer* ]] && for s in 71-aer0:lupta:cisterne:0 72-aer2:lupta:cisterne:2 73-aer0:lupta:galerii:0 74-aer2:lupta:galerii:2; do
+    IFS=: read -r n d z k <<<"$s"; go "$P" "$n" $id -demo "$d" -zona "$z" -aer "$k" || continue; sleep 4; shot "$P" "$OUT/iphone-$n.png"; say "iPhone: $n"
+  done
   [ -n "${SCURT:-}" ] && return 0
   # ceasul de probă de pe telefon
   for s in 58-ceas-lectie:ceas-lectie3 59-ceas-lupta:ceas-arena 60-ceas-meniu:ceas-meniu; do
@@ -77,6 +81,7 @@ watch() { # watch <dispozitiv> <prefixul capturilor>
   local W=$1 pre=$2 id=ro.vatra.joc.watchkitapp; start "$W" "$pre"
   LIM=180 sim install "$W" "$DD/Build/Products/Release-watchsimulator/VatraWatch.app"; say "$pre: instalat"
   warm "$W" "$pre" $id meniu || return 1; sleep 5
+  go "$W" încălzire $id -demo arena || true; sleep 15 # prima luptă desenează eroul și îl ține pe disc
   # lupta-<zona> și boss-<zona>: fiecare zonă și fiecare boss; ceasul mic are doar meniurile, tutorialul și o luptă
   for d in 1-meniu:meniu 2-arena:arena 3-echipament:echipament 4-rezultat:rezultat 7-optiuni:optiuni 10-etaj:etaj 12-lectie-mers:lectie1 13-lectie-atac:lectie2 14-lectie-rostogolire:lectie3 15-lectie-relicva:lectie4 16-lectie-lupta:lectie5 17-gesturi:gesturi 18-pauza:pauza 19-coroana:coroana 20-sfat:sfat 21-buton:buton 22-amintire:amintire 23-diagnostic:diagnostic \
            24-erou:erou 25-provocare:provocare 26-optiuni2:optiuni2 27-obiect:obiect 28-relicva:relicva 29-intarire:intarire 30-continua:continua 31-drumuri:drumuri 32-expeditie:expeditie 33-duel:duel 34-zi:zi 35-adanc:adanc 36-infrangere:infrangere 37-deget:deget \

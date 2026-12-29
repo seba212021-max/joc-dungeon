@@ -15,7 +15,7 @@ public struct UltraUniforms: Sendable {
     public var ray0 = F4.zero, rayX = F4.zero, rayY = F4.zero
     public var size = F4.zero   // lățime, înălțime, inversele lor
     public var knobs = F4.zero  // torțe, pași prin aer, probe de ocluzie, cât de udă e podeaua
-    public var more = F4.zero   // probe pentru umbre moi, adâncimea reliefului, claritate, rezervat
+    public var more = F4.zero   // probe pentru umbre moi, adâncimea reliefului, claritate, praful din aer
     public var p0 = F4.zero, p1 = F4.zero, p2 = F4.zero, p3 = F4.zero // poziție, rază
     public var c0 = F4.zero, c1 = F4.zero, c2 = F4.zero, c3 = F4.zero // culoare, putere
     public var m0 = Mat4.zero, m1 = Mat4.zero, m2 = Mat4.zero, m3 = Mat4.zero
@@ -26,7 +26,7 @@ public struct UltraUniforms: Sendable {
         let det = dot(x, cross(y, w)), k: Float = abs(det) > 1e-9 ? 1 / det : 0, a = cross(y, w) * k, b = cross(w, x) * k, c = cross(x, y) * k, u = f.uniforms, z = dot(w, F3(u.focus.x, u.focus.y, u.focus.z) - F3(u.eye.x, u.eye.y, u.eye.z))
         ray0 = F4(c.x, c.y, c.z, z); rayX = F4(a.x, a.y, a.z, 0); rayY = F4(b.x, b.y, b.z, 0)
         size = F4(Float(width), Float(height), 1 / Float(max(1, width)), 1 / Float(max(1, height)))
-        let n = min(Self.torches, q.torches, f.torches.count); knobs = F4(Float(n), Float(q.air), Float(q.occlusion), f.wet); more = F4(Float(q.soft), 0.075, q.sharpen, 0)
+        let n = min(Self.torches, q.torches, f.torches.count); knobs = F4(Float(n), Float(q.air), Float(q.occlusion), f.wet); more = F4(Float(q.soft), 0.075, q.sharpen, q.haze)
         func t(_ k: Int) -> (F4, F4, Mat4) { guard k < n else { return (.zero, .zero, .zero) }; let t = f.torches[k]; return (F4(t.p.x, t.p.y, t.p.z, t.r), F4(t.c.x, t.c.y, t.c.z, t.strength), t.viewProj) }
         (p0, c0, m0) = t(0); (p1, c1, m1) = t(1); (p2, c2, m2) = t(2); (p3, c3, m3) = t(3)
     }

@@ -326,7 +326,7 @@ public final class WatchDirector {
             if a.elite { fx(.sigil, q, 14, F3(1, 0.72, 0.2), 0.9, F4(1, 0, time * 0.8, rad * 1.9), WFX.disc(rad * 1.9)) }
             if e.ward > 0 || e.cut > 0 { fx(.dome, plane(e.pos, 0.55), depth(e.pos) + 0.3, F3(1, 0.7, 0.3), 0.8, .zero, F4(rad * 1.7, rad * 1.9, 0, 0)) }
             if e.freezeT > 0 { object("cristal", e.id, e.pos + Vec2(0.25, 0.25), 0, scale: 0.8) }
-            if e.hp < e.maxHP || a.boss { let w: Float = a.boss ? 0.95 : 0.36, y = (a.boss ? 2.5 : 1.42) * e.scale + a.lift; fx(.bar, plane(e.pos, y), 300, a.boss ? SceneComposer.bossTone(e.def.id) : a.elite ? F3(1, 0.68, 0.2) : F3(0.95, 0.24, 0.2), 1, F4(Float(max(0.02, e.hp / e.maxHP)), a.boss ? 11 : 5.2, 0, 0), F4(w, a.boss ? 0.086 : 0.07, 0, 0), add: false) }
+            if e.hp < e.maxHP, !a.boss { let y = 1.42 * e.scale + a.lift; fx(.bar, plane(e.pos, y), 300, a.elite ? F3(1, 0.68, 0.2) : F3(0.95, 0.24, 0.2), 1, F4(Float(max(0.02, e.hp / e.maxHP)), 5.2, 0, 0), F4(0.36, 0.07, 0, 0), add: false) }
             if e.state == .stunned { fx(.ring, plane(e.pos, 1.25 * e.scale), depth(e.pos) + 0.4, F3(1, 0.9, 0.4), 0.95, F4(0.35, 1.1, time * 6, 0.36), WFX.disc(0.36)) }
         }
         for (id, a) in actors where !a.seen { actors[id] = nil; if corpses.count < 8, !a.sheet.isEmpty { corpses.append(Corpse(a: a)) } }

@@ -32,7 +32,7 @@ struct Pager<C: View>: View {
     @State private var notch = 0
     var body: some View {
         let k = min(index, count - 1)
-        content().padding(.leading, 7).padding(.trailing, 12).frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white)
+        content().padding(.bottom, -8).padding(.leading, 7).padding(.trailing, 12).frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white)
             .id(k).transition(.asymmetric(insertion: .move(edge: down ? .bottom : .top).combined(with: .opacity), removal: .opacity))
             .background(CrownCatcher { turn($0) })
             .overlay(alignment: .trailing) { VStack(spacing: 5) { ForEach(0..<count, id: \.self) { n in Rectangle().fill(n == k ? Color.gold : .white.opacity(0.35)).frame(width: n == k ? 6 : 4, height: n == k ? 6 : 4).rotationEffect(.degrees(45)) } }.padding(.trailing, 2).accessibilityHidden(true) }
@@ -80,7 +80,7 @@ private struct FightPage: View {
                     let open = game.view.isUnlocked(game.mode), left = game.view.winsLeft(game.mode)
                     ArrowRow(what: "modul", height: max(70, h - big - 38), enabled: game.modes.count > 1, step: { game.nextMode($0) }) {
                         VStack(spacing: 3) {
-                            ModeIcon(mode: game.mode, zone: game.zone, size: min(62, h * 0.29)).saturation(open ? 1 : 0).opacity(open ? 1 : 0.55)
+                            ModeIcon(mode: game.mode, zone: game.zone, size: min(62, h * 0.27)).saturation(open ? 1 : 0).opacity(open ? 1 : 0.55)
                             Text(game.mode.name).font(.carved(16)).foregroundStyle(Color.gold).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75)
                         }
                     }
@@ -249,13 +249,13 @@ struct Browser<I: View, T: View, B: View>: View {
     @ViewBuilder let buttons: () -> B
     var body: some View {
         GeometryReader { g in
-            let h = max(46, min(96, g.size.height - 88 - 16 * lines))
+            let h = max(46, min(96, g.size.height - 78 - 15 * lines))
             VStack(spacing: 4) {
                 HStack(spacing: 0) { arrow("stanga", -1, h, "Înapoi"); image(h).frame(maxWidth: .infinity); arrow("dreapta", 1, h, "Înainte") }.frame(height: h)
                 VStack(spacing: 1) { text() }.frame(maxHeight: .infinity)
                 HStack(spacing: 5) { buttons() }
             }
-        }.foregroundStyle(.white).padding(.horizontal, 7).background(CrownCatcher { turn($0) }).background(WatchBackdrop())
+        }.padding(.bottom, -8).foregroundStyle(.white).padding(.horizontal, 7).background(CrownCatcher { turn($0) }).background(WatchBackdrop())
     }
     private func turn(_ d: Int) { guard count > 1 else { return }; k = ((k + d) % count + count) % count; game.play(.tick) }
     @ViewBuilder private func arrow(_ s: String, _ d: Int, _ h: CGFloat, _ l: String) -> some View { if count > 1 { Button { turn(d) } label: { Symbol(s, 21).frame(width: 44, height: h).contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel(l) } else { Color.clear.frame(width: 44) } }
@@ -333,7 +333,7 @@ struct DoorsView: View {
                             Symbol(["lupta": "sabie", "elita": "craniu", "comoara": "moneda", "vatra": "inima", "boss": "craniu"][r.rawValue] ?? "sabie", 46)
                             Text(r.name).font(.chunky(17)).lineLimit(1).minimumScaleFactor(0.71)
                             Text(r.gain).font(.chunky(13, .medium)).foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.93)
-                        }.padding(4).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, maxHeight: .infinity)
                     }.buttonStyle(WatchButton(kind: .plate, down: .stoneDown))
                 } }
                 if game.doorTip { Text("Atinge o ușă").font(.chunky(14)).foregroundStyle(Color.gold).frame(height: 18) } else { HStack(spacing: 6) { ForEach(0..<o.rooms, id: \.self) { k in Rectangle().fill(k <= o.room ? Color.ember : .black.opacity(0.6)).frame(width: 8, height: 8).overlay(Rectangle().stroke(Color.gold, lineWidth: 1)).rotationEffect(.degrees(45)) } }.frame(height: 18).accessibilityElement().accessibilityLabel("Camera \(o.room + 1) din \(o.rooms)") }

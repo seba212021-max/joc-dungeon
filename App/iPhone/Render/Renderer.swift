@@ -10,6 +10,8 @@ final class Renderer {
     private let queue: MTLCommandQueue
     /// Stările de desen ale unui nivel. Se compilează abia când nivelul e folosit.
     private struct Kit { let world, main, melting, line, ghost, blend, additive: MTLRenderPipelineState }
+    /// `-aer 0…2` la pornire, doar pentru capturi de comparație.
+    private static let haze: Float? = UserDefaults.standard.object(forKey: "aer") == nil ? nil : UserDefaults.standard.float(forKey: "aer")
     private struct Grand { let torch, space, smooth, down, up, compose: MTLRenderPipelineState }
     private var kits: [Bool: Kit] = [:], grand: Grand?
     private let shadow, bright, blur, compose: MTLRenderPipelineState
@@ -174,7 +176,7 @@ final class Renderer {
         guard let color, let depth, let resolved, let shadowMap, half.count == 2 else { cmd.commit(); return }
         slot = (slot + 1) % 3
         let ib = instanceBuffers[slot], fb = fxBuffers[slot]
-        var u = f.uniforms, x = UltraUniforms(f, quality: q, width: w, height: h)
+        var u = f.uniforms, x = UltraUniforms(f, quality: q, width: w, height: h); if let k = Self.haze { x.more.w = k }
         if q.ultra, geometry == nil || geometryResolved == nil || torchMap == nil || space.count < 4 || glow.count < 5 { cmd.commit(); return }
 
         // instanțe: întâi siluetele, apoi modelele

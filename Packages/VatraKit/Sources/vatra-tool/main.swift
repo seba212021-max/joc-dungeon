@@ -175,7 +175,7 @@ case "atlas":
     let lock = NSLock(); var total = 0
     func save(_ n: String, _ b: Data) { try! b.write(to: dir.appendingPathComponent(n + ".vatra")); lock.lock(); total += b.count; lock.unlock() }
     DispatchQueue.concurrentPerform(iterations: jobs.count) { save(jobs[$0].0, jobs[$0].1()) }
-    save(Sheet.file(WatchObjects.file), WatchObjects.sheet().packed()); for e in d.enemies { save(Sheet.file(e.id), Sheet.enemy(e.id).packed()) }
+    save(Sheet.file(WatchObjects.file), WatchObjects.sheet().packed()); save(Sheet.file(Sheet.hero(name: .starter)), Sheet.hero(.starter).packed(exact: true)); for e in d.enemies { save(Sheet.file(e.id), Sheet.enemy(e.id).packed()) }
     for b in d.bosses { for k in 0..<b.phases.count { save(Sheet.file(Sheet.boss(b.id, k)), Sheet.enemy(b.id, phase: k).packed()) } }
     print("\(jobs.count) scene, \(d.enemies.count) foi, \(total / 1_048_576) MB, \(Int(Date().timeIntervalSince(t0))) s")
 case "shadere":
@@ -196,7 +196,8 @@ case "masoara":
     // cât costă imaginile ceasului și cum arată: masoara <folder> <zone>
     func time<T>(_ n: String, _ f: () -> T) -> T { let t = Date(), r = f(); print(n, Int(Date().timeIntervalSince(t) * 1000), "ms"); return r }
     let dir = URL(fileURLWithPath: args[2]), z = args.count > 3 ? args[3] : "galerii"
-    _ = Sprites.hero(.starter, dir: 0, pose: .idle(0))
+    _ = time("date") { GameData.shared }; _ = time("modele") { ModelLibrary.shared }; _ = time("texturi") { Sprites.hero(.starter, dir: 0, pose: .idle(0)) }
+    time("iconițe") { for k in ["sabie", "stanga", "dreapta"] { _ = Icons.symbol(k, size: 96) } }; time("rame") { UIArt.Frame.allCases.forEach { _ = UIArt.frame($0) } }
     let s = GameSim(mode: .arena, mission: MissionConfig(zone: z, difficulty: "scanteie", threat: 1, seed: 0), loadout: BotRun.gear(power: 4), tuning: .watch())
     let st = time("scena") { Stage.bake(s) }; print(st.info.width, st.info.height, st.info.pieces.count, "bucăți", st.cutouts.height)
     try! st.color.png().write(to: dir.appendingPathComponent("s-\(z).png")); try! st.relief.png().write(to: dir.appendingPathComponent("r-\(z).png")); try! st.cutouts.png().write(to: dir.appendingPathComponent("c-\(z).png"))

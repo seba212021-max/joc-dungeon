@@ -60,6 +60,8 @@ public struct Quality: Sendable, Equatable {
     public var minScale: Float = 1, maxScale: Float = 1
     // doar pe Ultra: relief, reflexii, aer luminat, umbre moi, torțe care aruncă umbre
     public var ultra = false, torches = 0, air = 0, occlusion = 0, soft = 0, sharpen: Float = 0
+    /// Cât de gros e praful luminat din aer. Mai mult de atât ar spăla culorile.
+    public var haze: Float = 1
     public static let low = Quality(name: "Scăzută", scale: 0.55, lights: 6, particles: 260, shadowSize: 1024, shadows: false, bloom: false, maxInstances: 1600)
     public static let medium = Quality(name: "Medie", scale: 0.75, lights: 12, particles: 600, shadowSize: 1536, shadows: true, bloom: true, maxInstances: 2600)
     public static let high = Quality(name: "Ridicată", scale: 1.0, lights: 20, particles: 1100, shadowSize: 2048, shadows: true, bloom: true, maxInstances: 4000, minScale: 0.7, maxScale: 1)

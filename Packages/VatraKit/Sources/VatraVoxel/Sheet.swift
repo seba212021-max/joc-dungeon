@@ -29,6 +29,8 @@ public struct Sheet: Sendable {
         DispatchQueue.concurrentPerform(iterations: jobs.count) { k in let c = make(jobs[k].0, jobs[k].1); lock.lock(); out[k] = (key(jobs[k].0, jobs[k].1), c.body, c.shadow); lock.unlock() }
         return Sheet(out.compactMap { $0 })
     }
+    /// Numele foii eroului: se schimbă cu tot ce se vede pe el.
+    public static func hero(name l: Loadout) -> String { "erou-\(l.armor.def)-\(l.melee.def)-\(l.melee.rarity.rawValue)-\(l.ranged.def)-\(l.ranged.rarity.rawValue)-\(min(5, l.rebirths))" }
     /// Numele foii unui boss într-o fază.
     public static func boss(_ id: String, _ phase: Int) -> String { phase == 0 ? id : "\(id)-\(phase)" }
     public static func enemy(_ id: String, phase: Int = 0, supersample: Int = 2) -> Sheet { build(SpritePose.enemy) { Sprites.enemy(id, dir: $0, pose: $1, phase: phase, supersample: supersample) } }
