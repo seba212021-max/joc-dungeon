@@ -16,7 +16,7 @@ Citește PROGRESS.md întâi, apoi SPEC.md. Deciziile stau în DECISIONS.md. Tex
 - `Packages/VatraKit/Sources/VatraCore`: logica, fără UI. Echilibrarea e în `Resources/*.json`.
 - `Packages/VatraKit/Sources/VatraVoxel`: modele, mesh-uri, compunerea cadrului, rasterizor software.
 - `Packages/VatraKit/Sources/VatraAudio`: sinteză de sunet.
-- `App/iPhone` (Metal + SwiftUI), `App/Watch` (SpriteKit), `App/Shared` (WatchConnectivity). Fișierele noi intră automat în target.
+- `App/iPhone` (Metal + SwiftUI), `App/Shared/Ceas` (jocul de ceas, SpriteKit, folosit și de ceasul de probă de pe iPhone; vezi WATCH.md), `App/Watch` (pornirea, legătura cu telefonul, probele), `App/Shared` (comune). Fișierele noi intră automat în target.
 
 ## Reguli
 - Dispozitivele care contează sunt iPhone 17 Pro și Apple Watch Series 10 (42 și 46 mm). Aspectul, verificările și optimizarea se fac pentru ele; restul modelelor nu contează.

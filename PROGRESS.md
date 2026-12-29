@@ -38,3 +38,12 @@ Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-t
   - Combinații (`vatra-tool combinatii`): nicio combinație la 75 de puncte de rune nu câștigă 4 din 4 cu 20 de puteri mai puțin; cele bune câștigă cu 12 mai puțin.
 
 Previzualizare: `relicva-<id>:zona`, `echip-<obiect>-<obiect>:zona` = luptă cu acel echipament, `tabara:viata4` = tabăra în a patra viață, `viata:forja` = luptă în a cincea viață.
+
+## Versiunea de ceas (criteriile din WATCH.md)
+- [ ] C1. WATCH.md, controale cu un deget, tutorial, ceasul de probă de pe iPhone, cu grafica existentă. Apoi oprire: utilizatorul testează
+- [ ] C2. Grafica unei zone la calitate finală, apoi optimizarea ei
+- [ ] C3. Restul zonelor, modurile, boșii
+- [ ] C4. Meniuri și vibrații
+- [ ] C5. Finisaj și audit cu subagent
+
+Capturile „înainte” sunt pe ramura `capturi-ceas-inainte`. Scene noi pe ceas: `lectie1`…`lectie5`, `gesturi`, `amintire`, `pauza`, `coroana`, `sfat`, `buton`; pe iPhone, `ceas-<scenă>` deschide aceeași scenă în ceasul de probă.

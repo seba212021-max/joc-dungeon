@@ -207,7 +207,8 @@ final class SimTests: XCTestCase {
         for id in ["archer", "charger", "lunger"].compactMap({ b in d.enemies.first { "\($0.behavior)" == b }?.id }) {
             let s = GameSim(mode: .camp, mission: m, loadout: .starter, tuning: .watch()); s.enemies.removeAll(); s.spawn(id, at: s.hero.pos + Vec2(2.5, 0), room: 0, elite: nil, asleep: false)
             var warn = -1.0, hit = -1.0
-            for _ in 0..<600 where hit < 0 { s.hero.hp = s.stats.maxHP; s.step(1.0 / 30, Input()); for e in s.drainEvents() { if case .warn = e, warn < 0 { warn = s.time }; if case .heroHit = e { hit = s.time } } }
+            var still = Input() // degetul abia mișcat: eroul nu lovește, deci nu îi întrerupe
+            for k in 0..<600 where hit < 0 { s.hero.hp = s.stats.maxHP; still.move = Vec2(k % 2 == 0 ? 0.06 : -0.06, 0); s.step(1.0 / 30, still); for e in s.drainEvents() { if case .warn = e, warn < 0 { warn = s.time }; if case .heroHit = e { hit = s.time } } }
             XCTAssertGreaterThan(warn, 0, id); XCTAssertGreaterThan(hit, warn, id)
         }
     }

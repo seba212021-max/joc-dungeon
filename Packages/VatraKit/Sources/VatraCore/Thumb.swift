@@ -8,7 +8,7 @@ public struct ThumbBot {
     public private(set) var flicks = 0, taps = 0
     private enum Finger { case up, drag, flick(Vec2, Double), tap(Double) }
     private var finger = Finger.up, spot = Vec2.zero, clock = 0.0, rest = 0.0, heading = 0.0, turnT = 0.0
-    private var rng: SeededRNG, step = LessonStep.move, since = 0.0, slot = 0, relicT = 0.0
+    private var rng: SeededRNG, step = LessonStep.move, since = 0.0, slot = 0, relicT = 0.0, clumsy = false
     /// Greșeala de direcție, în radiani, și viteza degetului, în puncte pe secundă.
     let wobble = 0.35, speed = 700.0
     public init(seed: UInt64 = 1, skill: Double = 0.75) { bot = Bot(seed: seed, skill: skill, reaction: Self.reaction); rng = SeededRNG(seed: seed &* 31 &+ 7) }
@@ -50,11 +50,12 @@ public struct ThumbBot {
         if i.relic != nil { if relicT > 0 { i.relic = nil } else { relicT = 0.8 } }
         return i
     }
-    /// În tutorial face ce scrie pe ecran, după ce îi ia o clipă să citească.
+    /// În tutorial face ce scrie pe ecran, după ce îi ia o clipă să citească. Ca orice începător, nimerește uneori alt gest din prima.
     private mutating func learn(_ s: GameSim, _ dt: Double) -> Input {
         let l = s.lesson!; var i = Input()
-        if l.step != step { step = l.step; since = 0 }; since += dt
+        if l.step != step { step = l.step; since = 0; clumsy = rng.range(0, 1) < 0.5 }; since += dt
         guard l.rest <= 0, since > 3 else { return i }
+        if clumsy, l.step != .fight, l.step != .strike { clumsy = false; since = 1; if l.step == .relic { i.roll = true } else { i.relic = 0 }; return i }
         switch l.step {
         case .move: if let g = l.goal { i.move = g - s.hero.pos }
         case .strike: if let e = s.enemies.first(where: \.alive), !l.used || e.pos.distance(s.hero.pos) > 2.6 { i.move = e.pos - s.hero.pos }

@@ -128,9 +128,9 @@ final class WatchTests: XCTestCase {
             while s.outcome == .running, s.time < 240 { s.step(1.0 / 60, b.input(s, 1.0 / 60)); XCTAssertTrue(s.hero.alive); for e in s.drainEvents() { if case .lesson(let x) = e { order.append(x) }; if case .lessonWin(let x, _) = e { won.append(x) } } }
             XCTAssertEqual(s.outcome, .victory, "\(k): rămas la \(String(describing: s.lesson))"); XCTAssertEqual(order, LessonStep.allCases); XCTAssertEqual(won, Array(LessonStep.allCases.dropLast()))
             XCTAssertTrue(s.drainRewards().isEmpty); all += s.time; print("tutorial \(k): \(Int(s.time)) s, greșeli \(s.lesson!.slips)")
-            XCTAssertLessThan(s.time, 100)
+            XCTAssertLessThan(s.time, 110)
         }
-        XCTAssertGreaterThan(all / 12, 45); XCTAssertLessThan(all / 12, 90)
+        print("tutorial în medie: \(Int(all / 12)) s"); XCTAssertGreaterThan(all / 12, 60); XCTAssertLessThan(all / 12, 90)
     }
     /// Se poate relua de la orice lecție, după întrerupere.
     func testResumeAtAnyLesson() {
@@ -157,7 +157,7 @@ final class WatchTests: XCTestCase {
         let s = lesson(.roll); for _ in 0..<3600 { s.step(1.0 / 60, Input()) }
         let t = s.telegraphs.first!; XCTAssertLessThan(t.t, t.duration); XCTAssertEqual(s.hero.hp, s.stats.maxHP)
         s.touched(.press); s.touched(.press); XCTAssertEqual(s.lessonPace, d.lesson.slowHelp)
-        for _ in 0..<2 { var i = Input(); while s.hero.rollCD > 0 || s.telegraphs.isEmpty || s.telegraphs[0].t < 0.3 { s.step(1.0 / 60, Input()) }; i.roll = true; i.move = Vec2(1, 0); s.step(1.0 / 60, i) }
+        for _ in 0..<d.lesson.rolls { var i = Input(); while s.hero.rollCD > 0 || s.telegraphs.isEmpty || s.telegraphs[0].t < 0.3 { s.step(1.0 / 60, Input()) }; i.roll = true; i.move = Vec2(1, 0); s.step(1.0 / 60, i) }
         for _ in 0..<240 { s.step(1.0 / 60, Input()) }; XCTAssertEqual(s.lesson!.step, .relic); XCTAssertEqual(s.hero.hp, s.stats.maxHP)
     }
     func testLessonTextsAreShort() { for x in LessonStep.allCases { XCTAssertLessThanOrEqual(x.text.split(separator: " ").count, 6) }; for x in WatchTip.allCases { XCTAssertLessThanOrEqual(x.text.split(separator: " ").count, 6) } }

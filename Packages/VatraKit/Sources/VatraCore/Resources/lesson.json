@@ -1,5 +1,5 @@
-{ "repeatAfter": 5, "slips": 2, "showFor": 3.4, "rest": 1.4, "goalReach": 0.85,
-  "goals": [[2.6, -1.4], [-2.4, -1.8], [1.2, 1.8]], "foeDistance": 3.7, "foeHits": 5, "foeSpeed": 0.45, "holdLimit": 2.5,
+{ "repeatAfter": 5, "slips": 2, "showFor": 3.4, "rest": 1.9, "goalReach": 0.85,
+  "goals": [[2.6, -1.4], [-2.4, -1.8], [1.2, 1.8]], "foeDistance": 3.7, "foeHits": 7, "foeSpeed": 0.45, "holdLimit": 2.5,
   "rolls": 3, "strike": 1.5, "strikeRadius": 1.25, "strikeWait": 0.84, "slow": 0.6, "slowHelp": 0.35, "strikeDamage": 10,
-  "relic": "toiag", "group": 3, "waves": [["muced", "muced"], ["muced", "muced", "licurig"]], "fightHits": 3.2,
+  "relic": "toiag", "group": 3, "waves": [["muced", "muced"], ["muced", "muced", "licurig"], ["muced", "licurig", "licurig"]], "fightHits": 8,
   "reminderDays": 14, "tipAfterFights": 2 }

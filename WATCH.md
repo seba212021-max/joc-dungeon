@@ -12,7 +12,7 @@ Verificat în documentația Apple pe 29 decembrie 2026.
 | Metal, RealityKit | nu există pe watchOS | rămâne SpriteKit, cu imagini redate din modelele voxel |
 | [`SpriteView`](https://developer.apple.com/documentation/spritekit/spriteview) | din watchOS 7 | un singur `SpriteView`, 30 fps |
 | [`SKShader`](https://developer.apple.com/documentation/spritekit/skshader) | din watchOS 2; compilarea costă, deci se face la pornire | nimic nu depinde de el; se decide la etapa 2, după măsurare |
-| [Vibrații](https://developer.apple.com/documentation/watchkit/wkinterfacedevice/play(_:)) | doar tipurile gata făcute; una nouă o oprește pe cea veche, cu pauză de minimum 100 ms; nu merg în fundal; dese, consumă bateria | un singur loc le trimite, cu priorități și pauze (`SignalGate`) |
+| [Vibrații](https://developer.apple.com/documentation/watchkit/wkinterfacedevice/play(_:)) | doar tipurile gata făcute; una nouă o oprește pe cea veche, cu pauză de minimum 100 ms; nu merg în fundal; dese, consumă bateria | un singur loc le trimite, cu priorități și pauze (`Signals`) |
 | [Atingerea dublă a degetelor](https://developer.apple.com/documentation/watchos-apps/enabling-double-tap) | din watchOS 11, pornește **un control aflat pe ecran**; una singură pe ecran; nu merge cu economisirea bateriei | iconița relicvei din colț e acel control; degetul nu trebuie să o nimerească |
 | [Coroana](https://developer.apple.com/documentation/swiftui/view/digitalcrownrotation(detent:from:through:by:sensitivity:iscontinuous:ishapticfeedbackenabled:onchange:onidle:)) | din watchOS 9, cu pași și vibrație proprie; apăsarea ei nu ajunge la aplicație | alege relicva; în meniuri răsfoiește pagini |
 | Al doilea deget | [`SpatialEventGesture`](https://developer.apple.com/documentation/swiftui/spatialeventgesture) urmărește mai multe atingeri din watchOS 11, dar Apple nu spune ce raportează fiecare ceas; `DragGesture` urmărește una | scurtătură oprită din start, în Opțiuni; pagina Gesturi arată dacă ceasul tău o vede |
@@ -28,11 +28,13 @@ Un singur deget, trei gesturi, oriunde pe ecran. Pragurile stau în `gestures.js
 | **Glisare scurtă și rapidă** | rostogolire în direcția ei | atingere scurtă, cu drum și viteză minime. În timpul tragerii: o smucitură mult mai rapidă decât o întoarcere obișnuită |
 | **Atingere scurtă** | relicva aleasă | scurtă și aproape pe loc. O atingere rapidă e mereu o comandă: ori glisare, ori atingere, niciodată nimic |
 
-- Cât merge, eroul nu atacă. Asta face alegerea clară: ori te miști, ori lovești. Dacă ținta e puțin prea departe, face singur pasul care lipsește, dar nu într-un pericol anunțat.
+- Cât merge, eroul nu atacă. Asta face alegerea clară: ori te miști, ori lovești. Dacă ținta e puțin prea departe, face singur pasul care lipsește, dar nu într-un pericol anunțat. În lecția 2 atacă doar după ce ai mers și ai ridicat degetul.
 - O comandă dată prea devreme așteaptă până când se poate; dacă trece timpul de așteptare, se aude și se simte că nu a mers.
 - **Coroana** intră în joc la a doua relicvă echipată: un pas = următoarea relicvă, cu iconița arătată o clipă lângă coroană.
 - **Atingerea dublă** și **al doilea deget** fac același lucru ca atingerea scurtă. Nimic nu depinde de ele.
 - Fără buton pe ecran; „Buton mare” e o opțiune.
+- **Pauza**: o atingere în colțul din stânga sus, unde se vede semnul ei. Tragerea și glisarea merg și de acolo.
+- O dungă mică sub erou arată cât mai e până la următoarea rostogolire.
 - Opțiuni: mâna (stânga sau dreapta), sensibilitate, buton mare, pilot automat, al doilea deget.
 - **Pilot automat**: eroul se mișcă singur; tu alegi rostogolirile și relicvele. Dacă tragi cu degetul, conduci tu.
 
@@ -45,7 +47,7 @@ Un singur deget, trei gesturi, oriunde pe ecran. Pragurile stau în `gestures.js
 | 2 | Ridică degetul. Eroul atacă singur | se ridică de pe ecran | inamicul lent cade |
 | 3 | Glisează ca să te ferești | mișcare scurtă, cu dâră | rostogolire; lovitura vine încetinit și apoi **așteaptă** |
 | 4 | Atinge ca să folosești relicva | o apăsare | grupul cade; până atunci eroul nu atacă singur |
-| 5 | (fără text) | – | o luptă scurtă, în două valuri |
+| 5 | (fără text) | – | o luptă scurtă, în trei valuri mici |
 
 - Lecția trece doar după gestul corect. După 5 s fără reușită animația se repetă; după 2 greșeli animația e mai lentă, lumea la fel, iar gestul se recunoaște mai ușor.
 - Fiecare reușită: vibrație, lumină și bifă.

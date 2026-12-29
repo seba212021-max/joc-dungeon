@@ -106,7 +106,7 @@ struct HandHint: View {
     }
     private func finger(_ a: Angle) -> some View { Capsule().fill(Color(red: 0.96, green: 0.9, blue: 0.82)).frame(width: 17, height: 58).overlay(Capsule().stroke(Color.ink, lineWidth: 2)).rotationEffect(a) }
     private func ring(_ o: Double) -> some View { Circle().stroke(Color.gold, lineWidth: 3).frame(width: 36, height: 36).opacity(o) }
-    private func hand(_ x: Double, _ y: Double, down: Bool) -> some View { Symbol("mana", 56).scaleEffect(down ? 0.9 : 1.04, anchor: .top).shadow(color: .black.opacity(0.7), radius: down ? 2 : 6, y: down ? 1 : 6).offset(x: x + 1, y: y + 24) }
+    private func hand(_ x: Double, _ y: Double, down: Bool) -> some View { Symbol("mana", 56).scaleEffect(down ? 0.9 : 1.04, anchor: UnitPoint(x: 0.25, y: 0)).shadow(color: .black.opacity(0.7), radius: down ? 2 : 6, y: down ? 1 : 6).offset(x: x + 14, y: y + 24) }
 }
 
 /// Pagina „Gesturi”: câte un ecran pentru fiecare, unde gestul se exersează pe loc.

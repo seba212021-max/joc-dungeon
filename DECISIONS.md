@@ -84,6 +84,13 @@
 | Botul poate juca și în aplicație, dar numai cu argumentul de lansare `-auto` | Lasă CI-ul să treacă prin ecranele, salvarea și sincronizarea adevărate; pe telefon nu se poate porni din joc |
 | Ceasul trimite câștigurile pe trei căi: coada sistemului, mesaj direct și „starea” ceasului; cât aplicația e deschisă, reîncearcă la 15 secunde | Fiecare eveniment are număr unic, deci dublurile nu contează; o cale blocată nu mai ține progresul pe loc. În plus, pleacă doar ce e deja sigur pe discul ceasului |
 | Limita de triunghiuri a unei hărți în test: 250 000 | Zonele mari (Ghețarul, camerele secrete) au 240 000; ecranul desenează doar bucățile vizibile |
+| **Pe ceas, eroul nu lovește cât merge**; ridici degetul și atacă singur | O alegere clară cu un singur deget: ori te miști, ori lovești. Înainte se putea alerga în cerc, lovind |
+| **O atingere rapidă e mereu o comandă**: sub 0,28 s e glisare sau relicvă, după cât s-a mutat degetul | O comandă înghițită fără semn e cel mai supărător lucru pe un ecran mic |
+| **Codul de ceas stă în `App/Shared/Ceas`** și intră în ambele aplicații; doar pornirea, sincronizarea și probele rămân în `App/Watch` | Ceasul de probă de pe iPhone e chiar aplicația de ceas, nu o copie |
+| **Ceasul de probă primește o copie a progresului** și nu scrie nici fișiere, nici evenimente | Testele nu schimbă progresul real |
+| **Pauza e o atingere în colțul din stânga sus** | În dreapta sus e ora sistemului; restul ecranului rămâne liber pentru gesturi |
+| **Al doilea deget e oprit din start** | Apple nu spune ce ceasuri îl raportează; pagina „Gesturi” arată pe loc dacă ceasul tău îl vede |
+| Botul de ceas mișcă un deget simulat prin același cititor de gesturi | Probează și recunoașterea, nu doar lupta; are 350 ms reacție și direcții greșite cu până la 20 de grade |
 - Un subagent care nu a scris codul a comparat cele 42 de capturi cu cererea de redesign; cele 20 de observații au fost reparate într-un singur lot.
 - Când bossul acoperă eroul, eroul se desenează în fața lui, pe aceeași rază a camerei. O plasă transparentă pe boss strica silueta bossului și tot nu arăta eroul.
 - Obiectivul și lecțiile stau în coloana din stânga, sub viață; mijlocul ecranului rămâne liber pentru luptă. Butoanele se estompează când au un dușman în spate.

@@ -155,8 +155,8 @@ case "watch":
     // compune un cadru de arenă ca pe ceas: fundal + sprite-uri
     let zone = args.count > 3 ? args[3] : "galerii", k: Float = 50
     let s = GameSim(mode: .arena, mission: MissionConfig(zone: zone, difficulty: "scanteie", threat: 1, seed: 4), loadout: BotRun.gear(power: 4), tuning: .watch())
-    var bot = Bot(seed: 2, skill: 0.6)
-    for _ in 0..<2000 { s.step(1.0 / 30, bot.input(s, 1.0 / 30)); if s.enemies.count >= 3 && s.hero.swinging && s.hero.swingT > 0.1 && !s.telegraphs.isEmpty { break } }
+    var bot = ThumbBot(seed: 2, skill: 0.6)
+    for _ in 0..<4000 { s.step(1.0 / 60, bot.input(s, 1.0 / 60)); if s.enemies.count >= 3 && s.hero.swinging && s.hero.swingT > 0.1 && !s.telegraphs.isEmpty { break } }
     let t0 = Date(), (bg, c) = Sprites.arena(s.dungeon, pixelsPerUnit: k); let t1 = Date()
     var o = bg; let size = Int(k * Sprites.span)
     func put(_ b: Bitmap, _ p: Vec2) { let a = Iso.project(p), q = Iso.project(c), cx = Double(bg.width) / 2 + (a.x - q.x) * Double(k), cy = Double(bg.height) / 2 - (a.y - q.y + 0.62 * 0.74) * Double(k); for y in 0..<b.height { for x in 0..<b.width { let X = Int(cx) - b.width / 2 + x, Y = Int(cy) - b.height / 2 + y, i = (y * b.width + x) * 4; if X >= 0, Y >= 0, X < o.width, Y < o.height, b.data[i + 3] > 127 { for n in 0..<3 { o.data[(Y * o.width + X) * 4 + n] = b.data[i + n] } } } } }
