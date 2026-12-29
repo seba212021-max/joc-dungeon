@@ -40,7 +40,8 @@ public enum WatchLight {
         for q in l {
             let d = SIMD2(Float(q.p.x), Float(q.p.y)) - g, len = (d.x * d.x + d.y * d.y).squareRoot(); if len >= q.r { continue }
             let v = normalize(F3((d.x - d.y) * 0.7071, (d.x + d.y) * Iso.up.x + q.h * Iso.up.y, (d.x + d.y) * Iso.dir.x + q.h * Iso.dir.y)), k = 1 - len / q.r
-            s += q.c * (k * k * (3 - 2 * k) * (0.35 + 0.8 * max(0, nx * v.x + ny * v.y + nz * v.z)))
+            let face: Float = nx * v.x + ny * v.y + nz * v.z, near: Float = k * k * (3 - 2 * k), power: Float = near * (0.35 + 0.8 * max(0, face)) // pe rând: compilatorul de pe Mac se încurcă în formule lungi
+            s += q.c * power
         }
         return s
     }
@@ -61,9 +62,9 @@ public enum WatchLight {
             let dx = Int((a - 0.5) * 10), dy = Int((b - 0.5) * 8); if at(st.relief, x + dx, y + dy).z > 0.49 { c = at(st.color, x + dx, y + dy) }
             c *= c
             if mood.lava { let w = n(p.x * 0.7 + t * 0.12, p.y * 0.7 - t * 0.09, 2); c *= 0.55 + 1.1 * w; glow = 0.9; let e = max(0, 1 - abs(a - b) * 7); c += mood.glint * (e * e * 0.35) }
-            else { let e = max(0, 1 - abs(a - b) * 9), f = Shade.ss(0.72, 0.8, shore + (b - 0.5) * 0.5 + 0.06 * sin(t * 1.6 + p.x * 2)); c += mood.glint * (e * e * 0.3 + f * 0.22); glow = 0.12; nx = (a - 0.5) * 0.9; ny = 0.75 + (b - 0.5) * 0.4 }
+            else { let e = max(0, 1 - abs(a - b) * 9), f = Shade.ss(0.72, 0.8, shore + (b - 0.5) * 0.5 + 0.06 * sin(t * 1.6 + p.x * 2)); let shine: Float = e * e * 0.3 + f * 0.22; c += mood.glint * shine; glow = 0.12; nx = (a - 0.5) * 0.9; ny = 0.75 + (b - 0.5) * 0.4 }
         } else { c *= c }
-        var o = c * light(g, nx, ny, mood, l) + c * (glow * (0.82 + 0.3 * n(t * 1.7 + g.x * 0.2, g.y * 0.2, 2)))
+        let own: Float = glow * (0.82 + 0.3 * n(t * 1.7 + g.x * 0.2, g.y * 0.2, 2)); var o = c * light(g, nx, ny, mood, l) + c * own
         let far = Shade.ss(1.6, 6.5, length(F3(g.x - Float(hero.x), 0, g.y - Float(hero.y)))), m = n(g.x * 0.34 + t * 0.11, g.y * 0.34 - t * 0.07) * 0.65 + n(g.x * 0.9 - t * 0.13, g.y * 0.9 + t * 0.05, 1) * 0.35
         o = mix(o, mood.mist, mood.amount * Shade.ss(0.38, 0.85, m) * far)
         return F3(max(0, o.x).squareRoot(), max(0, o.y).squareRoot(), max(0, o.z).squareRoot())

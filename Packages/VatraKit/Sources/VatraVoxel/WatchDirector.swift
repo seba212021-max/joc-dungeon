@@ -169,10 +169,10 @@ public final class WatchDirector {
     private func look(_ k: Double) {
         let h = plane(sim.hero.pos, 0.3); var v = SIMD2<Double>.zero, w = 0.0
         for e in sim.enemies where e.alive && e.state != .asleep {
-            let d = plane(e.pos) - h, f = (e.state == .windup || e.state == .act ? 3.0 : 1.0) / (1 + (d.x * d.x + d.y * d.y).squareRoot() / 2.4); v += d * f; w += f
+            let boss = e.boss != nil, d = plane(e.pos, boss ? 1.1 : 0) - h, f = (e.state == .windup || e.state == .act ? 3.0 : boss ? 2.0 : 1.0) / (1 + (d.x * d.x + d.y * d.y).squareRoot() / 2.4); v += d * f; w += f
         }
         if let g = sim.lesson?.goal { v += plane(g) - h; w += 1 }
-        var to = w > 0 ? v / w * 0.34 : .zero; let l = (to.x * to.x + to.y * to.y).squareRoot(), most = view.x * (sim.lesson == nil ? 0.16 : 0.08); if l > most { to *= most / l }
+        var to = w > 0 ? v / w * 0.34 : .zero; let l = (to.x * to.x + to.y * to.y).squareRoot(), most = view.x * (sim.lesson != nil ? 0.08 : sim.bossID != nil ? 0.23 : 0.16); if l > most { to *= most / l }
         // degetul din centru ar acoperi eroul: cadrul alunecă spre deget, deci eroul se îndepărtează de el
         if let f = finger { let d = f - (h - camera), n = max(0.03, (d.x * d.x + d.y * d.y).squareRoot()), near = max(0, 1 - n / (view.x * 0.5)); to += d / n * near * view.x * 0.2 }
         lean += (to - lean) * k
@@ -293,7 +293,9 @@ public final class WatchDirector {
         for g in ghosts { let q = plane(g.0); var i = WatchItem(kind: .body, z: depth(g.0) - 0.5, x: Float(q.x), y: Float(q.y), sheet: Self.hero, key: g.1); i.tint = F4(0.55, 0.85, 1, 0.85); i.alpha = 0.42 * (1 - g.2); items.append(i) }
         let hurt = Float(max(0, h.hurtFlash)) > 0 ? Float(0.55) : 0, blink: Float = h.alive && h.invulnerable > 0 && !h.rolling && Int(sim.time * 12) % 2 == 0 ? 0.55 : 1, dead = h.alive ? 0 : max(0, Float(h.deadT) - 0.6) * 1.2
         let tint = hurt > 0 ? F4(1, 0.15, 0.1, hurt) : h.shield > 0 ? F4(0.62, 0.8, 1, 0.18) : h.hasteT > 0 ? F4(1, 0.85, 0.3, 0.14) : .zero
-        body(Self.hero, dir - (h.alive ? 0 : dir % 2), pose, h.pos, sx: 1 + 0.07 * heroHit, sy: 1 - 0.09 * heroHit, hero: true, flash: heroHit * 0.5, tint: tint, dissolve: min(1, dead), alpha: blink)
+        // un boss care ar acoperi eroul îl lasă în față: altfel nu se vede unde ești
+        let ahead = sim.enemies.filter { e in guard e.boss != nil, e.alive, depth(e.pos) > depth(h.pos) else { return false }; let d = plane(h.pos) - plane(e.pos), k = max(1, e.scale); return abs(d.x) < 2.2 * k && d.y < 2.8 * k }.map { depth($0.pos) + 0.5 }.max()
+        body(Self.hero, dir - (h.alive ? 0 : dir % 2), pose, h.pos, sx: 1 + 0.07 * heroHit, sy: 1 - 0.09 * heroHit, hero: true, flash: heroHit * 0.5, tint: tint, dissolve: min(1, dead), alpha: blink, z: ahead)
         let p = plane(h.pos)
         fx(.ring, p, 13, mood.hero, h.alive ? 0.5 : 0, F4(0.16, 4, 0, 0.5), WFX.disc(0.5))
         if h.shield > 0 { fx(.dome, plane(h.pos, 0.62), depth(h.pos) + 0.3, F3(0.62, 0.8, 1), 0.55, .zero, F4(0.85, 0.95, 0, 0)) }
@@ -314,10 +316,11 @@ public final class WatchDirector {
             actors[e.id] = a
             if e.state == .burrowed { fx(.fog, plane(e.pos), 14, theme.floor * 0.6, 0.9, F4(time, 0, 0, 0.7), WFX.disc(0.7), add: false); fx(.ring, plane(e.pos), 15, F3(1, 0.55, 0.3), 0.6, F4(0.14, 4, 0, 0.55), WFX.disc(0.55)); continue }
             let pose: SpritePose = a.act > 0 ? .strike(a.act < 0.1 ? 0 : 1) : e.state == .windup ? .windup(e.t > e.windup * 0.55 ? 0 : 1) : v > 0.2 || a.flying ? .walk(Int((a.flying ? a.idle * 0.9 : a.walk) * 8 + Double(e.id)) % 8) : .idle((Int(a.idle * 4.5) + e.id) % 4)
-            // apare din podea, tremură înainte să lovească, se turtește când e lovit
+            // apare din podea, tremură înainte să lovească, se turtește când e lovit; bossul e mare și lovit des, deci abia clipește
+            let soft: Float = a.boss ? 0.2 : 1
             let grow = e.state == .spawning ? Float(max(0.05, 1 - e.t / 0.55)) : 1, ready = e.state == .windup ? Float(1 - max(0, e.t) / max(0.05, e.windup)) : 0, jig = ready > 0.5 ? 0.022 * sin(time * 55) : 0
             let cold = e.freezeT > 0 || e.frostT > 0, tint = cold ? F4(0.4, 0.85, 1, e.freezeT > 0 ? 0.65 : 0.38) : e.burnT > 0 ? F4(1, 0.45, 0.1, 0.34 + 0.1 * sin(time * 12)) : e.poisonT > 0 ? F4(0.5, 1, 0.2, 0.34) : ready > 0 && !(sim.telegraphs.first { $0.owner == e.id }?.peaceful ?? false) ? F4(1, 0.28, 0.12, 0.32 * ready) : e.shade ? F4(0.5, 0.3, 0.8, 0.5) : .zero
-            body(a.sheet, a.dir, pose, e.pos + Vec2(Double(jig), -Double(jig)), lift: a.lift, sx: a.scale * (1 + 0.14 * a.hit) * (0.7 + 0.3 * grow), sy: a.scale * (1 - 0.13 * a.hit + 0.06 * ready) * grow, flash: max(e.flash > 0 ? 0.3 : 0, a.hit * a.hit * 0.6), tint: tint, dissolve: e.state == .spawning ? max(0, 0.7 - grow) : 0, shade: a.flying ? 0.7 : 1)
+            body(a.sheet, a.dir, pose, e.pos + Vec2(Double(jig), -Double(jig)), lift: a.lift, sx: a.scale * (1 + soft * 0.14 * a.hit) * (0.7 + 0.3 * grow), sy: a.scale * (1 - soft * 0.13 * a.hit + 0.06 * ready) * grow, flash: a.boss ? a.hit * a.hit * 0.045 : max(e.flash > 0 ? 0.14 : 0, a.hit * a.hit * 0.42), tint: tint, dissolve: e.state == .spawning ? max(0, 0.7 - grow) : 0, shade: a.flying ? 0.7 : 1)
             let q = plane(e.pos), rad = Float(e.radius)
             if a.elite { fx(.sigil, q, 14, F3(1, 0.72, 0.2), 0.9, F4(1, 0, time * 0.8, rad * 1.9), WFX.disc(rad * 1.9)) }
             if e.ward > 0 || e.cut > 0 { fx(.dome, plane(e.pos, 0.55), depth(e.pos) + 0.3, F3(1, 0.7, 0.3), 0.8, .zero, F4(rad * 1.7, rad * 1.9, 0, 0)) }

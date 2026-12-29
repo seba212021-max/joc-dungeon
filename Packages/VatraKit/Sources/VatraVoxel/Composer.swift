@@ -275,7 +275,7 @@ public final class SceneComposer {
         let sh = shake * shake * 0.35 * shakeScale
         let jitter = F3(sin(time * 71) * sh, sin(time * 83 + 1) * sh, sin(time * 97 + 2) * sh)
         let right = normalize(cross(-dir, F3(0, 1, 0))), up = cross(right, -dir), flatUp = normalize(F3(-1, 0, -1))
-        let target = focus + cameraOffset + lean - right * framing.x - flatUp * framing.y + F3(0, 0.55, 0) + jitter, dist = cameraDistance * zoom
+        let framed: F3 = right * framing.x + flatUp * framing.y, moved: F3 = focus + cameraOffset + lean, target: F3 = moved - framed + F3(0, 0.55, 0) + jitter, dist = cameraDistance * zoom
         let eye = target + dir * dist
         let view = Mat4.look(from: eye, to: target)
         let vp = Mat4.perspective(fovY: 0.5, aspect: aspect, near: 2, far: 70) * view
@@ -791,7 +791,7 @@ public final class SceneComposer {
         for p in popups {
             let life: Float = p.crit ? 1.1 : 0.85, k = p.t / life, pop = 1 + (p.crit ? 1.1 : 0.6) * max(0, 1 - p.t * 8), px: Float = 0.050 * p.size * pop, a = 1 - smooth(0.62, 1, k), slot = Self.slots[p.slot]
             let c = PixelFont.pixels(p.text), wob: Float = p.crit ? 0.04 * sin(p.t * 38) * max(0, 1 - p.t * 3) : 0
-            let base = p.p + dir * 4 + up * (slot.y + 0.75 * (1 - (1 - k) * (1 - k))) + right * (slot.x + wob) - right * (c.width * px / 2)
+            let rise: Float = slot.y + 0.75 * (1 - (1 - k) * (1 - k)), aside: Float = slot.x + wob - c.width * px / 2, base: F3 = p.p + dir * 4 + up * rise + right * aside
             if p.crit { // criticul stă pe o stea runică și are două culori
                 let m = base + right * (c.width * px / 2) + up * (px * 2.5) - dir * 0.05, s = px * 7.5; quadUV(&o, m - right * s - up * s, m + right * s - up * s, m + right * s + up * s, m - right * s + up * s, F4(1, 0.36, 0.08, 0.95 * a), FX.sigil, v0: -1, v1: 1, z: 1, w: p.t * 2.5)
                 disc(&o, m, s * 0.75, F4(0.28, 0.03, 0.02, 0.85 * a), hard: 1, billboard: (right, up))

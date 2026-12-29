@@ -60,7 +60,7 @@ public enum WFX: Int, CaseIterable, Sendable {
             let f = ss(0.42, 0.85, m) * ss(0.25, 1.1, r) * a, d = e * 0.62, h = ss(0.55, 1.15, r) * k.x
             let al = 1 - (1 - f) * (1 - d) * (1 - h); if al <= 0.001 { return .zero }
             // ceața peste umbră peste roșu
-            let rgb = col * f + (F3(0.02, 0.01, 0.03) * d * (1 - h) + F3(0.85, 0.06, 0.05) * h) * (1 - f); return F4(rgb.x / al, rgb.y / al, rgb.z / al, al)
+            let dark: F3 = F3(0.02, 0.01, 0.03) * (d * (1 - h)), red: F3 = F3(0.85, 0.06, 0.05) * h, rgb: F3 = col * f + (dark + red) * (1 - f); return F4(rgb.x / al, rgb.y / al, rgb.z / al, al)
         }
         return F4(min(1, col.x), min(1, col.y), min(1, col.z), min(1, max(0, a)))
     }
