@@ -40,6 +40,12 @@ Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-t
 Previzualizare: `relicva-<id>:zona`, `echip-<obiect>-<obiect>:zona` = luptă cu acel echipament, `tabara:viata4` = tabăra în a patra viață, `viata:forja` = luptă în a cincea viață.
 
 ## Versiunea de ceas (criteriile din WATCH.md)
+**De unde se continuă** (lucrul e pe ramura `ceas`, neintrat în `main`):
+1. Rularea CI 52491406086 (commit 4d967ee, capturi scurte): prima compilare a aplicațiilor cu modurile de grafică. Capturile ajung pe ramura `capturi-extindere`. Commitul 26457c1 e mai nou și cere altă rulare.
+2. De privit pe capturi: Calitate (80-85) față de Performanță, paginile de Opțiuni (7, 26, 38), `deget`; pe telefon Ultra față de Ridicată (02/61, 08/62, 11/63) și 38, care ieșise albă.
+3. Testele complete au trecut înaintea ultimelor schimbări din `WatchDirector` (conturul pericolelor, lumina lor în Calitate); de rulat din nou, cu `scripts/check-watch-shaders.sh`.
+4. CI complet pe `ceas`, bifat criteriile din WATCH.md și N1-N5 din SPEC.md, apoi `main`, build publicat, capturi înainte/după și raportul final.
+
 - [x] C1. WATCH.md, controale cu un deget, tutorial, ceasul de probă de pe iPhone. Build-ul 36 publicat; capturile privite la mărimea reală, pe 46 și 42 mm
 - [ ] C2. Grafica unei zone la calitate finală, apoi optimizarea ei
 - [ ] C3. Restul zonelor, modurile, boșii
