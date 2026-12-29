@@ -39,7 +39,7 @@ public struct Affine: Sendable {
 }
 
 /// Matrice 4×4 pe coloane, ca în Metal.
-public struct Mat4: Sendable {
+public struct Mat4: Sendable, Equatable {
     public var c0: F4, c1: F4, c2: F4, c3: F4
     public init(_ a: F4, _ b: F4, _ c: F4, _ d: F4) { c0 = a; c1 = b; c2 = c; c3 = d }
     public static func * (a: Mat4, v: F4) -> F4 { let p = a.c0 * v.x + a.c1 * v.y, q = a.c2 * v.z + a.c3 * v.w; return p + q }

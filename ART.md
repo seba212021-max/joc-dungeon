@@ -61,6 +61,9 @@ Fiecare strat are 32×32, culoare proprie, trei variante și patru date pe pixel
 - Butoane de luptă: ramă de bronz pe piatră; gata = ramă aprinsă, apăsat = scufundat, așteptare = umbră radială, fără resurse = piatră stinsă cu X. Puls la revenire. Transparență 55 % când nu sunt atinse.
 - Orice buton are cel puțin 44 pt; tranziții de 0,18–0,25 s, cu sunet și haptic.
 
+### Ultra
+Pe Ultra, aceeași lume are în plus: relief adevărat în piatră (privirea coboară în rosturi, marginile umbresc), bălți și piatră lustruită care oglindesc scena, torțe cu umbre proprii, umbre moi care se lățesc cu distanța, ocluzie la colțuri, praf luminat în aer, strălucire din cinci mărimi, 32 de lumini și de peste două ori mai multe particule. Lizibilitatea rămâne regula: conturul eroului, al dușmanilor și avertizările se desenează la fel la orice calitate.
+
 ## 8. Ceasul
 Același limbaj, simplificat: podea cu contrast redus, contur luminos la personaje, aceleași simboluri de pericol. Esențialul încape fără derulare și ocolește ora sistemului și colțurile rotunjite.
 

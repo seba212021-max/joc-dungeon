@@ -10,8 +10,8 @@ Verificat în documentația Apple pe 29 decembrie 2026.
 | Întrebare | Răspuns | Urmarea în joc |
 |---|---|---|
 | Metal, RealityKit | nu există pe watchOS | rămâne SpriteKit, cu imagini redate din modelele voxel |
-| [`SpriteView`](https://developer.apple.com/documentation/spritekit/spriteview) | din watchOS 7 | un singur `SpriteView`, 30 fps |
-| [`SKShader`](https://developer.apple.com/documentation/spritekit/skshader) | din watchOS 2; compilarea costă, deci se face la pornire | nimic nu depinde de el; se decide la etapa 2, după măsurare |
+| [`SpriteView`](https://developer.apple.com/documentation/spritekit/spriteview) | din watchOS 7 | un singur `SpriteView`, 60 fps |
+| [`SKShader`](https://developer.apple.com/documentation/spritekit/skshader) | din watchOS 2; compilarea costă, deci se face la pornire | lumina, apa, lava, ceața și toate efectele sunt shadere mici, compilate în ecranul de încărcare. Fiecare are o pereche în Swift; `scripts/check-watch-shaders.sh` le rulează pe o placă video și compară imaginile |
 | [Vibrații](https://developer.apple.com/documentation/watchkit/wkinterfacedevice/play(_:)) | doar tipurile gata făcute; una nouă o oprește pe cea veche, cu pauză de minimum 100 ms; nu merg în fundal; dese, consumă bateria | un singur loc le trimite, cu priorități și pauze (`Signals`) |
 | [Atingerea dublă a degetelor](https://developer.apple.com/documentation/watchos-apps/enabling-double-tap) | din watchOS 11, pornește **un control aflat pe ecran**; una singură pe ecran; nu merge cu economisirea bateriei | iconița relicvei din colț e acel control; degetul nu trebuie să o nimerească |
 | [Coroana](https://developer.apple.com/documentation/swiftui/view/digitalcrownrotation(detent:from:through:by:sensitivity:iscontinuous:ishapticfeedbackenabled:onchange:onidle:)) | din watchOS 9, cu pași și vibrație proprie; apăsarea ei nu ajunge la aplicație | alege relicva; în meniuri răsfoiește pagini |
@@ -86,45 +86,51 @@ Când lași mâna jos, lupta se oprește și se salvează. La revenire continuă
 | Grupuri mari | cel mult 4 inamici | ecran și lizibilitate |
 | Renașterea | se vede, dar se confirmă pe telefon | telefonul deține salvarea |
 
-## 7. Buget de performanță (Series 10)
+## 7. Grafica și bugetul (Series 10)
+Un pixel de imagine cade pe un pixel de ecran: 416×496, nativ. Jocul cere 60 de cadre pe secundă, cât arată ecranul.
+
+- **Lumea** e desenată la build cu motorul voxel al telefonului: trei arene pe zonă, fiecare cu culoare, relief și decor decupat, prin spatele căruia trece eroul. Pe ceas, un shader îi dă lumină din șase lămpi (eroul, focul, magia, loviturile), apă și lavă care curg, ceață.
+- **Personajele** au 8 direcții și cadre de pregătire, impact, revenire, lovire și moarte. Dușmanii și boșii, pe fiecare fază, vin gata desenați. Eroul depinde de echipament: se desenează pe ceas o singură dată și rămâne pe disc.
+- **Regizorul** (`WatchDirector`) hotărăște ce se vede în fiecare cadru. Același cod desenează și previzualizările de pe Linux: `vatra-tool ceas <dosar> <zone> [arena]`.
+
 | Ce | Țintă |
 |---|---|
-| Cadre | 30 fps stabil; cel mai lent cadru din luptă sub 50 ms |
+| Cadre | 60 pe secundă; dacă ceasul nu ține pasul, scad întâi efectele, apoi cadrele la 30 |
 | Intrarea în luptă | sub 2 s |
-| Memorie | sub 150 MB în total, din care imagini sub 60 MB |
-| Noduri pe scenă | sub 250; nicio formă vectorială și niciun text create în luptă |
+| Memorie | sub 150 MB în total, din care imagini sub 80 MB |
+| Noduri pe scenă | sub 260, refolosite; nicio formă vectorială și niciun text create în luptă |
 | Prima apariție a unui inamic | nicio randare de imagine în timpul luptei |
 | Ecran estompat, fundal | zero cadre |
 
-Calitatea scade singură în trepte (particule, ceață, umbre). Avertizările nu se schimbă niciodată. Simulatorul nu poate confirma fps, baterie sau căldură; ecranul de diagnostic le arată pe ceasul real.
+Trepte: Maximă (6 lămpi, tot) → Înaltă (3 lămpi, mai puține particule) → Medie (2 lămpi, fără ceață) → 30 de cadre. Avertizările nu se schimbă niciodată. „Economie”, în Opțiuni, ține 30 de cadre cu toate efectele. Simulatorul nu poate confirma fps, baterie sau căldură; Opțiuni → Diagnostic le arată pe ceasul real.
 
 ## 8. Criterii de acceptare
 
 ### Controale
-- [ ] C1 (1) Cele 3 gesturi merg oriunde pe ecran; testele acoperă tragere, glisare, smucitură, atingere, întoarcere rapidă fără rostogolire falsă, întrerupere de sistem.
-- [ ] C2 (1) Pragurile stau într-un fișier de date; sensibilitatea le schimbă.
-- [ ] C3 (1) Comanda dată prea devreme se păstrează.
-- [ ] C4 (1) Coroana schimbă relicva doar cu două sau mai multe relicve, cu pas tactil și iconiță lângă coroană.
-- [ ] C5 (1) Atingerea dublă și al doilea deget sunt doar scurtături.
-- [ ] C6 (1) Fără buton permanent; mâna, sensibilitatea, butonul mare și pilotul automat sunt în Opțiuni.
+- [x] C1 (1) Cele 3 gesturi merg oriunde pe ecran; testele acoperă tragere, glisare, smucitură, atingere, întoarcere rapidă fără rostogolire falsă, întrerupere de sistem.
+- [x] C2 (1) Pragurile stau într-un fișier de date; sensibilitatea le schimbă.
+- [x] C3 (1) Comanda dată prea devreme se păstrează.
+- [x] C4 (1) Coroana schimbă relicva doar cu două sau mai multe relicve, cu pas tactil și iconiță lângă coroană.
+- [x] C5 (1) Atingerea dublă și al doilea deget sunt doar scurtături.
+- [x] C6 (1) Fără buton permanent; mâna, sensibilitatea, butonul mare și pilotul automat sunt în Opțiuni.
 
 ### Tutorial
-- [ ] T1 (1) Cinci lecții, în ordine, fiecare trece doar cu gestul corect; nu poți muri.
-- [ ] T2 (1) Repetare după 5 s, ajutor mai mare după 2 greșeli.
-- [ ] T3 (1) Se poate termina, sări, relua și continua după întrerupere (teste).
-- [ ] T4 (1) Pagina „Gesturi” cu exersare; reamintire după 14 zile.
-- [ ] T5 (1) Lecții târzii, cel mult una pe luptă.
-- [ ] T6 (1) Botul cu limite de om îl termină în 60–90 s.
+- [x] T1 (1) Cinci lecții, în ordine, fiecare trece doar cu gestul corect; nu poți muri.
+- [x] T2 (1) Repetare după 5 s, ajutor mai mare după 2 greșeli.
+- [x] T3 (1) Se poate termina, sări, relua și continua după întrerupere (teste).
+- [x] T4 (1) Pagina „Gesturi” cu exersare; reamintire după 14 zile.
+- [x] T5 (1) Lecții târzii, cel mult una pe luptă.
+- [x] T6 (1) Botul cu limite de om îl termină în 60–90 s.
 
 ### Dificultate
 - [ ] D1 (3) Primele 3 lupte simple, apoi cel mult un lucru nou pe luptă.
-- [ ] D2 (1) Cel mult 4 inamici și cel mult 2 atacuri pregătite deodată (test).
-- [ ] D3 (1) Rostogolirea perfectă încetinește timpul și încarcă relicva; niciun mod nu o cere.
+- [x] D2 (1) Cel mult 4 inamici și cel mult 2 atacuri pregătite deodată (test).
+- [x] D3 (1) Rostogolirea perfectă încetinește timpul și încarcă relicva; niciun mod nu o cere.
 - [ ] D4 (3) Varianta mai ușoară după 2 înfrângeri.
 
 ### Ecran
-- [ ] E1 (1) Camera ferește eroul de deget și privește spre pericol.
-- [ ] E2 (1) Marcaje la margine pentru pericolele din afara ecranului.
+- [x] E1 (1) Camera ferește eroul de deget și privește spre pericol.
+- [x] E2 (1) Marcaje la margine pentru pericolele din afara ecranului.
 - [ ] E3 (5) Lupta se înțelege și cu o pată de mărimea degetului peste ecran.
 
 ### Moduri
@@ -153,9 +159,9 @@ Calitatea scade singură în trepte (particule, ceață, umbre). Avertizările n
 - [ ] P3 (2) Ecran de diagnostic.
 
 ### Progres
-- [ ] S1 (1) Moartea, abandonul și închiderea bruscă nu scad nimic.
+- [x] S1 (1) Moartea, abandonul și închiderea bruscă nu scad nimic.
 - [ ] S2 (4) Acțiunile noi (relicvă, rună, întărire) sunt evenimente cu ID unic, testate offline, dublate, în altă ordine și cu o renaștere făcută pe telefon.
 
 ### Simulatorul de pe iPhone
-- [ ] I1 (1) Setări → „Testează versiunea de ceas”: același cod, cadru de 46 mm la mărime reală, coroană pe margine.
-- [ ] I2 (1) Pornește cu o copie a progresului și nu îl modifică.
+- [x] I1 (1) Setări → „Testează versiunea de ceas”: același cod, cadru de 46 mm la mărime reală, coroană pe margine.
+- [x] I2 (1) Pornește cu o copie a progresului și nu îl modifică.

@@ -5,6 +5,8 @@ enum Shaders {
 #include <metal_stdlib>
 using namespace metal;
 
+constant bool ULTRA [[function_constant(1)]];    // calitatea Ultra: relief, bălți, torțe cu umbre, umbre moi
+constant bool WORLD [[function_constant(2)]];    // podeaua și zidurile, nu personajele
 constant bool DISSOLVE [[function_constant(0)]]; // doar instanțele care se dizolvă plătesc pentru discard
 
 struct Vert { packed_float3 p; uchar4 a; uchar4 c; uchar4 l; uchar4 uv; };
@@ -12,6 +14,7 @@ struct Inst { float4 r0, r1, r2, tint, fx; };
 struct FXVert { float4 p, c, uv; };
 struct Light { float4 p, c; };
 struct Uni { float4x4 vp, shadow; float4 eye, sun, sunColor, sky, ground, fog, focus, params, mist, shade, glow, abyss; };
+struct Ultra { float4 ray0, rayX, rayY, size, knobs, more; float4 tp[4]; float4 tc[4]; float4x4 tm[4]; }; // ca `UltraUniforms`
 
 constant float3 NORMALS[6] = { float3(1,0,0), float3(-1,0,0), float3(0,1,0), float3(0,-1,0), float3(0,0,1), float3(0,0,-1) };
 constant float3 TANGENT[6] = { float3(0,0,-1), float3(0,0,1), float3(1,0,0), float3(1,0,0), float3(1,0,0), float3(-1,0,0) };
@@ -57,6 +60,10 @@ vertex VOut v_main(uint vid [[vertex_id]], uint iid [[instance_id]], constant Ve
 vertex float4 v_shadow(uint vid [[vertex_id]], uint iid [[instance_id]], constant Vert *verts [[buffer(0)]], constant Inst *insts [[buffer(1)]], constant Uni &u [[buffer(2)]]) {
     return u.shadow * float4(swayed(verts[vid], insts[iid], u.eye.w), 1.0);
 }
+struct Slot { float4x4 m; };
+vertex float4 v_torch(uint vid [[vertex_id]], uint iid [[instance_id]], constant Vert *verts [[buffer(0)]], constant Inst *insts [[buffer(1)]], constant Uni &u [[buffer(2)]], constant Slot &t [[buffer(3)]]) {
+    return t.m * float4(swayed(verts[vid], insts[iid], u.eye.w), 1.0);
+}
 // Conturul: fețele din spate, împinse în afară de-a lungul normalei.
 struct LineOut { float4 pos [[position]]; float3 c [[flat]]; };
 vertex LineOut v_line(uint vid [[vertex_id]], uint iid [[instance_id]], constant Vert *verts [[buffer(0)]], constant Inst *insts [[buffer(1)]], constant Uni &u [[buffer(2)]]) {
@@ -76,6 +83,32 @@ static float shadowed(depth2d<float> map, float3 p, constant Uni &u) {
     float px = 1.7 / max(u.sky.w, 512.0), z = q.z - 0.0010, r = 0.0;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) r += map.sample_compare(s, uv + float2(float(x), float(y)) * px, z);
     return r / 9.0;
+}
+// ---- doar pe Ultra
+static float grain(float2 p) { return fract(52.9829189 * fract(dot(p, float2(0.06711056, 0.00583715)))); }
+// umbră cu penumbră: tare lângă obiect, moale departe de el
+static float soft(depth2d<float> map, float3 p, constant Uni &u, int taps, float turn) {
+    constexpr sampler s(coord::normalized, address::clamp_to_edge, filter::linear, compare_func::less_equal);
+    constexpr sampler raw(coord::normalized, address::clamp_to_edge, filter::nearest);
+    float4 q = u.shadow * float4(p, 1.0);
+    float2 uv = float2(q.x * 0.5 + 0.5, 0.5 - q.y * 0.5);
+    if (uv.x < 0.004 || uv.y < 0.004 || uv.x > 0.996 || uv.y > 0.996) return 1.0;
+    float z = q.z - 0.0008, block = 0.0, n = 0.0;
+    for (int i = 0; i < 6; i++) { float a = turn + float(i) * 2.39996, r = sqrt((float(i) + 0.5) / 6.0) * 0.017; float d = map.sample(raw, uv + float2(cos(a), sin(a)) * r); if (d < z) { block += d; n += 1.0; } }
+    if (n < 0.5) return 1.0;
+    float wide = clamp((z - block / n) * 0.42, 0.7 / max(u.sky.w, 512.0), 0.013), r = 0.0;
+    for (int i = 0; i < taps; i++) { float a = turn + float(i) * 2.39996, k = sqrt((float(i) + 0.5) / float(taps)) * wide; r += map.sample_compare(s, uv + float2(cos(a), sin(a)) * k, z); }
+    return r / float(taps);
+}
+// cât din lumina torței `k` ajunge în punct; fiecare torță are sfertul ei din hartă
+static float torchlit(depth2d<float> map, float3 p, int k, constant Ultra &x, int taps, float turn) {
+    constexpr sampler s(coord::normalized, address::clamp_to_edge, filter::linear, compare_func::less_equal);
+    float4 q = x.tm[k] * float4(p, 1.0); if (q.w < 0.05) return 1.0;
+    float2 n = q.xy / q.w; float edge = max(abs(n.x), abs(n.y)); if (edge > 0.97) return 1.0;
+    float2 base = float2(float(k % 2), float(k / 2)) * 0.5, uv = base + float2(n.x * 0.25 + 0.25, 0.25 - n.y * 0.25), lo = base + 0.002, hi = base + 0.498;
+    float z = q.z / q.w - 0.0015, r = 0.0;
+    for (int i = 0; i < taps; i++) { float a = turn + float(i) * 2.39996, w = sqrt((float(i) + 0.5) / float(taps)) * 0.0035; r += map.sample_compare(s, clamp(uv + float2(cos(a), sin(a)) * w, lo, hi), z); }
+    return mix(r / float(taps), 1.0, ss(0.85, 0.97, edge));
 }
 struct Lit { float3 diffuse; float3 spec; };
 static Lit light(float3 p, float3 n, float3 v, float gloss, float ao, float3 baked, constant Uni &u, constant Light *lights, float sh) {
@@ -106,7 +139,7 @@ static float3 fog(float3 c, float3 p, constant Uni &u) {
     c = mix(c, mix(u.mist.xyz * 0.8, u.abyss.xyz, ss(0.1, 1.0, deep)), min(1.0, ss(0.0, 0.8, deep) * 1.05));
     return mix(c, u.fog.xyz, ss(9.5, 21.0, fd) * u.fog.w);
 }
-static float3 water(VOut in, float3 v, constant Uni &u, constant Light *lights, float t) {
+static float3 water(VOut in, float3 v, constant Uni &u, constant Light *lights, float t, thread float3 &wave) {
     bool up = in.face == 2u; float3 al = in.albedo * in.tint.xyz;
     float x = floor((up ? in.world.x : in.world.x + in.world.z) * 32.0) / 32.0, y = floor((up ? in.world.z : in.world.y + t * 2.6) * 32.0) / 32.0, s = in.shore;
     if (!up) { // cascadă
@@ -115,6 +148,7 @@ static float3 water(VOut in, float3 v, constant Uni &u, constant Light *lights, 
     }
     float a = vn(x * 1.3 + t * 0.22, y * 1.3 + t * 0.1), b = vn(x * 2.9 - t * 0.2, y * 2.9 + t * 0.26);
     float3 c = mix(al * 0.16, al * 0.9, ss(0.0, 1.1, s * 0.85 + (a - 0.5) * 0.5)), n = normalize(float3((a - 0.5) * 0.7, 1.0, (b - 0.5) * 0.7));
+    wave = n;
     Lit l = light(in.world, n, v, 0.95, 1.0, in.baked, u, lights, 0.7);
     c = c * (l.diffuse + 0.35) + l.spec * 0.8 + u.sky.xyz * (0.22 * pow(1.0 - max(0.0, dot(n, v)), 2.0));
     float line = 1.0 - abs(a - b) * 9.0; if (line > 0.35) c += al * (0.35 * line);
@@ -139,26 +173,63 @@ static float3 lava(VOut in, float3 v, constant Uni &u, constant Light *lights, t
     return mix(mc * 1.25 * (l.diffuse * 0.7 + float3(0.25, 0.07, 0.03)), hot, ss(0.04, 0.4, g));
 }
 
-fragment float4 f_main(VOut in [[stage_in]], constant Uni &u [[buffer(0)]], constant Light *lights [[buffer(1)]], texture2d_array<float> colors [[texture(0)]], depth2d<float> shadowMap [[texture(1)]], texture2d_array<float> surfaces [[texture(2)]]) {
+struct Painted { float4 c [[color(0)]]; float4 g [[color(1), function_constant(ULTRA)]]; }; // g = înclinarea normalei, cât oglindește, adâncimea față de erou
+static Painted paint(float4 c, float4 g) { Painted o; o.c = c; if (ULTRA) o.g = g; return o; }
+fragment Painted f_main(VOut in [[stage_in]], constant Uni &u [[buffer(0)]], constant Light *lights [[buffer(1)]], constant Ultra &x [[buffer(2), function_constant(ULTRA)]],
+                       texture2d_array<float> colors [[texture(0)]], depth2d<float> shadowMap [[texture(1)]], texture2d_array<float> surfaces [[texture(2)]], depth2d<float> torchMap [[texture(3), function_constant(ULTRA)]]) {
     constexpr sampler ts(coord::normalized, address::clamp_to_edge, mag_filter::nearest, min_filter::linear, mip_filter::linear, max_anisotropy(4));
     float t = u.eye.w, cell = 0.0; uint kind = in.layer / 3u;
     float3 v = normalize(u.eye.xyz - in.world);
     if (DISSOLVE) { if (in.fx.y > 0.0) { cell = h21(floor(in.local.x * 16.0) + floor(in.local.z * 16.0) * 7.0, floor(in.local.y * 16.0)); if (cell < in.fx.y) discard_fragment(); } }
-    if (kind == LIQUID) return float4(fog(water(in, v, u, lights, t), in.world, u), 0.0);
-    if (kind == LAVA) return float4(fog(lava(in, v, u, lights, colors, t), in.world, u), 1.0); // alfa = căldură, pentru distorsiune
-    float4 m = colors.sample(ts, in.uv, in.layer), s = surfaces.sample(ts, in.uv, in.layer);
+    float3 wave = in.normal; float far = 0.0, turn = 0.0;
+    if (ULTRA) { float3 fw = cross(x.rayX.xyz, x.rayY.xyz); far = dot(in.world - u.eye.xyz, fw) / dot(x.ray0.xyz, fw) - x.ray0.w; turn = grain(in.pos.xy) * 6.2832; }
+    if (kind == LIQUID) { float3 c = water(in, v, u, lights, t, wave); return paint(float4(fog(c, in.world, u), 0.0), float4(wave.xz, in.face == 2u ? 0.95 : 0.0, far)); }
+    if (kind == LAVA) return paint(float4(fog(lava(in, v, u, lights, colors, t), in.world, u), 1.0), float4(in.normal.xz, 0.0, far)); // alfa = căldură, pentru distorsiune
+    float2 uv = in.uv; float dug = 1.0;
+    if (ULTRA && WORLD && in.emissive < 0.05) { // relief adevărat: privirea coboară în piatră până dă de ea
+        float3 e = float3(dot(v, in.tx), dot(v, in.ty), dot(v, in.normal)); float2 go = -e.xy / max(e.z, 0.3) * (x.more.y / 14.0); float d = 0.0;
+        for (int i = 0; i < 14; i++) { float h = 1.0 - surfaces.sample(ts, uv, in.layer, level(0.0)).w; if (d >= h) break; d += 1.0 / 14.0; uv = clamp(uv + go, float2(0.002), float2(0.998)); }
+        float3 l = float3(dot(u.sun.xyz, in.tx), dot(u.sun.xyz, in.ty), dot(u.sun.xyz, in.normal));
+        if (l.z > 0.05 && d > 0.05) { // marginile de sus umbresc rosturile
+            float2 up = l.xy / max(l.z, 0.35) * (x.more.y * d / 5.0), w = uv; float h = d;
+            for (int i = 0; i < 5; i++) { w = clamp(w + up, float2(0.002), float2(0.998)); h -= d / 5.0; if (1.0 - surfaces.sample(ts, w, in.layer, level(0.0)).w < h - 0.06) { dug = 0.35; break; } }
+        }
+        dug *= 1.0 - 0.45 * d;
+    }
+    float4 m = colors.sample(ts, uv, in.layer), s = surfaces.sample(ts, uv, in.layer);
     float ao = in.ao, lift = 1.0;
     if (in.blend > 0.02) { // al doilea material intră întâi în rosturi
         float px = floor(in.world.x * 32.0) / 32.0, pz = floor((in.world.z + in.world.y) * 32.0) / 32.0;
         float e = in.blend * 1.25 + (vn(px * 2.6, pz * 2.6) - 0.5) * 0.75 + (vn(px * 9.0, pz * 9.0) - 0.5) * 0.25 - (0.3 + 0.4 * s.w);
-        if (e > 0.0) { m = colors.sample(ts, in.uv, in.second); s = surfaces.sample(ts, in.uv, in.second); if (e < 0.05) lift = 1.12; }
+        if (e > 0.0) { m = colors.sample(ts, uv, in.second); s = surfaces.sample(ts, uv, in.second); if (e < 0.05) lift = 1.12; }
         else if (e > -0.1) ao *= 0.72;
     }
     float3 mc = m.xyz * m.xyz * (1.5 * lift);
     float2 b = s.xy * (255.0 / 127.5) - 1.0;
     float3 n = normalize(in.normal + in.tx * (b.x * 0.8) + in.ty * (b.y * 0.8)), a = in.albedo * in.tint.xyz * mc * 1.25;
-    float sh = dot(in.normal, u.sun.xyz) > 0.0 ? shadowed(shadowMap, in.world + in.normal * 0.05, u) : 0.0;
-    Lit l = light(in.world, n, v, s.z, ao, in.baked, u, lights, sh);
+    float gloss = s.z, wet = 0.0, sh = 0.0; float3 baked = in.baked, extra = float3(0.0), shine = float3(0.0);
+    if (dot(in.normal, u.sun.xyz) > 0.0) { if (ULTRA) sh = soft(shadowMap, in.world + in.normal * 0.05, u, int(x.more.x), turn) * dug; else sh = shadowed(shadowMap, in.world + in.normal * 0.05, u); }
+    if (ULTRA) {
+        if (WORLD && in.face == 2u && in.world.y > -0.4) { // bălți în locurile joase; piatra udă e mai închisă și lucește
+            float px = floor(in.world.x * 32.0) / 32.0, pz = floor(in.world.z * 32.0) / 32.0, k = vn(px * 0.55 + 7.0, pz * 0.55) * 0.75 + vn(px * 1.7, pz * 1.7 + 3.0) * 0.25;
+            wet = ss(0.0, 0.10, k + 0.16 * (0.6 - s.w) - (1.02 - 0.55 * x.knobs.w));
+            float ra = vn(in.world.x * 2.1 + t * 0.3, in.world.z * 2.1) - 0.5, rb = vn(in.world.x * 2.1, in.world.z * 2.1 - t * 0.27) - 0.5;
+            a *= mix(1.0, 0.5, wet); gloss = mix(gloss, 0.97, wet); n = normalize(mix(n, float3(ra * 0.10, 1.0, rb * 0.10), wet)); wave = n;
+        } else wave = n;
+        ao *= mix(1.0, dug, WORLD ? 0.7 : 0.0);
+        float power = 6.0 + 58.0 * gloss * gloss, k = gloss * gloss * 1.3;
+        int count = int(x.knobs.x), taps = x.more.x > 12.0 ? 8 : 5;
+        for (int i = 0; i < count; i++) { // torțele: lumina lor e deja în piatră; aici i se adaugă direcția și umbrele
+            float3 d = x.tp[i].xyz - in.world; float len = length(d), r = x.tp[i].w; if (len >= r) continue;
+            float3 dir = d / max(len, 0.01); float f = 1.0 - len / r; f *= f * x.tc[i].w;
+            float flat_ = 0.35 + 0.65 * max(0.0, dot(in.normal, dir)), bump = 0.25 + 0.95 * max(0.0, dot(n, dir)), open = torchlit(torchMap, in.world + in.normal * 0.06, i, x, taps, turn); float3 c = x.tc[i].xyz * f;
+            if (WORLD) { float had = saturate(dot(in.baked, float3(1.0)) / max(0.001, dot(c, float3(1.0)) * flat_) * 1.6 - 0.6); baked += c * ((bump * open - flat_) * had); shine += c * (pow(max(0.0, dot(n, normalize(dir + v))), power) * k * open * had * 1.4); }
+            else { extra += c * (bump * open * 0.55); shine += c * (pow(max(0.0, dot(n, normalize(dir + v))), power) * k * open); }
+        }
+        baked = max(baked, in.baked * 0.18);
+    } else wave = n;
+    Lit l = light(in.world, n, v, gloss, ao, baked, u, lights, sh);
+    l.diffuse += extra * ao; l.spec += shine;
     float pulse = 0.8 + 0.2 * sin(t * 2.2 + in.world.x * 0.7 + in.world.z * 0.9), e = saturate(max(in.emissive, m.w * pulse) + in.tint.w);
     float3 c = mix(a * l.diffuse, a * 1.22 + 0.01, e);
     c += l.spec * (kind == METAL || kind == BRONZE ? mix(float3(1.0), a * 1.6, 0.6) : float3(0.7));
@@ -175,7 +246,8 @@ fragment float4 f_main(VOut in [[stage_in]], constant Uni &u [[buffer(0)]], cons
     if (fx.z != 0.0) { float r = 1.0 - max(0.0, dot(in.normal, v)); c += (fx.z > 0.0 ? float3(1.0, 0.72, 0.42) : float3(0.45, 0.75, 1.0)) * (r * r * abs(fx.z) * 0.32); }
     if (fx.x > 0.0) c = c * (1.0 + 1.1 * fx.x) + float3(0.34, 0.29, 0.24) * fx.x;
     if (DISSOLVE) { if (fx.y > 0.0) { float d = cell - fx.y; if (d < 0.14) c += float3(1.4, 0.6, 0.15) * (1.0 - d / 0.14); } }
-    return float4(fog(c, in.world, u), 0.0);
+    float mirror = max(wet * 0.9, ss(0.5, 0.95, s.z) * 0.45) * (in.normal.y > 0.7 ? 1.0 : 0.0);
+    return paint(float4(fog(c, in.world, u), 0.0), float4(wave.xz, ULTRA ? mirror : 0.0, far));
 }
 fragment float4 f_ghost(VOut in [[stage_in]]) { return float4(in.tint.xyz * 0.8, saturate(in.tint.w)); }
 
@@ -271,6 +343,105 @@ fragment float4 f_final(Quad in [[stage_in]], texture2d<float> t [[texture(0)]],
     c *= 1.0 - d * 0.42;                                          // vinietă
     c = mix(c, float3(0.75, 0.04, 0.02), u.focus.w * saturate(d * 2.2) * 0.75); // puls roșu la rănire
     return float4(sqrt(saturate(c)), 1.0);
+}
+
+// ---- Ultra: aer luminat, ocluzie și reflexii, la jumătate de rezoluție
+struct Space { float4 air [[color(0)]]; float4 mirror [[color(1)]]; };
+static float3 at(float2 uv, float z, constant Uni &u, constant Ultra &x) { return u.eye.xyz + (x.ray0.xyz + x.rayX.xyz * (uv.x * 2.0 - 1.0) + x.rayY.xyz * (1.0 - uv.y * 2.0)) * z; }
+fragment Space f_space(Quad in [[stage_in]], texture2d<float> geo [[texture(0)]], texture2d<float> scene [[texture(1)]], depth2d<float> shadowMap [[texture(2)]], depth2d<float> torchMap [[texture(3)]], constant Uni &u [[buffer(0)]], constant Light *lights [[buffer(1)]], constant Ultra &x [[buffer(2)]]) {
+    constexpr sampler ns(coord::normalized, address::clamp_to_edge, filter::nearest);
+    constexpr sampler ls(coord::normalized, address::clamp_to_edge, filter::linear);
+    constexpr sampler cs(coord::normalized, address::clamp_to_edge, filter::linear, compare_func::less_equal);
+    float2 uv = in.uv, px = x.size.zw; float t = u.eye.w, dither = grain(in.pos.xy);
+    float4 g = geo.sample(ns, uv); float D = x.ray0.w, z = g.w + D; float3 p = at(uv, z, u, x);
+    // ocluzie: cât din jur e astupat
+    float shade = 0.0; int probes = int(x.knobs.z);
+    if (g.w < 40.0 && probes > 0) {
+        float3 a = at(uv + float2(px.x * 2.0, 0.0), geo.sample(ns, uv + float2(px.x * 2.0, 0.0)).w + D, u, x) - p, a2 = p - at(uv - float2(px.x * 2.0, 0.0), geo.sample(ns, uv - float2(px.x * 2.0, 0.0)).w + D, u, x);
+        float3 b = at(uv + float2(0.0, px.y * 2.0), geo.sample(ns, uv + float2(0.0, px.y * 2.0)).w + D, u, x) - p, b2 = p - at(uv - float2(0.0, px.y * 2.0), geo.sample(ns, uv - float2(0.0, px.y * 2.0)).w + D, u, x);
+        if (dot(a2, a2) < dot(a, a)) a = a2; if (dot(b2, b2) < dot(b, b)) b = b2;
+        float3 n = normalize(cross(b, a)); if (dot(n, u.eye.xyz - p) < 0.0) n = -n;
+        const float R = 0.6; float2 reach = float2(R / (2.0 * length(x.rayX.xyz)), R / (2.0 * length(x.rayY.xyz))) / z;
+        for (int i = 0; i < probes; i++) {
+            float an = dither * 6.2832 + float(i) * 2.39996, r = sqrt((float(i) + 0.5) / float(probes)); float2 w = uv + float2(cos(an), sin(an)) * r * reach;
+            float3 d = at(w, geo.sample(ns, w).w + D, u, x) - p; float dd = dot(d, d), f = max(0.0, 1.0 - dd / (R * R)); shade += f * f * max(0.0, (dot(d, n) - 0.025) / (sqrt(dd) + 0.02));
+        }
+        shade = min(0.85, shade * 2.1 / float(probes));
+    }
+    // aerul: praf luminat de soare, torțe și magie, tăiat de umbrele adevărate
+    float3 ray = x.ray0.xyz + x.rayX.xyz * (uv.x * 2.0 - 1.0) + x.rayY.xyz * (1.0 - uv.y * 2.0), air = float3(0.0); int steps = int(x.knobs.y);
+    float from = (3.0 - u.eye.y) / min(-0.05, ray.y), to = min(z, (-2.0 - u.eye.y) / min(-0.05, ray.y)), dz = max(0.0, to - from) / float(max(1, steps)), ds = dz * length(ray); int near = min(int(u.sunColor.w), 6), torches = int(x.knobs.x);
+    for (int i = 0; i < steps; i++) {
+        float3 q = u.eye.xyz + ray * (from + (float(i) + dither) * dz);
+        float dust = exp(-max(0.0, q.y) * 0.5) * (0.35 + 1.1 * vn(q.x * 0.55 + t * 0.13 + q.y * 0.4, q.z * 0.55 - t * 0.09));
+        float4 sq = u.shadow * float4(q, 1.0); float2 su = float2(sq.x * 0.5 + 0.5, 0.5 - sq.y * 0.5);
+        float3 l = u.sunColor.xyz * (u.sun.w * 0.075 * shadowMap.sample_compare(cs, su, sq.z - 0.001));
+        for (int k = 0; k < torches; k++) { float len = length(x.tp[k].xyz - q), r = x.tp[k].w; if (len < r) { float f = 1.0 - len / r; l += x.tc[k].xyz * (f * f * f * x.tc[k].w * 0.20 * torchlit(torchMap, q, k, x, 1, 0.0)); } }
+        for (int k = 0; k < near; k++) { float len = length(lights[k].p.xyz - q), r = lights[k].p.w; if (len < r) { float f = 1.0 - len / r; l += lights[k].c.xyz * (f * f * f * 0.10); } }
+        air += l * (dust * ds);
+    }
+    // reflexii: raza oglindită merge pe ecran până atinge ceva
+    float4 mirror = float4(0.0);
+    if (g.z > 0.02) {
+        float3 v = normalize(p - u.eye.xyz), n = normalize(float3(g.x, sqrt(max(0.05, 1.0 - dot(g.xy, g.xy))), g.y)), r = reflect(v, n), fw = cross(x.rayX.xyz, x.rayY.xyz); fw /= dot(x.ray0.xyz, fw);
+        float amount = g.z * (0.30 + 0.70 * pow(1.0 - max(0.0, dot(n, -v)), 2.0)); float3 c = u.sky.xyz * 0.5 + u.mist.xyz * 0.25;
+        float len = 0.06 + 0.10 * dither;
+        for (int i = 0; i < 26; i++) {
+            float3 q = p + r * len; float4 h = u.vp * float4(q, 1.0); float2 w = float2(h.x / h.w * 0.5 + 0.5, 0.5 - h.y / h.w * 0.5); if (w.x < 0.0 || w.y < 0.0 || w.x > 1.0 || w.y > 1.0) break;
+            float seen = geo.sample(ns, w).w + D, d = dot(q - u.eye.xyz, fw) - seen;
+            if (d > 0.02 && d < 0.35 + len * 0.12) { float2 e = saturate(min(w, 1.0 - w) * 12.0); c = mix(c, min(scene.sample(ls, w).xyz, float3(4.0)), e.x * e.y); break; }
+            len += 0.07 + len * 0.10; if (len > 7.0) break;
+        }
+        mirror = float4(c, amount);
+    }
+    Space o; o.air = float4(air, 1.0 - shade); o.mirror = mirror; return o;
+}
+// netezește grăuntele, fără să treacă peste marginile obiectelor
+fragment Space f_smooth(Quad in [[stage_in]], texture2d<float> air [[texture(0)]], texture2d<float> mirror [[texture(1)]], texture2d<float> geo [[texture(2)]]) {
+    constexpr sampler ns(coord::normalized, address::clamp_to_edge, filter::nearest);
+    float2 px = 1.0 / float2(float(air.get_width()), float(air.get_height())); float z = geo.sample(ns, in.uv).w, n = 0.0; float4 a = float4(0.0), m = float4(0.0);
+    for (int y = -2; y < 2; y++) for (int i = -2; i < 2; i++) { float2 w = in.uv + (float2(float(i), float(y)) + 0.5) * px; float k = 1.0 / (0.05 + abs(geo.sample(ns, w).w - z)); a += air.sample(ns, w) * k; m += mirror.sample(ns, w) * k; n += k; }
+    Space o; o.air = a / n; o.mirror = m / n; return o;
+}
+// strălucirea se adună din cinci mărimi: de la miezul luminii până la haloul larg
+fragment float4 f_down(Quad in [[stage_in]], texture2d<float> t [[texture(0)]]) {
+    constexpr sampler s(coord::normalized, filter::linear, address::clamp_to_edge);
+    float2 px = 1.0 / float2(float(t.get_width()), float(t.get_height()));
+    float3 c = t.sample(s, in.uv).xyz * 0.5;
+    c += (t.sample(s, in.uv + px).xyz + t.sample(s, in.uv - px).xyz + t.sample(s, in.uv + float2(px.x, -px.y)).xyz + t.sample(s, in.uv + float2(-px.x, px.y)).xyz) * 0.125;
+    return float4(c, 1.0);
+}
+fragment float4 f_up(Quad in [[stage_in]], texture2d<float> t [[texture(0)]]) {
+    constexpr sampler s(coord::normalized, filter::linear, address::clamp_to_edge);
+    float2 px = 1.0 / float2(float(t.get_width()), float(t.get_height())); float3 c = t.sample(s, in.uv).xyz * 0.25;
+    c += (t.sample(s, in.uv + float2(px.x, 0.0)).xyz + t.sample(s, in.uv - float2(px.x, 0.0)).xyz + t.sample(s, in.uv + float2(0.0, px.y)).xyz + t.sample(s, in.uv - float2(0.0, px.y)).xyz) * 0.125;
+    c += (t.sample(s, in.uv + px).xyz + t.sample(s, in.uv - px).xyz + t.sample(s, in.uv + float2(px.x, -px.y)).xyz + t.sample(s, in.uv + float2(-px.x, px.y)).xyz) * 0.0625;
+    return float4(c * 0.85, 1.0);
+}
+fragment float4 f_grand(Quad in [[stage_in]], texture2d<float> t [[texture(0)]], texture2d<float> bloom [[texture(1)]], texture2d<float> air [[texture(2)]], texture2d<float> mirror [[texture(3)]], constant Uni &u [[buffer(0)]], constant Ultra &x [[buffer(2)]]) {
+    constexpr sampler s(coord::normalized, filter::linear, address::clamp_to_edge);
+    float2 uv = in.uv, px = x.size.zw;
+    if (u.glow.w > 0.0) {
+        float h = max(t.sample(s, uv).w, t.sample(s, uv + float2(0.0, 0.035)).w * 0.7) * u.glow.w;
+        if (h > 0.01) uv += float2(sin(uv.y * 120.0 + u.eye.w * 7.0), cos(uv.x * 90.0 + u.eye.w * 5.0) * 0.6) * (0.0014 * h);
+    }
+    float3 c = t.sample(s, uv).xyz;
+    // claritate: scoate detaliul din vecini, fără margini albe
+    float3 a = t.sample(s, uv + float2(px.x, 0.0)).xyz, b = t.sample(s, uv - float2(px.x, 0.0)).xyz, d = t.sample(s, uv + float2(0.0, px.y)).xyz, e = t.sample(s, uv - float2(0.0, px.y)).xyz;
+    c = clamp(c + (c - (a + b + d + e) * 0.25) * x.more.z, min(c, min(min(a, b), min(d, e))), max(c, max(max(a, b), max(d, e))));
+    float4 m = mirror.sample(s, uv), w = air.sample(s, uv);
+    c = mix(c, m.xyz, saturate(m.w));
+    c *= mix(w.w, 1.0, ss(0.7, 1.8, max(c.x, max(c.y, c.z))));      // ce luminează singur nu se umbrește
+    c += w.xyz + bloom.sample(s, uv).xyz * 0.42;
+    c *= u.params.y;
+    c = saturate((c * (c * 2.51 + 0.03)) / (c * (c * 2.43 + 0.59) + 0.14));
+    float l = dot(c, float3(0.3, 0.59, 0.11));
+    c = max(mix(float3(l), c, u.params.w * 1.04), float3(0.0));
+    c *= mix(u.shade.xyz, u.glow.xyz, ss(0.03, 0.5, l));
+    float2 q = in.uv - 0.5; float r = dot(q, q);
+    c *= 1.0 - r * 0.5;
+    c = mix(c, float3(0.75, 0.04, 0.02), u.focus.w * saturate(r * 2.2) * 0.75);
+    return float4(sqrt(saturate(c)) + (grain(in.pos.xy) - 0.5) / 255.0, 1.0); // fără benzi în întuneric
 }
 """#
 }

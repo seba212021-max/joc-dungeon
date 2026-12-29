@@ -116,8 +116,11 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     title("Imagine", "vibratie")
                     HStack(spacing: 4) { ForEach(0..<Quality.all.count, id: \.self) { k in TabButton(text: Quality.all[k].name, on: game.settings.quality == k) { game.settings.quality = k } } }
+                    HStack(spacing: 4) { ForEach(GameSettings.rates, id: \.self) { n in TabButton(text: "\(n) FPS", on: game.settings.fps == n) { game.settings.fps = n } } }
+                    Text(game.settings.fps > 60 ? "Mișcarea cea mai fină. Pe Ultra, efectele se simplifică puțin." : "Imaginea cea mai bogată. Pe Ultra, telefonul lucrează la maximum.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.8)
                     Toggle(isOn: $game.settings.reduceEffects) { label("Efecte reduse", "Mai puține particule și tresăriri") }.toggleStyle(RuneToggle()).padTarget { game.settings.reduceEffects.toggle() }
                     Toggle(isOn: $game.settings.numbers) { label("Cifre de daune") }.toggleStyle(RuneToggle()).padTarget { game.settings.numbers.toggle() }
+                    Toggle(isOn: $game.settings.showFPS) { label("Arată FPS") }.toggleStyle(RuneToggle()).padTarget { game.settings.showFPS.toggle() }
                     slider("Tremurul camerei", $game.settings.shake)
                     Spacer(minLength: 0)
                     if game.screen == .title || game.sim.mode == .camp { Button("Testează versiunea de ceas") { game.openWatchLab() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }

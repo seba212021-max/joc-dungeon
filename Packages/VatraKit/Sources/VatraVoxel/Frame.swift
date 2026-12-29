@@ -48,16 +48,29 @@ public struct RenderFrame: Sendable {
     public var outlines: [Batch] = []       // conturul luminos al personajelor
     public var lights: [PointLight] = []
     public var blended: [FXVertex] = [], additive: [FXVertex] = [] // triunghiuri
+    public var torches: [Torch] = []        // torțele cu umbre, doar pe Ultra
+    public var wet: Float = 0               // cât de udă e podeaua, doar pe Ultra
     public var instanceCount: Int { batches.reduce(0) { $0 + $1.instances.count } }
 }
 
 /// Buget pe nivel de calitate (E3).
 public struct Quality: Sendable, Equatable {
     public var name: String, scale: Float, lights: Int, particles: Int, shadowSize: Int, shadows: Bool, bloom: Bool, maxInstances: Int
+    /// Rezoluția se mișcă singură între aceste limite, ca ritmul să rămână stabil.
+    public var minScale: Float = 1, maxScale: Float = 1
+    // doar pe Ultra: relief, reflexii, aer luminat, umbre moi, torțe care aruncă umbre
+    public var ultra = false, torches = 0, air = 0, occlusion = 0, soft = 0, sharpen: Float = 0
     public static let low = Quality(name: "Scăzută", scale: 0.55, lights: 6, particles: 260, shadowSize: 1024, shadows: false, bloom: false, maxInstances: 1600)
     public static let medium = Quality(name: "Medie", scale: 0.75, lights: 12, particles: 600, shadowSize: 1536, shadows: true, bloom: true, maxInstances: 2600)
-    public static let high = Quality(name: "Ridicată", scale: 1.0, lights: 20, particles: 1100, shadowSize: 2048, shadows: true, bloom: true, maxInstances: 4000)
-    public static let all = [low, medium, high]
+    public static let high = Quality(name: "Ridicată", scale: 1.0, lights: 20, particles: 1100, shadowSize: 2048, shadows: true, bloom: true, maxInstances: 4000, minScale: 0.7, maxScale: 1)
+    public static let ultra = Quality(name: "Ultra", scale: 1.0, lights: 32, particles: 2600, shadowSize: 4096, shadows: true, bloom: true, maxInstances: 8000, minScale: 0.8, maxScale: 1.3, ultra: true, torches: 4, air: 20, occlusion: 12, soft: 16, sharpen: 0.35)
+    /// Ultra la 120 de cadre: aceleași efecte, cu mai puține probe, ca să încapă în jumătate din timp.
+    public static let swift = Quality(name: "Ultra", scale: 0.9, lights: 24, particles: 1800, shadowSize: 3072, shadows: true, bloom: true, maxInstances: 6000, minScale: 0.6, maxScale: 1, ultra: true, torches: 2, air: 10, occlusion: 6, soft: 9, sharpen: 0.5)
+    public static let all = [low, medium, high, ultra]
+    /// Același nivel, cu toate probele de pe Ultra.
+    public var enriched: Quality { var q = self; let u = Quality.ultra; if ultra { q.torches = u.torches; q.air = u.air; q.occlusion = u.occlusion; q.soft = u.soft }; return q }
+    /// Nivelul potrivit pentru ritmul ales.
+    public func at(fps: Int) -> Quality { ultra && fps > 60 ? .swift : self }
 }
 
 /// Limita bufferului de efecte de pe GPU.

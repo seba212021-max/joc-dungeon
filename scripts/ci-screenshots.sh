@@ -55,10 +55,15 @@ phone() {
            45-asediu:misiune-supravietuire:ghetar 46-escorta:misiune-escorta:stup 47-vanatoare:misiune-vanatoare:arhiva 48-labirint:misiune-labirint:orologiu 49-bosi:misiune-bosi:forja \
            50-misiuni:misiuni:galerii 51-adanc:adanc:galerii 52-rezultat-adanc:rezultat-adanc:galerii \
            53-codex:codex:galerii 54-codex-secrete:codex-secrete:galerii 55-stela:stela:galerii 56-lupta-gradina:mecanica:gradina 57-boss-gradina:boss:gradina; do
-    IFS=: read -r n d z <<<"$s"
+    IFS=: read -r n d z <<<"$s"; [ -n "${SCURT:-}" ] && ! grep -qE "$SCURT" <<<"$n" && continue
     go "$P" "$n" $id -demo "$d" -zona "$z" || continue; sleep 4
     shot "$P" "$OUT/iphone-$n.png"; say "iPhone: $n"
   done
+  # aceleași scene pe Ridicată, ca diferența față de Ultra să se vadă
+  for s in 61-ridicata-galerii:lupta:galerii 62-ridicata-cisterne:lupta:cisterne 63-ridicata-bolta:lupta:bolta; do
+    IFS=: read -r n d z <<<"$s"; go "$P" "$n" $id -demo "$d" -zona "$z" -calitate 2 || continue; sleep 4; shot "$P" "$OUT/iphone-$n.png"; say "iPhone: $n"
+  done
+  [ -n "${SCURT:-}" ] && return 0
   # ceasul de probă de pe telefon
   for s in 58-ceas-lectie:ceas-lectie3 59-ceas-lupta:ceas-arena 60-ceas-meniu:ceas-meniu; do
     go "$P" "${s%%:*}" $id -demo "${s#*:}" || continue; sleep 7; shot "$P" "$OUT/iphone-${s%%:*}.png"; say "iPhone: ${s%%:*}"
@@ -73,16 +78,18 @@ watch() { # watch <dispozitiv> <prefixul capturilor>
   LIM=180 sim install "$W" "$DD/Build/Products/Release-watchsimulator/VatraWatch.app"; say "$pre: instalat"
   warm "$W" "$pre" $id meniu || return 1; sleep 5
   for d in 1-meniu:meniu 2-arena:arena 3-echipament:echipament 4-rezultat:rezultat 5-arena-bolta:arena2 6-arena-forja:arena3 7-optiuni:optiuni 8-arena-ghetar:arena4 9-arena-orologiu:arena5 10-etaj:etaj 11-arena-gradina:arena6 \
-           12-lectie-mers:lectie1 13-lectie-atac:lectie2 14-lectie-rostogolire:lectie3 15-lectie-relicva:lectie4 16-lectie-lupta:lectie5 17-gesturi:gesturi 18-pauza:pauza 19-coroana:coroana 20-sfat:sfat 21-buton:buton 22-amintire:amintire; do
+           12-lectie-mers:lectie1 13-lectie-atac:lectie2 14-lectie-rostogolire:lectie3 15-lectie-relicva:lectie4 16-lectie-lupta:lectie5 17-gesturi:gesturi 18-pauza:pauza 19-coroana:coroana 20-sfat:sfat 21-buton:buton 22-amintire:amintire 23-diagnostic:diagnostic; do
+    [ -n "${SCURT:-}" ] && ! grep -qE "$SCURT" <<<"ceas-${d%%:*}" && continue
     go "$W" "${d%%:*}" $id -demo "${d#*:}" || continue; sleep 7
     shot "$W" "$OUT/$pre-${d%%:*}.png"; say "$pre: ${d%%:*}"
   done
   alive "$W" "$id" && say "$pre: aplicația rulează" || { say "$pre: aplicația s-a închis"; return 1; }
 }
 # un singur simulator o dată: trei deodată au blocat lansările pe Mac-ul din CI
-R=0; phone || R=1; sim shutdown "$P" || true; watch "$W" ceas || R=1; sim shutdown "$W" || true; watch "$W2" ceas42 || R=1; sim shutdown "$W2" || true
+R=0; phone || R=1; sim shutdown "$P" || true; watch "$W" ceas || R=1; sim shutdown "$W" || true
+[ -n "${SCURT:-}" ] || { watch "$W2" ceas42 || R=1; sim shutdown "$W2" || true; }
 # rapoartele de închidere, dacă există
 find ~/Library/Logs/DiagnosticReports -name 'Vatra*' 2>/dev/null | head -3 | while read -r f; do cp "$f" "$OUT/"; done
 N=$(ls "$OUT"/iphone-*.png "$OUT"/ceas*.png | wc -l | tr -d ' '); say "$N capturi"
-[ "$N" -eq 104 ] || { echo "Lipsesc capturi: $N din 104"; R=1; }
+[ -n "${SCURT:-}" ] || [ "$N" -eq 109 ] || { echo "Lipsesc capturi: $N din 109"; R=1; }
 exit $R

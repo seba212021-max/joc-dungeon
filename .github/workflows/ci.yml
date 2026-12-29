@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       doar_proba: { description: 'Rulează doar proba jucată', type: boolean, default: false }
+      scurt: { description: 'Doar capturile al căror nume se potrivește (expresie regulată), fără probă și IPA', type: string, default: '' }
       pasi: { description: 'Pașii probei', type: string, default: '1 2 3 4 5 6' }
 concurrency:
   group: ci-${{ github.ref }}
@@ -59,6 +60,7 @@ jobs:
           xcodebuild -project App/Vatra.xcodeproj -scheme Vatra -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim ARCHS=arm64 -IDEBuildingContinueBuildingAfterErrors=YES CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build-sim.log | grep -E 'error:|warning: unre|BUILD|\*\*' || { tail -60 build-sim.log; exit 1; }
       - name: Capturi
         timeout-minutes: 45
+        env: { SCURT: "${{ inputs.scurt }}" }
         run: scripts/ci-screenshots.sh build/sim capturi
       - name: Publică capturile pe ramura „capturi”
         if: always()
@@ -74,6 +76,7 @@ jobs:
   # aplicațiile reale, jucate singure de la prima pornire până la renaștere, plus sincronizarea cu ceasul
   proba:
     needs: atlas
+    if: ${{ !inputs.scurt }}
     runs-on: macos-26
     timeout-minutes: 150
     env:
@@ -102,7 +105,7 @@ jobs:
         with: { name: proba, path: proba }
   ipa:
     needs: atlas
-    if: ${{ !inputs.doar_proba }}
+    if: ${{ !inputs.doar_proba && !inputs.scurt }}
     runs-on: macos-26
     timeout-minutes: 30
     env:

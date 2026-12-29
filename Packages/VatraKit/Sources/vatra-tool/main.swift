@@ -181,6 +181,17 @@ case "atlas":
 case "shadere":
     // sursele shaderelor de ceas și cazuri cu imaginea pe care trebuie s-o dea fiecare: vezi scripts/check-watch-shaders.mjs
     let dir = URL(fileURLWithPath: args[2]); try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); WatchCheck.write(to: dir)
+case "ritm":
+    // cât costă un cadru de telefon pe procesor, în luptă plină: ritm [zone]
+    for z in args.count > 2 ? args[2].split(separator: ",").map(String.init) : ["galerii", "forja", "inima"] { for q in [Quality.high, .ultra, .swift] {
+        let (s, c) = Demo.scene("lupta", zone: z); c.quality = q; var b = Bot(seed: 3), sim: [Double] = [], up: [Double] = [], fr: [Double] = [], most = 0, fx = 0
+        for _ in 0..<600 {
+            let t0 = Date(); s.step(1.0 / 120, b.input(s, 1.0 / 120)); let ev = s.drainEvents(); let t1 = Date(); c.consume(ev, s); c.update(1.0 / 120, s); let t2 = Date(); let f = c.frame(s, aspect: 2.17); let t3 = Date()
+            sim.append(t1.timeIntervalSince(t0) * 1000); up.append(t2.timeIntervalSince(t1) * 1000); fr.append(t3.timeIntervalSince(t2) * 1000); most = max(most, f.instanceCount); fx = max(fx, f.blended.count + f.additive.count)
+        }
+        func m(_ a: [Double]) -> String { let s = a.sorted(); return String(format: "%.2f/%.2f", s[s.count / 2], s[s.count * 99 / 100]) }
+        print(z, q.name, q.maxScale, "logica", m(sim), "actualizare", m(up), "compunere", m(fr), "ms (mijloc/99%),", most, "obiecte", fx, "vârfuri de efecte")
+    } }
 case "masoara":
     // cât costă imaginile ceasului și cum arată: masoara <folder> <zone>
     func time<T>(_ n: String, _ f: () -> T) -> T { let t = Date(), r = f(); print(n, Int(Date().timeIntervalSince(t) * 1000), "ms"); return r }

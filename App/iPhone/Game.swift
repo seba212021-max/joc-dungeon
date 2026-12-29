@@ -45,6 +45,8 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     /// Ceasul de probă: aplicația de ceas, cu o copie a progresului.
     @Published private(set) var lab: WatchGame?
     @Published var rendererError: String?
+    /// Cadrele pe secundă, când sunt cerute în Setări.
+    @Published var meter: String?
     @Published private(set) var hasSnapshot = false
     private var reborn = false, called = false
     /// Progresul de pe disc e făcut de o versiune mai nouă: jocul merge, dar nu suprascrie nimic.
@@ -388,10 +390,10 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
 
     // MARK: Scene pentru capturi
     private func startDemo(_ name: String, zone: String) {
-        settings.quality = 2
+        settings.quality = UserDefaults.standard.object(forKey: "calitate") == nil ? 3 : UserDefaults.standard.integer(forKey: "calitate") // -calitate 0…3
         let world = name == "arbore" || name.hasPrefix("renastere") ? "tabara" : name == "pauza" ? "lupta" : ["stela", "pietre", "lupta", "viata", "boss", "cufar", "nivel", "vatra", "vindecare", "mecanica"].contains(name) || name.hasPrefix("misiune-") || name.hasPrefix("efect-") || name.hasPrefix("relicva-") ? name : "tabara"
         let (s, c) = Demo.scene(world, zone: zone)
-        sim = s; composer = c; composer.quality = .high
+        sim = s; composer = c; composer.quality = settings.level
         screen = name == "titlu" ? .title : .playing
         if screen == .title { composer.cameraOffset = Self.titleView; for _ in 0..<90 { composer.update(1.0 / 60, sim) } }
         frozen = name != "liber"

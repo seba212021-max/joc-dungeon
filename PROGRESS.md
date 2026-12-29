@@ -40,10 +40,11 @@ Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-t
 Previzualizare: `relicva-<id>:zona`, `echip-<obiect>-<obiect>:zona` = luptă cu acel echipament, `tabara:viata4` = tabăra în a patra viață, `viata:forja` = luptă în a cincea viață.
 
 ## Versiunea de ceas (criteriile din WATCH.md)
-- [ ] C1. WATCH.md, controale cu un deget, tutorial, ceasul de probă de pe iPhone, cu grafica existentă. Apoi oprire: utilizatorul testează
+- [x] C1. WATCH.md, controale cu un deget, tutorial, ceasul de probă de pe iPhone. Build-ul 36 publicat; capturile privite la mărimea reală, pe 46 și 42 mm
 - [ ] C2. Grafica unei zone la calitate finală, apoi optimizarea ei
 - [ ] C3. Restul zonelor, modurile, boșii
 - [ ] C4. Meniuri și vibrații
 - [ ] C5. Finisaj și audit cu subagent
+- [ ] C6. Telefonul: calitatea Ultra, 60 sau 120 de cadre (criteriile N din SPEC.md)
 
 Capturile „înainte” sunt pe ramura `capturi-ceas-inainte`. Scene noi pe ceas: `lectie1`…`lectie5`, `gesturi`, `amintire`, `pauza`, `coroana`, `sfat`, `buton`; pe iPhone, `ceas-<scenă>` deschide aceeași scenă în ceasul de probă.

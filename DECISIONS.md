@@ -90,6 +90,12 @@
 | **Ceasul de probă primește o copie a progresului** și nu scrie nici fișiere, nici evenimente | Testele nu schimbă progresul real |
 | **Pauza e o atingere în colțul din stânga sus** | În dreapta sus e ora sistemului; restul ecranului rămâne liber pentru gesturi |
 | **Al doilea deget e oprit din start** | Apple nu spune ce ceasuri îl raportează; pagina „Gesturi” arată pe loc dacă ceasul tău îl vede |
+| **Ceasul cere 60 de cadre din start**; scad întâi efectele, abia la urmă cadrele | Atât arată ecranul lui Series 10; ținta de 30 din prima cerere a fost ridicată de utilizator |
+| **Imaginile ceasului se desenează la build**, într-un job de CI cu memorie de la o rulare la alta | Pe ceas ar dura zeci de secunde; așa intrarea în luptă rămâne scurtă. Aplicațiile cresc cu câteva zeci de MB |
+| Trei arene pe zonă, nu una la fiecare luptă | Fiecare are fundalul ei pregătit; dușmanii și valurile rămân la întâmplare |
+| **Ultra la 120 folosește mai puține probe** decât la 60, dar urcă singur la toate dacă placa video are loc | Un cadru are jumătate din timp; efectele rămân aceleași, ca imaginea să nu se schimbe la comutare |
+| Telefoanele de clasa iPhone 15 Pro sau mai noi pornesc pe Ultra, 60 | Cine avea Ridicată primește Ultra; restul setărilor se păstrează |
+| Rasterizorul de pe Linux nu desenează Ultra | Previzualizările verifică forma și culorile; Ultra se verifică pe capturile din simulator |
 | Botul de ceas mișcă un deget simulat prin același cititor de gesturi | Probează și recunoașterea, nu doar lupta; are 350 ms reacție și direcții greșite cu până la 20 de grade |
 - Un subagent care nu a scris codul a comparat cele 42 de capturi cu cererea de redesign; cele 20 de observații au fost reparate într-un singur lot.
 - Când bossul acoperă eroul, eroul se desenează în fața lui, pe aceeași rază a camerei. O plasă transparentă pe boss strica silueta bossului și tot nu arăta eroul.
