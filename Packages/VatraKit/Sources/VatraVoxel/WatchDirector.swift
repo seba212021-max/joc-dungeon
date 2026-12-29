@@ -222,7 +222,7 @@ public final class WatchDirector {
         lamps.append(WatchLight.Lamp(h.pos, h: 1.3, radius: 5.2, (rich ? mood.hero * F3(1.3, 0.96, 0.62) : mood.hero) * (h.alive ? f : max(0.25, 1 - Float(h.deadT) * 0.6))))
         var l: [(Float, WatchLight.Lamp)] = []
         for q in flashes { let k = 1 - q.t / q.dur; l.append((3 * q.power, .init(q.p, h: 1, radius: q.r, q.c * (q.power * k * k)))) }
-        for t in sim.telegraphs where !t.peaceful && !t.hitsEnemies { let k = Float(min(1, t.t / max(0.05, t.duration))); l.append((2 + k, .init(t.pos, h: 0.5, radius: 2.4, F3(0.95, 0.14, 0.07) * (0.35 + 0.6 * k)))) }
+        for t in sim.telegraphs where !t.peaceful && !t.hitsEnemies { let k = Float(min(1, t.t / max(0.05, t.duration))); l.append((rich ? 0.3 : 2 + k, .init(t.pos, h: 0.5, radius: 2.4, F3(0.95, 0.14, 0.07) * ((0.35 + 0.6 * k) * (rich ? 0.3 : 1))))) }
         for p in sim.projectiles { l.append((1.6, .init(p.pos, h: 0.7, radius: 2, (p.hostile ? F3(1, 0.4, 0.2) : elementColor(p.element)) * 0.55))) }
         for z in sim.zones { l.append((1.4, .init(z.pos, h: 0.5, radius: Float(z.radius) * 1.8 + 0.6, zoneColor(z.kind) * 0.6 * Float(min(1, z.life * 2))))) }
         for w in sim.wisps { l.append((1.3, .init(w.pos, h: 1, radius: 3, F3(1, 0.75, 0.4) * 0.5))) }
@@ -266,7 +266,10 @@ public final class WatchDirector {
             let k = Float(min(1, t.t / max(0.05, t.duration))), mine = t.hitsEnemies, a: Float = (t.harmless && !mine ? 0.7 : 1) * min(1, Float(t.t) * 8), p = plane(t.pos)
             let c = mine ? F3(0.36, 0.86, 1) : t.peaceful ? F3(1, 0.62, 0.15) : t.wild ? F3(1, 0.42, 0.04) : t.harmless ? F3(1, 0.36, 0.08) : F3(1, 0.2, 0.13)
             switch t.shape {
-            case .circle(let r): fx(.circle, p, 16, c, a, F4(k, 0, 0, Float(r)), WFX.disc(Float(r)), add: false)
+            case .circle(let r):
+                // conturul închis de dedesubt îl scoate în evidență și pe o podea roșie sau portocalie
+                if !mine, !t.peaceful, !t.harmless || t.wild { let q = Float(r) + 0.07; fx(.ring, p, 15.8, F3(0.06, 0, 0.02), 0.75 * a, F4(min(1, 0.26 / q), 4, 0, q), WFX.disc(q), add: false) }
+                fx(.circle, p, 16, c, a, F4(k, 0, 0, Float(r)), WFX.disc(Float(r)), add: false)
             case .cone(let r, let w): fx(.cone, p, 16, c, a, F4(k, Float(w) / 2, Float(t.angle), Float(r)), WFX.cone(r, t.angle, w), add: false)
             case .rect(let l, let w): fx(.rect, p, 16, c, a, F4(k, Float(w), Float(t.angle), Float(l)), WFX.rect(l, w, t.angle), add: false)
             }

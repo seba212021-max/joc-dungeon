@@ -152,6 +152,18 @@ După 30 de secunde line încearcă iar treapta de sus, tot mai rar dacă nu ți
 
 Memoria cadrelor (`CelCache`) nu are o limită fixă: ia două cincimi din cât mai dă sistemul (`os_proc_available_memory`), între 28 și 110 MB, iar la un semn de lipsă se strânge pe loc. `vatra-tool proba-ceas <imagini> [MB] [încetinire]` joacă toate zonele cu botul și spune memoria, citirile de pe disc și timpul de procesor pe cadru.
 
+Rezultatul probei (11 zone, arenă și duel, ambele moduri; timpii de procesor înmulțiți cu 4, fiindcă un procesor de ceas e mai lent):
+
+| Ce | Măsurat |
+|---|---|
+| Cadrele personajelor în memorie, limită 60 MB | 50–64 MB (ce se vede acum nu se aruncă, deci poate trece puțin) |
+| Același joc cu limita coborâtă la 28 MB | 29–33 MB, cu de 1,3–2,4 ori mai multe citiri de pe disc |
+| Cadre de joc în care o imagine lipsea și s-a citit pe loc | 0,3–3,4 % în arene și 1,3–5,6 % în dueluri |
+| Logica și regizorul, pe cadru | 0,1–0,4 ms, cel mai greu cadru 1,3 ms |
+| Costul grafic al unui cadru Calitate față de Performanță (WebGL) | de 2–2,3 ori, la jumătate din cadre |
+
+Proba nu cuprinde SpriteKit, placa grafică a ceasului și încălzirea.
+
 Simulatorul nu poate confirma fps, baterie sau căldură; „Arată FPS” și Opțiuni → Diagnostic le arată pe ceasul real.
 
 ## 8. Criterii de acceptare

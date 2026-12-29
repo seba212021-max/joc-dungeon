@@ -46,5 +46,6 @@ Previzualizare: `relicva-<id>:zona`, `echip-<obiect>-<obiect>:zona` = luptă cu 
 - [ ] C4. Meniuri și vibrații
 - [ ] C5. Finisaj și audit cu subagent
 - [ ] C6. Telefonul: calitatea Ultra, 60 sau 120 de cadre (criteriile N din SPEC.md)
+- [ ] C7. Performanță (60), Calitate (30), Economie și „Arată FPS” pe ceas: cod, teste și proba de memorie și procesor gata; rămân capturile din CI. Scene de captură: `cal-<scenă>` = aceeași scenă în Calitate
 
 Capturile „înainte” sunt pe ramura `capturi-ceas-inainte`. Scene noi pe ceas: `lectie1`…`lectie5`, `gesturi`, `amintire`, `pauza`, `coroana`, `sfat`, `buton`, `deget` (pata de mărimea degetului), `lupta-<zonă>`, `boss-<zonă>`, `etaj`, câte una pentru fiecare pagină și mod (lista e în `scripts/ci-screenshots.sh`); pe iPhone, `ceas-<scenă>` deschide aceeași scenă în ceasul de probă.
