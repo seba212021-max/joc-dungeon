@@ -33,7 +33,7 @@ if pas 1; then
 # 1. progresul vechi: fișierul scris de o versiune dinaintea redesignului
 D="$(box "$P" $ID)/Library/Application Support/Vatra"; mkdir -p "$D"; cp Packages/VatraKit/Tests/VatraCoreTests/Fixtures/salvare-1d4a8bd.dat "$D/vatra.json"
 run "$P" $ID verifica && finish "$P" $ID verifica 120
-grep -q 'nivel 7, .*monede 322, obiecte 23, .*versiune 5' "$OUT/verifica.txt" && say "progresul vechi s-a deschis întreg" || bad "progresul vechi nu s-a deschis întreg"
+grep -q 'nivel 7, .*monede 322, obiecte 23, .*versiune 6' "$OUT/verifica.txt" && say "progresul vechi s-a deschis întreg" || bad "progresul vechi nu s-a deschis întreg"
 mv "$OUT/verifica.txt" "$OUT/salvare-veche.txt"
 fi; if pas 2; then
 # 2. atingeri adevărate, pe o instalare nouă

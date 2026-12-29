@@ -72,10 +72,10 @@ final class ArenaArt: @unchecked Sendable {
     /// Puncte pe unitate de lume: un pixel de imagine cade pe un pixel de ecran.
     static let points = CGFloat(Stage.scale) / 2
     let info: Stage.Info, scene: SKTexture, relief: SKTexture, pieces: [SKTexture], tide: SKTexture?, hero: String, bytes: Int
-    init(_ m: MissionConfig, _ l: Loadout, mode: SimMode = .arena) {
+    init(_ m: MissionConfig, _ l: Loadout, mode: SimMode = .arena, boss: String? = nil) {
         let s = GameSim(mode: mode, mission: m, loadout: l, tuning: .watch()), d = GameData.shared
-        var foes = mode == .lesson ? Array(Set(d.lesson.waves.joined())) : Array(m.enemies().keys)
-        foes += foes.compactMap { d.enemy($0)?.summon }; if m.isBossFloor || !s.enemies.filter({ $0.boss != nil }).isEmpty { let b = d.boss(d.zone(m.zone).boss); foes += b.phases.indices.map { Sheet.boss(b.id, $0) } }
+        var foes = mode == .lesson ? Array(Set(d.lesson.waves.joined())) : Array(m.enemies().keys) + d.outings.simple
+        foes += foes.compactMap { d.enemy($0)?.summon }; if let b = d.boss(boss ?? (m.isBossFloor ? d.zone(m.zone).boss : "")) { foes += b.phases.indices.map { Sheet.boss(b.id, $0) } }
         hero = ArenaSheets.hero(l); let names = foes + [WatchObjects.file, hero]
         ArenaSheets.shared.keep(only: names)
         nonisolated(unsafe) var st: Stage?

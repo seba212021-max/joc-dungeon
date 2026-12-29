@@ -142,8 +142,11 @@ extension GameSim {
     /// Etajul următor, cu eroul așa cum este acum.
     public func descend() -> GameSim {
         let m = MissionConfig.depth(mission.floor + 1, seed: mission.seed, rebirth: mission.rebirth, data), s = GameSim(mode: mode, mission: m, loadout: loadout, tuning: tuning, data: data)
-        s.hero.hp = max(hero.hp, 1); s.hero.essence = hero.essence; s.hero.arrows = max(hero.arrows, 0); s.hero.potionCD = hero.potionCD; s.hero.relicCD = hero.relicCD; s.hero.light = 1
-        s.lives = lives; s.ownedRelics = ownedRelics; s.knownCombos = knownCombos; s.knownSecrets = knownSecrets; s.track.dryFloors = track.dryFloors; s.earned = earned; s.kills = kills; s.earlier = earlier + time
-        return s
+        s.carry(from: self); return s
+    }
+    /// Eroul vine din lupta dinainte: viața, relicvele și prada rămân.
+    func carry(from o: GameSim) {
+        hero.hp = max(o.hero.hp, 1); hero.essence = o.hero.essence; hero.arrows = max(o.hero.arrows, 0); hero.potionCD = o.hero.potionCD; hero.relicCD = o.hero.relicCD; hero.light = 1
+        lives = o.lives; ownedRelics = o.ownedRelics; knownCombos = o.knownCombos; knownSecrets = o.knownSecrets; track.dryFloors = o.track.dryFloors; earned = o.earned; kills = o.kills; earlier = o.earlier + o.time
     }
 }

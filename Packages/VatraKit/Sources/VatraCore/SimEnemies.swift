@@ -163,7 +163,7 @@ extension GameSim {
     /// Pe ceas, cel mult câțiva dușmani pregătesc un atac în același timp.
     private func mayStrike(_ i: Int) -> Bool {
         guard tuning.maxWindups > 0 else { return true }
-        var n = 0; for k in enemies.indices where k != i && enemies[k].alive && enemies[k].state == .windup && !enemies[k].def.behavior.still { n += 1 }
+        var n = 0; for k in enemies.indices where k != i && enemies[k].alive && (enemies[k].state == .windup && !enemies[k].def.behavior.still || enemies[k].boss != nil) { n += 1 } // bossul nu așteaptă, deci are mereu un loc
         return n < tuning.maxWindups
     }
     func weakness(_ i: Int) -> Double { enemies[i].weakT > 0 ? 1 - enemies[i].weak : 1 }
@@ -177,7 +177,7 @@ extension GameSim {
             if dist < reach && ready && los { windup(i, .cone(radius: reach + 0.45, angle: 1.5), at: enemies[i].pos, angle: ang) }
             else if dist > reach * 0.75 { moveEnemy(i, path, dt) } else { enemies[i].vel = .zero; face(i, ang, dt * 8) }
         case .bomber:
-            if dist < d.range && los { windup(i, .circle(d.area ?? 2), at: enemies[i].pos, angle: ang, element: .poison, harmless: true) } else { moveEnemy(i, path, dt) }
+            if dist < d.range && los && mayStrike(i) { windup(i, .circle(d.area ?? 2), at: enemies[i].pos, angle: ang, element: .poison, harmless: true) } else { moveEnemy(i, path, dt) }
         case .brute:
             if dist < reach && ready && los { windup(i, .circle(d.area ?? 2), at: enemies[i].pos + to.normalized * min(dist, 1.1), angle: ang) } else if dist > 1.2 { moveEnemy(i, path, dt) } else { enemies[i].vel = .zero }
         case .archer, .shaman, .caster, .summoner, .mortar, .hooker, .trapper:

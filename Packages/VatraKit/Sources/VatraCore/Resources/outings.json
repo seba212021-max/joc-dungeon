@@ -1,0 +1,21 @@
+{
+  "gates": {
+    "arena": {"wins": 0, "zones": 0},
+    "expeditie": {"wins": 2, "zones": 1},
+    "duel": {"wins": 4, "zones": 1},
+    "zi": {"wins": 5, "zones": 2},
+    "adanc": {"wins": 8, "zones": 3}
+  },
+  "rooms": {
+    "lupta": {"waves": [3, 4, 4], "elites": 0, "coins": 0, "heal": 0, "item": 0, "weight": 2},
+    "elita": {"waves": [3, 3, 4], "elites": 2, "coins": 0, "heal": 0, "item": 1, "weight": 2},
+    "comoara": {"waves": [4, 4, 3], "elites": 0, "coins": 60, "heal": 0, "item": 0.25, "weight": 2},
+    "vatra": {"waves": [3, 3], "elites": 0, "coins": 0, "heal": 0.5, "item": 0, "weight": 2},
+    "boss": {"waves": [], "elites": 0, "coins": 40, "heal": 0, "item": 1, "weight": 0}
+  },
+  "roomsBeforeBoss": 3,
+  "firstFights": 3, "firstWaves": [[1, 2, 2], [2, 2, 3], [2, 3, 3]], "simple": ["muced", "licurig", "pandar", "mazga"],
+  "easeAfter": 2, "easeHP": 0.75, "easeDamage": 0.6,
+  "dailyRisks": ["greu", "colti", "scuturi", "sticla", "seceta", "umbre", "graba", "farainimi"], "dailyCoins": 120, "dailyXP": 150,
+  "bossHP": 1.15, "depthWaves": [3, 4]
+}

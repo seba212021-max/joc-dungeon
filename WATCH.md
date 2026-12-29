@@ -73,11 +73,20 @@ Se deschid pe rând: Arena → Expediția → Duelul → Provocarea zilei → Ad
 |---|---|---|
 | Arenă rapidă | 60–90 s | valuri scurte |
 | Expediție | 3–5 min | 3–4 camere mici și boss; între camere alegi din 2 căi, cu o atingere |
-| Duel | 1–3 min | orice boss întâlnit, cu atacuri adaptate |
+| Duel | 1–3 min | bossul fiecărei zone deschise, cu atacuri adaptate |
 | Adâncul fără Sfârșit | etaje de ~40 s | boss la fiecare 10 |
-| Provocarea zilei | 1–2 min | generată pe ceas din dată; ratată, nu pierzi nimic |
+| Provocarea zilei | 1–2 min | generată pe ceas din dată, cu un risc; ratată, nu pierzi nimic și o poți încerca iar |
 
-Când lași mâna jos, lupta se oprește și se salvează. La revenire continuă din același loc, după o numărătoare de 2 secunde.
+Când lași mâna jos, lupta se oprește și se salvează. La revenire continuă din același loc, după o numărătoare de 2 secunde. Dacă aplicația a fost închisă între timp, meniul arată „Continuă”: aceeași cameră, același val, aceeași viață și aceeași pradă.
+
+Când se deschid (`outings.json`): după un număr de victorii pe ceas sau de zone terminate pe telefon. Meniul arată și următorul mod încuiat, cu victoriile rămase.
+
+Ușile expediției: **Pândă** (luptă scurtă), **Elită** (un obiect sigur), **Comoară** (multe monede), **Vatră** (te vindecă). Ultima ușă e mereu bossul.
+
+## 6b. Meniuri
+Șase pagini întregi, răsfoite cu coroana sau cu o glisare pe verticală: **Luptă** (modul și butonul mare), **Erou**, **Echipament**, **Provocare** (zona, dificultatea, amenințarea), **Opțiuni** (două pagini). Un pas de coroană din greșeală nu schimbă pagina; e nevoie de doi. De la deschidere la luptă: o atingere.
+
+Din Echipament se deschide un singur obiect mare: săgețile sau coroana trec la următorul, o atingere îl echipează, alta îl întărește sau îi pune rune. „Echipează ce e mai bun” le face pe toate.
 
 ### Adaptări față de telefon
 | Pe telefon | Pe ceas | De ce |
@@ -85,6 +94,8 @@ Când lași mâna jos, lupta se oprește și se salvează. La revenire continuă
 | Rostogolire, atac, arc, poțiune, 3 relicve pe butoane | 3 gesturi; atacul, arcul și poțiunea sunt automate | un deget |
 | Grupuri mari | cel mult 4 inamici | ecran și lizibilitate |
 | Renașterea | se vede, dar se confirmă pe telefon | telefonul deține salvarea |
+| Misiuni de apărare, escortă, pradă și altele | camerele expediției: Pândă, Elită, Comoară, Vatră | o hartă mare și un însoțitor nu încap pe ecran |
+| Reciclare, negustor, arborele de Cenușă | cufărul de pe pagina Erou; restul pe telefon | liste lungi |
 
 ## 7. Grafica și bugetul (Series 10)
 Un pixel de imagine cade pe un pixel de ecran: 416×496, nativ. Jocul cere 60 de cadre pe secundă, cât arată ecranul.

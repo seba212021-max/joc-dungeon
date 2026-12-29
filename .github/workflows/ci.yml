@@ -24,10 +24,9 @@ jobs:
         working-directory: Packages/VatraKit
   # imaginile ceasului, desenate de motorul voxel; se refac doar când se schimbă motorul sau datele
   atlas:
-    runs-on: macos-26
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
     timeout-minutes: 40
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4

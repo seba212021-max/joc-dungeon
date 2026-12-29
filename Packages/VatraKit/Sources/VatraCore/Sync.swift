@@ -8,6 +8,14 @@ public enum SyncAction: Codable, Equatable, Sendable {
     case arena(won: Bool, kills: Int)
     /// Cel mai adânc etaj atins în Adâncul fără Sfârșit.
     case depth(Int)
+    /// Toate cele trei locuri de relicve, cum au rămas după alegere.
+    case relics([String?], at: Double)
+    /// O treaptă de întărire, cu prețul plătit pe ceas.
+    case upgrade(itemID: String, cost: Int)
+    /// O treaptă pusă într-o rună.
+    case rune(itemID: String, slot: Int, rune: String)
+    /// Obiectul de care are nevoie acțiunea ca să poată fi aplicată.
+    var needs: String? { switch self { case .equip(let id, _), .upgrade(let id, _), .rune(let id, _, _): id; default: nil } }
 }
 
 /// Eveniment cu ID unic: dispozitiv + număr de ordine.
@@ -36,6 +44,11 @@ public extension SaveGame {
         case .equip(let id, let at): equip(id, at: at)
         case .arena(let won, let k): if won { arenaWins += 1 }; kills += k
         case .depth(let n): depthRecord = max(depthRecord, n)
+        case .relics(let r, let at): setRelics(r, at: at)
+        case .upgrade(let id, let cost):
+            // treptele se adună, ca ordinea să nu conteze; un obiect reciclat între timp nu costă nimic
+            if let k = inventory.firstIndex(where: { $0.id == id }) { coins -= max(0, cost); inventory[k].power += 1; if let f = inventory[k].full, inventory[k].power >= f { inventory[k].full = nil } }
+        case .rune(let id, let slot, let rune): placeRune(item: id, slot: slot, rune: rune)
         }
         marks[e.device, default: SyncMark()].insert(e.seq)
         return true
@@ -45,10 +58,10 @@ public extension SaveGame {
     /// Aplică un lot de la ceas. Întoarce câte evenimente au fost noi.
     @discardableResult
     mutating func apply(batch: [SyncEvent]) -> Int {
-        // echipările vin după obiecte, ca o ordine greșită să nu piardă alegerea
+        // ce schimbă un obiect vine după obiecte, ca o ordine greșită să nu piardă alegerea
         var n = 0
-        for e in batch { if case .equip = e.action { continue }; if apply(e) { n += 1 } }
-        for e in batch { if case .equip(let id, _) = e.action { if item(id) == nil && !hasApplied(e) && !isOldLife(e) && recentlyMissing(id) { continue }; if apply(e) { n += 1 } } }
+        for e in batch where e.action.needs == nil { if apply(e) { n += 1 } }
+        for e in batch { if let id = e.action.needs { if item(id) == nil && !hasApplied(e) && !isOldLife(e) && recentlyMissing(id) { continue }; if apply(e) { n += 1 } } }
         if n > 0 { revision += 1 }
         return n
     }
@@ -98,7 +111,7 @@ public struct WatchState: Codable, Equatable, Sendable {
         // Rămâne același eveniment, dar golit, ca telefonul să îl poată bifa.
         var known = Set(s.inventory.map(\.id))
         for e in pending { switch e.action { case .reward(.item(let i)), .purchase(_, let i): known.insert(i.id); default: break } }
-        for k in pending.indices { if case .equip(let id, _) = pending[k].action, !known.contains(id) { pending[k].action = .equip(itemID: "", at: 0) } }
+        for k in pending.indices { if let id = pending[k].action.needs, !known.contains(id) { pending[k].action = .equip(itemID: "", at: 0) } }
         // dacă ceasul a fost restaurat dintr-o copie veche, numerotarea continuă după ce știe telefonul
         if let m = s.marks[device] { nextSeq = max(nextSeq, m.upTo + 1, (m.extra.max() ?? 0) + 1) }
         return true

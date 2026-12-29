@@ -145,7 +145,7 @@ final class RebirthTests: XCTestCase {
     func testMigrationFromV4() throws {
         let j = #"{"version":4,"xp":9000,"coins":55,"bestPower":17,"relics":["corn","ochi"],"completed":{"bolta-scanteie-2":1,"galerii-flacara-1":3},"inventory":[{"i":"a","d":"barda","r":"unic","p":17,"s":[],"n":false}],"equipped":{"melee":"a"},"marks":{"c":{"upTo":9,"extra":[]}}}"#
         let s = try Migration.decode(Data(j.utf8))
-        XCTAssertEqual(s.version, 5); XCTAssertEqual(s.xp, Migration.rescaledXP(9000)); XCTAssertEqual(s.coins, 55); XCTAssertEqual(s.bestPower, 17); XCTAssertEqual(s.relics, ["corn", "ochi"]); XCTAssertEqual(s.item("a")?.power, 17); XCTAssertNil(s.item("a")?.full)
+        XCTAssertEqual(s.version, SaveGame.currentVersion); XCTAssertEqual(s.xp, Migration.rescaledXP(9000)); XCTAssertEqual(s.coins, 55); XCTAssertEqual(s.bestPower, 17); XCTAssertEqual(s.relics, ["corn", "ochi"]); XCTAssertEqual(s.item("a")?.power, 17); XCTAssertNil(s.item("a")?.full)
         XCTAssertEqual(s.rebirths, 0); XCTAssertEqual(s.ashEarned, 0); XCTAssertEqual(s.everCleared, ["bolta", "galerii"]); XCTAssertEqual(s.codex, ["barda!unic"]); XCTAssertEqual(s.marks["c"]?.upTo, 9)
         XCTAssertTrue(s.isUnlocked(zone: "galerii", difficulty: "flacara")); XCTAssertFalse(s.isUnlocked(zone: "galerii", difficulty: "infern"))
     }

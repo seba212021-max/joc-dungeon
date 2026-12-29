@@ -28,6 +28,7 @@ struct ArenaView: View {
                 if game.options.bigButton, l == nil, let id = game.relicID { corner(big(id, h), left ? .bottomLeading : .bottomTrailing, 5) }
                 if game.crownShown, let id = game.relicID { CrownPick(id: id).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: crownLeft ? .leading : .trailing).padding(.bottom, g.size.height * 0.44).allowsHitTesting(false) }
                 if game.countdown > 0 { CarvedTitle("\(game.countdown)", 64).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.35)) }
+                if game.fingerSpot { Ellipse().fill(Color(red: 0.78, green: 0.58, blue: 0.48)).frame(width: 74, height: 88).position(x: w * 0.6, y: g.size.height * 0.78) }
                 if game.leaving { PauseCard(lesson: l != nil) }
             }
         }
@@ -50,7 +51,10 @@ struct ArenaView: View {
         } else {
             HStack(spacing: 6) {
                 Symbol("pauza", 15).frame(width: 26, height: 26).background(ArtFrame(.stone)).accessibilityElement().accessibilityLabel("Pauză").accessibilityAddTraits(.isButton).accessibilityAction { game.pause() }
-                HStack(spacing: 4) { ForEach(0..<h.waves, id: \.self) { k in Rectangle().fill(k < h.wave ? Color.ember : .black.opacity(0.6)).frame(width: 7, height: 7).overlay(Rectangle().stroke(k < h.wave ? Color.gold : .white.opacity(0.4), lineWidth: 1)).rotationEffect(.degrees(45)) } }.accessibilityElement().accessibilityLabel("Valul \(h.wave) din \(h.waves)")
+                if let b = h.boss {
+                    // viața bossului, în locul valurilor
+                    HStack(spacing: 4) { Symbol("craniu", 18); GeometryReader { r in ZStack(alignment: .leading) { Capsule().fill(.black.opacity(0.75)); Capsule().fill(Color.blood).frame(width: max(0, r.size.width - 3) * b).padding(1.5) } }.frame(width: w * 0.24, height: 8) }.accessibilityElement().accessibilityLabel("Bossul").accessibilityValue("\(Int((b * 100).rounded())) la sută")
+                } else { HStack(spacing: 4) { ForEach(0..<h.waves, id: \.self) { k in Rectangle().fill(k < h.wave ? Color.ember : .black.opacity(0.6)).frame(width: 7, height: 7).overlay(Rectangle().stroke(k < h.wave ? Color.gold : .white.opacity(0.4), lineWidth: 1)).rotationEffect(.degrees(45)) } }.accessibilityElement().accessibilityLabel("Valul \(h.wave) din \(h.waves)") }
             }
         }
     }

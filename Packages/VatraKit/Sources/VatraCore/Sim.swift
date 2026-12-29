@@ -11,6 +11,8 @@ public final class GameSim {
     public internal(set) var time = 0.0, lives: Int, kills = 0, outcome = Outcome.running, hearthsLit = 0
     public internal(set) var bossID: Int?, bossActive = false, nearby: Prop?, hearthGuarded = false
     public internal(set) var tutorial = TutorialStep.move, wave = 0
+    /// Regulile arenei de pe ceas.
+    public let brief: ArenaBrief
     /// Tutorialul de pe ceas.
     public internal(set) var lesson: Lesson?
     var focusID: Int?
@@ -38,8 +40,9 @@ public final class GameSim {
     let growth: Double // scara inamicilor la puterea misiunii
     let diff: DifficultyDef
 
-    public init(mode: SimMode, mission: MissionConfig, loadout: Loadout, tuning: SimTuning = SimTuning(), campChest: Bool = false, dungeon: Dungeon? = nil, lesson: LessonStep = .move, data: GameData = .shared) {
-        self.data = data; self.mode = mode; self.mission = mission; self.loadout = loadout; self.tuning = tuning
+    public init(mode: SimMode, mission: MissionConfig, loadout: Loadout, tuning: SimTuning = SimTuning(), campChest: Bool = false, dungeon: Dungeon? = nil, lesson: LessonStep = .move, brief: ArenaBrief? = nil, data: GameData = .shared) {
+        self.data = data; self.mode = mode; self.mission = mission; self.loadout = loadout; let b = brief ?? ArenaBrief(for: mission, data); self.brief = b
+        var t = tuning; if mode == .arena, b.easy { t.enemyHP *= data.outings.easeHP; t.enemyDamage *= data.outings.easeDamage }; self.tuning = t
         stats = HeroStats(loadout, data); diff = data.difficulty(mission.difficulty)
         growth = Formula.powerScale(mission.power(data), data)
         rng = SeededRNG(seed: mission.seed ^ 0xA5A5); loot = LootRoller(mission: mission, luck: stats.all[.luck] ?? 0, mythic: stats.all[.mythicLuck] ?? 0, seed: mission.seed ^ 0x10_07)
@@ -66,6 +69,7 @@ public final class GameSim {
             default: addProp(o)
             }
         }
+        if mode == .arena { wave = b.fromWave }
         if mode == .lesson { startLesson(lesson) } else { setupMission() }
     }
     /// Însemnat pentru vânătoare: mai rezistent și cu două firi.

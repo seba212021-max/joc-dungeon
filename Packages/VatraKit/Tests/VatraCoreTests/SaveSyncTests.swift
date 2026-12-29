@@ -64,6 +64,10 @@ final class SaveTests: XCTestCase {
         s.apply(Reward.item(Item(id: "b", def: "arc", rarity: .rar, power: 9))); XCTAssertEqual(s.upgradeCap, 10)
     }
     /// O salvare făcută de o versiune mai nouă nu e tratată ca stricată și nu se înlocuiește cu copia veche.
+    func testMigrationFromV5() throws {
+        let want = full(); var o = try JSONSerialization.jsonObject(with: JSONEncoder().encode(want)) as! [String: Any]; o["version"] = 5; o["relicsAt"] = nil
+        let s = try Migration.decode(JSONSerialization.data(withJSONObject: o)); XCTAssertEqual(s.version, 6); XCTAssertEqual(s.relicSlots, want.relicSlots); XCTAssertEqual(s.coins, want.coins); XCTAssertEqual(s.inventory, want.inventory)
+    }
     func testNewerFileOpensReadOnly() throws {
         let st = SaveStore(directory: dir); var s = full(); try st.write(s); s.version = 99; try st.write(s)
         XCTAssertTrue(st.open().readOnly); XCTAssertThrowsError(try st.load())
@@ -162,6 +166,37 @@ final class SyncTests: XCTestCase {
         w.record(.purchase(cost: 90, item: item("w"))); p.coins -= 80; p.inventory.append(item("p")); p.revision += 1
         p.apply(batch: w.pending); w.receive(p)
         XCTAssertNotNil(p.item("w")); XCTAssertNotNil(p.item("p")); XCTAssertEqual(p.coins, -70, "datoria se acoperă din câștigurile următoare")
+    }
+    /// S2: relicva, întărirea și runa puse pe ceas ajung o singură dată, în orice ordine, și offline, și dublate.
+    func testNewWatchActionsInAnyOrder() {
+        var phone = SaveGame(); phone.xp = Formula.totalXP(toReach: 6); phone.coins = 900; phone.bestPower = 6; phone.relics = ["corn", "samanta", "inima"]
+        let i = Item(id: "nou", def: "sabia", rarity: .rar, power: 3, slots: [RuneSlot(options: ["precizie", "graba"])])
+        var w = WatchState(device: "c"); w.base = phone
+        w.record(.reward(.item(i))); w.record(.equip(itemID: "nou", at: 50)); w.record(.upgrade(itemID: "nou", cost: 40)); w.record(.upgrade(itemID: "nou", cost: 60))
+        w.record(.rune(itemID: "nou", slot: 0, rune: "graba")); w.record(.rune(itemID: "nou", slot: 0, rune: "graba")); w.record(.relics(["inima", "corn", nil], at: 10)); w.record(.relics(["samanta", "corn", "inima"], at: 11))
+        let want = w.view; XCTAssertEqual(want.item("nou")?.power, 5); XCTAssertEqual(want.item("nou")?.slots[0].tier, 2); XCTAssertEqual(want.coins, 800); XCTAssertEqual(want.relicSlots, ["samanta", "corn", "inima"])
+        var g = SeededRNG(seed: 4)
+        for _ in 0..<200 {
+            var p = phone; let e = g.shuffled(w.pending + w.pending.prefix(5)); var k = 0
+            while k < e.count { let n = 1 + g.int(3); p.apply(batch: Array(e[k..<min(e.count, k + n)])); k += n }
+            p.apply(batch: w.pending) // ceasul retrimite ce nu i s-a confirmat
+            XCTAssertEqual(p.coins, want.coins); XCTAssertEqual(p.item("nou"), want.item("nou")); XCTAssertEqual(p.relicSlots, want.relicSlots); XCTAssertEqual(p.equipped[.melee], "nou")
+            var x = w; XCTAssertTrue(x.receive(p)); XCTAssertTrue(x.pending.isEmpty)
+        }
+    }
+    /// Conflictele: alegere mai nouă pe telefon, obiect reciclat, renaștere între timp.
+    func testNewWatchActionsInConflict() {
+        var phone = SaveGame(); phone.coins = 500; phone.bestPower = 6; phone.relics = ["corn", "samanta"]; phone.inventory.append(Item(id: "x", def: "sabia", rarity: .rar, power: 3, slots: [RuneSlot(options: ["precizie", "graba"])]))
+        var w = WatchState(device: "c"); w.base = phone; w.record(.relics([nil, nil, "corn"], at: 5)); w.record(.upgrade(itemID: "x", cost: 40)); w.record(.rune(itemID: "x", slot: 0, rune: "graba"))
+        var a = phone; a.setRelic("samanta", slot: 1); a.recycle("x"); let c = a.coins; a.apply(batch: w.pending)
+        XCTAssertEqual(a.relicSlots, ["corn", "samanta", nil]); XCTAssertEqual(a.coins, c); XCTAssertNil(a.item("x")); var x = w; x.receive(a); XCTAssertTrue(x.pending.isEmpty)
+        // renaștere pe telefon: treapta plătită se păstrează în puterea adormită, monedele vieții noi rămân neatinse
+        var r = phone; r.rebirths = 1; r.inventory = r.inventory.map { r.dormant($0, best: 1) }; let coins = r.coins; r.apply(batch: w.pending)
+        XCTAssertEqual(r.coins, coins); XCTAssertEqual(r.item("x")?.full, 4); XCTAssertEqual(r.item("x")?.slots[0].tier, 0); XCTAssertEqual(r.apply(batch: w.pending), 0)
+    }
+    func testBestGear() {
+        var s = SaveGame(); XCTAssertTrue(s.better.isEmpty); s.inventory.append(Item(id: "a", def: "arc", rarity: .rar, power: 4)); s.inventory.append(Item(id: "b", def: "arc", rarity: .comun, power: 4)); XCTAssertEqual(s.better.map(\.id), ["a"])
+        s.equip("a"); XCTAssertTrue(s.better.isEmpty)
     }
     func testEquipIsLastWriterWinsAndWaitsForItsItem() {
         var p = SaveGame(); let d = "c"

@@ -31,9 +31,9 @@ import VatraCore
         let t = Date(); while Date().timeIntervalSince(t) < limit { if f() { return true }; await wait(0.2) }; return f()
     }
     @discardableResult private func arena(floors: Int = 0) async -> Bool {
-        let t = Date(), name = game.deep ? "adânc" : "\(game.zone) \(game.difficulty) \(game.threat)"; game.startArena()
+        let t = Date(), name = "\(game.mode.name) \(game.zone) \(game.difficulty) \(game.threat)"; if game.outing != nil { game.forget() }; game.startArena()
         guard await until(120, { self.game.screen == .arena }) else { log("EROARE arena \(name) nu a pornit"); return false }
-        let ended = await until(300) { self.game.screen == .result || (floors > 0 && (self.game.scene?.sim.mission.floor ?? 0) > floors) }
+        let ended = await until(300) { if self.game.screen == .doors { self.game.choose(Int.random(in: 0...1)) }; return self.game.screen == .result || (floors > 0 && (self.game.scene?.sim.mission.floor ?? 0) > floors) }
         if !ended { log("EROARE arena \(name) neterminată, val \(game.scene?.sim.wave ?? 0)") }
         if game.screen != .result { game.abandon(); _ = await until(10) { self.game.screen == .result } }
         await wait(1); let r = game.result
@@ -45,9 +45,18 @@ import VatraCore
         await lessons(); log("margini \(game.insets)")
         game.useForTest(DemoSave.make("renastere")); state("salvare avansată"); var lost = 0
         for z in game.openZones { game.zone = z; game.chosen = "scanteie"; game.threat = 1; if await !arena() { lost += 1 } }
-        game.deep = true; if await !arena(floors: 6) { lost += 1 }; game.deep = false
-        if lost > 5 { log("EROARE \(lost) arene pierdute") }
+        for (m, z) in [(WatchMode.expeditie, "cisterne"), (.duel, "galerii"), (.zi, "galerii"), (.adanc, "galerii")] { game.zone = z; game.mode = m; if await !arena(floors: 6) { lost += 1 } }
+        await comeback(); game.mode = .arena
+        if lost > 6 { log("EROARE \(lost) arene pierdute") }
         shop(); state("după arene")
+    }
+    /// Aplicația închisă în mijlocul expediției: la redeschidere ieșirea e acolo, cu aceeași cameră și aceeași viață.
+    private func comeback() async {
+        game.mode = .expeditie; game.startArena(); _ = await until(60) { self.game.screen == .arena && (self.game.scene?.sim.time ?? 0) > 6 }
+        game.sleep(); let a = game.outing, hp = game.scene.map { $0.sim.hero.hp / $0.sim.stats.maxHP } ?? 0
+        let b = UserDefaults.standard.data(forKey: "iesire").flatMap { try? JSONDecoder().decode(Outing.self, from: $0) }
+        if a == nil || a != b || abs((a?.health ?? 0) - max(0.05, hp)) > 0.02 { log("EROARE ieșirea nu s-a păstrat") } else { log("ieșire păstrată: camera \(a!.room + 1), viața \(Int(a!.health * 100))%") }
+        game.wake(); game.pause(); game.abandon(); _ = await until(10) { self.game.screen == .result }; game.screen = .menu
     }
     /// Tutorialul: întrerupt la mijloc, reluat de la aceeași lecție, dus până la capăt; apoi sărit.
     private func lessons() async {
@@ -63,6 +72,9 @@ import VatraCore
         let c = game.view.coins, n = game.view.inventory.count
         if c >= game.chestPrice { game.buyChest(); if game.view.inventory.count != n + 1 || game.view.coins != c - game.chestPrice { log("EROARE cufărul nu a ajuns în inventar") } }
         if let i = game.view.inventory.last { game.equip(i); if !game.view.isEquipped(i) { log("EROARE obiectul nu s-a echipat") } }
+        let b = game.view.better; game.equip(b); if !game.view.better.isEmpty { log("EROARE nu poartă ce e mai bun") }
+        let i = game.view.loadout.armor; if game.view.canUpgrade(i) { game.upgrade(i); if game.view.item(i.id)?.power != i.power + 1 { log("EROARE întărirea nu s-a făcut") } }
+        if let id = game.view.relics.sorted().last { game.setRelic(id, slot: 2); if game.view.relicSlots[2] != id { log("EROARE relicva nu s-a pus") } }
     }
     private func linked() async {
         if await !until(300, { self.game.fromPhone }) { log("EROARE progresul nu a venit de la telefon"); return }

@@ -139,6 +139,10 @@ public extension SaveGame {
         case .equip(let id, let at): equip(id, at: at)
         case .arena(let won, let k): if won { arenaWins += 1 }; kills += k
         case .depth(let n): depthRecord = max(depthRecord, n)
+        case .relics(let r, let at): setRelics(r, at: at)
+        // plătită cu monedele vieții vechi: obiectul adormit își recâștigă și treapta aceasta
+        case .upgrade(let id, _): if let k = inventory.firstIndex(where: { $0.id == id }) { inventory[k].full = max(inventory[k].full ?? 0, inventory[k].power) + 1 }
+        case .rune: break // punctele vieții vechi s-au întors toate la renaștere
         }
     }
     private mutating func settleDust() {

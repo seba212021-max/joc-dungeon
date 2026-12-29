@@ -80,6 +80,7 @@ final class ArenaScene: SKScene {
         let h = sim.hero
         var n = g.hud
         n.hp = max(0, (h.hp / sim.stats.maxHP * 50).rounded() / 50); n.shield = h.shield > 0; n.wave = sim.wave
+        n.boss = sim.brief.boss == nil ? nil : sim.enemies.first { $0.boss != nil && $0.alive }.map { (max(0, $0.hp / $0.maxHP) * 40).rounded(.up) / 40 } ?? (sim.time > 1 ? 0 : 1)
         if let k = g.slot { n.cooldown = h.relicCD[k] / max(0.1, h.relicMax[k]); n.ready = sim.canUseRelic(k) && sim.allowsRelic }
         n.cooldown = (max(0, min(1, n.cooldown)) * 20).rounded() / 20
         if n != g.hud { g.hud = n }

@@ -96,6 +96,11 @@
 | **Ultra la 120 folosește mai puține probe** decât la 60, dar urcă singur la toate dacă placa video are loc | Un cadru are jumătate din timp; efectele rămân aceleași, ca imaginea să nu se schimbe la comutare |
 | Telefoanele de clasa iPhone 15 Pro sau mai noi pornesc pe Ultra, 60 | Cine avea Ridicată primește Ultra; restul setărilor se păstrează |
 | Rasterizorul de pe Linux nu desenează Ultra | Previzualizările verifică forma și culorile; Ultra se verifică pe capturile din simulator |
+| **Salvarea trece la versiunea 6**: se ține minte când au fost alese relicvele | Telefonul și ceasul pot schimba amândouă relicvele; câștigă ultima alegere |
+| Întărirea făcută pe ceas trimite prețul plătit și adună o treaptă | Așa nu contează ordinea în care ajung mai multe; un obiect reciclat între timp nu costă nimic |
+| O întărire dintr-o viață încheiată ridică puterea adormită a obiectului | Monedele vieții vechi au fost deja plătite; nu se pierde nimic și nici nu se sare progresul nou |
+| Ieșirea neterminată de pe ceas stă în preferințele ceasului, nu în salvare | Ține de ceas; prada ei e deja trimisă pe măsură ce se câștigă |
+| Imaginile ceasului se desenează în CI pe Linux, nu pe Mac | Coada pentru Mac-uri e cea mai lungă așteptare; desenul nu are nevoie de Mac |
 | Botul de ceas mișcă un deget simulat prin același cititor de gesturi | Probează și recunoașterea, nu doar lupta; are 350 ms reacție și direcții greșite cu până la 20 de grade |
 - Un subagent care nu a scris codul a comparat cele 42 de capturi cu cererea de redesign; cele 20 de observații au fost reparate într-un singur lot.
 - Când bossul acoperă eroul, eroul se desenează în fața lui, pe aceeași rază a camerei. O plasă transparentă pe boss strica silueta bossului și tot nu arăta eroul.

@@ -16,7 +16,7 @@ public struct MerchantStock: Codable, Equatable, Sendable {
 
 /// Starea completă a progresului. Telefonul deține copia oficială; ceasul primește instantanee.
 public struct SaveGame: Codable, Equatable, Sendable {
-    public static let currentVersion = 5
+    public static let currentVersion = 6
     public var version = SaveGame.currentVersion
     public var saveID = UUID().uuidString, revision = 0
     public var xp = 0, coins = 0
@@ -25,6 +25,8 @@ public struct SaveGame: Codable, Equatable, Sendable {
     public var equipped: [Slot: String] = [:]
     public var equippedAt: [Slot: Double] = [:]
     public var relicSlots: [String?] = ["corn", nil, nil]
+    /// Când au fost alese relicvele, pe telefon sau pe ceas: ultima alegere câștigă.
+    public var relicsAt = 0.0
     public var completed: [String: Int] = [:] // cheia misiunii -> de câte ori
     public var missionsDone = 0, campChestAt = 0, arenaWins = 0, kills = 0
     public var bestPower = 1 // cel mai puternic obiect găsit vreodată
@@ -95,7 +97,14 @@ public struct SaveGame: Codable, Equatable, Sendable {
     /// Momentul unei alegeri făcute acum. Trece mereu înaintea celei vechi, chiar dacă ceasul sistemului a fost dat înapoi.
     public func equipTime(_ s: Slot) -> Double { max(Date().timeIntervalSince1970, (equippedAt[s] ?? 0) + 0.001) }
     public mutating func markSeen(_ id: String) { if let k = inventory.firstIndex(where: { $0.id == id }) { inventory[k].isNew = false } }
-    public mutating func setRelic(_ id: String?, slot: Int) {
+    public mutating func setRelic(_ id: String?, slot: Int) { guard slot >= 0, slot < 3 else { return }; relicsAt = relicTime(); place(id, slot) }
+    /// Toate locurile deodată, cum vin de pe ceas.
+    @discardableResult
+    public mutating func setRelics(_ r: [String?], at when: Double) -> Bool { guard when >= relicsAt, r.count == 3 else { return false }; relicSlots = r; relicsAt = when; return true }
+    public func relicTime() -> Double { max(Date().timeIntervalSince1970, relicsAt + 0.001) }
+    /// Cum ar arăta locurile cu relicva pusă acolo.
+    public func relics(with id: String?, slot: Int) -> [String?] { var s = self; s.place(id, slot); return s.relicSlots }
+    private mutating func place(_ id: String?, _ slot: Int) {
         guard slot >= 0, slot < 3 else { return }
         if let id { guard relics.contains(id) else { return }; for k in relicSlots.indices where relicSlots[k] == id { relicSlots[k] = relicSlots[slot] } }
         relicSlots[slot] = id
@@ -103,11 +112,16 @@ public struct SaveGame: Codable, Equatable, Sendable {
     /// Investește în runa aleasă; schimbarea runei cere mai întâi resetarea locului.
     @discardableResult
     public mutating func investRune(item id: String, slot: Int, rune: String) -> Bool {
+        guard let i = item(id), i.slots.indices.contains(slot), let r = GameData.shared.rune(rune), runePointsFree >= r.cost * (i.slots[slot].tier + 1) else { return false }
+        return placeRune(item: id, slot: slot, rune: rune)
+    }
+    /// Fără verificarea punctelor: pe ceas au fost deja verificate. Dacă între timp au fost folosite și pe telefon, următoarele niveluri le acoperă.
+    @discardableResult
+    mutating func placeRune(item id: String, slot: Int, rune: String) -> Bool {
         guard let k = inventory.firstIndex(where: { $0.id == id }), slot >= 0, slot < inventory[k].slots.count, let r = GameData.shared.rune(rune), inventory[k].slots[slot].options.contains(rune) else { return false }
         var s = inventory[k].slots[slot]
         if let c = s.chosen, c != rune, s.tier > 0 { return false }
         guard s.tier < inventory[k].tierCap(r) else { return false }
-        guard runePointsFree >= r.cost * (s.tier + 1) else { return false }
         s.chosen = rune; s.tier += 1; inventory[k].slots[slot] = s
         return true
     }
@@ -259,5 +273,7 @@ public enum Migration {
             o["codex"] = Array(Set((o["inventory"] as? [[String: Any]] ?? []).compactMap { i in (i["d"] as? String).map { $0 + ((i["r"] as? String) == "unic" ? "!unic" : "") } }))
             return o
         },
+        // v5: relicvele se pot alege și de pe ceas; `relicsAt` pornește de la zero, deci prima alegere nouă câștigă.
+        5: { $0 },
     ]
 }

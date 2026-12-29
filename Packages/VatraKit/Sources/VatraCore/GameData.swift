@@ -236,7 +236,7 @@ public struct RoomTemplate: Sendable {
 /// Toate datele de echilibrare, încărcate o singură dată din resurse.
 public struct GameData: Sendable {
     public let items: [ItemDef], runes: [RuneDef], relics: [RelicDef], enemies: [EnemyDef], elites: [EliteDef], bosses: [BossDef]
-    public let zones: [ZoneDef], hiddenZones: [ZoneDef], difficulties: [DifficultyDef], threat: ThreatDef, progression: ProgressionDef, watch: WatchDef, touch: TouchDef, lesson: LessonDef, rules: RulesDef, rebirth: RebirthDef
+    public let zones: [ZoneDef], hiddenZones: [ZoneDef], difficulties: [DifficultyDef], threat: ThreatDef, progression: ProgressionDef, watch: WatchDef, outings: OutingDef, touch: TouchDef, lesson: LessonDef, rules: RulesDef, rebirth: RebirthDef
     public let combos: [ComboDef], sets: [SetDef], risks: [RiskDef], missions: [MissionDef], secrets: SecretsDef
     public let rooms: [RoomTemplate], maps: [RoomTemplate]
     private let itemIndex: [String: ItemDef], runeIndex: [String: RuneDef], relicIndex: [String: RelicDef], enemyIndex: [String: EnemyDef], bossIndex: [String: BossDef]
@@ -249,7 +249,7 @@ public struct GameData: Sendable {
             do { return try JSONDecoder().decode(T.self, from: d) } catch { fatalError("\(n).json invalid: \(error)") }
         }
         items = load("items"); runes = load("runes"); relics = load("relics"); enemies = load("enemies"); elites = load("elites"); bosses = load("bosses")
-        let every: [ZoneDef] = load("zones"); secrets = load("secrets"); let hid = secrets.zone; zones = every.filter { $0.id != hid }; hiddenZones = every.filter { $0.id == hid }; difficulties = load("difficulties"); threat = load("threat"); progression = load("progression"); watch = load("watch"); touch = load("gestures"); lesson = load("lesson"); rules = load("rules"); rebirth = load("rebirth"); combos = load("combos"); sets = load("sets"); risks = load("risks"); missions = load("missions")
+        let every: [ZoneDef] = load("zones"); secrets = load("secrets"); let hid = secrets.zone; zones = every.filter { $0.id != hid }; hiddenZones = every.filter { $0.id == hid }; difficulties = load("difficulties"); threat = load("threat"); progression = load("progression"); watch = load("watch"); outings = load("outings"); touch = load("gestures"); lesson = load("lesson"); rules = load("rules"); rebirth = load("rebirth"); combos = load("combos"); sets = load("sets"); risks = load("risks"); missions = load("missions")
         rooms = Self.parse("rooms"); maps = Self.parse("maps")
         itemIndex = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         runeIndex = Dictionary(uniqueKeysWithValues: runes.map { ($0.id, $0) })

@@ -110,3 +110,25 @@ public extension SaveGame {
         return l.item()
     }
 }
+
+// MARK: Modurile ceasului
+public extension SaveGame {
+    /// Modurile se deschid după câteva victorii pe ceas; progresul de pe telefon le deschide mai repede.
+    func isUnlocked(_ m: WatchMode, _ d: GameData = .shared) -> Bool {
+        guard let g = d.outings.gates[m.rawValue] else { return false }
+        return arenaWins >= g.wins || g.zones > 0 && everCleared.count >= g.zones
+    }
+    /// Câte victorii mai trebuie.
+    func winsLeft(_ m: WatchMode, _ d: GameData = .shared) -> Int { isUnlocked(m, d) ? 0 : max(0, (d.outings.gates[m.rawValue]?.wins ?? 0) - arenaWins) }
+}
+
+// MARK: Echipament ales singur
+public extension SaveGame {
+    /// Cel mai bun obiect pentru un loc: putere și raritate, apoi runele deja puse. La egalitate rămâne cel purtat.
+    func best(_ s: Slot) -> Item {
+        let on = equippedItem(s); func score(_ i: Item) -> Double { i.scale() * (1 + 0.01 * Double(i.investedPoints())) }
+        return inventory.filter { $0.definition().slot == s }.reduce(on) { score($1) > score($0) + 1e-9 ? $1 : $0 }
+    }
+    /// Obiectele care ar înlocui ce porți acum.
+    var better: [Item] { Slot.allCases.compactMap { let b = best($0); return b.id == equippedItem($0).id ? nil : b } }
+}
