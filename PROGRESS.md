@@ -42,7 +42,7 @@ Previzualizare: `relicva-<id>:zona`, `echip-<obiect>-<obiect>:zona` = luptă cu 
 ## Versiunea de ceas (criteriile din WATCH.md)
 **De unde se continuă** (lucrul e pe ramura `ceas`, neintrat în `main`):
 1. Lumina podelei e reparată și văzută în aplicația adevărată, în toate zonele, pe Performanță și Calitate (cauza: DECISIONS.md, rândul cu matricele lămpilor).
-2. Închiderea rară a aplicației de ceas are cauza găsită (DECISIONS.md, „Cel mult 220 de lucruri pe un cadru”) și e reparată; turul repetat de zece ori o confirmă.
+2. Închiderea rară a aplicației de ceas are cauza găsită (DECISIONS.md, „Cel mult 220 de lucruri pe un cadru”) și e reparată: fără reparație aplicația s-a închis în al doilea tur, cu ea au trecut zece ture din zece (140 de lupte).
 3. Rămân: CI complet pe `ceas`, apoi `main`, build publicat și raportul final.
 
 - [x] C1. WATCH.md, controale cu un deget, tutorial, ceasul de probă de pe iPhone. Build-ul 36 publicat; capturile privite la mărimea reală, pe 46 și 42 mm
