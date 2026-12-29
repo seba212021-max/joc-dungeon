@@ -150,9 +150,11 @@ final class ArenaShaders {
     static let noise = WatchLight.noise.watchTexture
     let clock = SKUniform(name: "u_clock", float: 0), relief: SKUniform, scene: SKUniform, size: SKUniform, center: SKUniform, ambient: SKUniform, glint: SKUniform, mist: SKUniform
     /// Patru lămpi în fiecare matrice: SpriteKit are loc pentru cel mult 31 de valori, iar peste ele shaderul nu se mai compilează.
-    let spots = (0..<(WatchLight.rich + 3) / 4).map { SKUniform(name: "u_lamp\($0)", matrixFloat4x4: .init()) }, colors = (0..<(WatchLight.rich + 3) / 4).map { SKUniform(name: "u_tone\($0)", matrixFloat4x4: .init()) }
+    /// Numele se dă ca parametru și funcția nu se topește în locul apelului: cu câte o închidere în fiecare listă, compilatorul le contopea, culorile primeau numele lămpilor și podeaua rămânea fără lumină.
+    @inline(never) private static func groups(_ name: String, _ count: Int) -> [SKUniform] { var r: [SKUniform] = []; for g in 0..<(count + 3) / 4 { r.append(SKUniform(name: name + String(g), matrixFloat4x4: matrix_float4x4())) }; return r }
+    let spots = ArenaShaders.groups("u_lamp", WatchLight.rich), colors = ArenaShaders.groups("u_tone", WatchLight.rich)
     /// Doar pentru modul Calitate: corpurile care aruncă umbră, înălțimile, zidurile, podeaua udă.
-    let solids = (0..<(WatchLight.bodies + 3) / 4).map { SKUniform(name: "u_solid\($0)", matrixFloat4x4: .init()) }
+    let solids = ArenaShaders.groups("u_solid", WatchLight.bodies)
     static func put(_ u: [SKUniform], _ v: [F4], rest: F4) { for (g, q) in u.enumerated() { let c = WatchLight.four(v, g, rest: rest); q.matrixFloat4x4Value = matrix_float4x4(columns: (c[0], c[1], c[2], c[3])) } }
     private let extra: [SKUniform]
     private let noise = SKUniform(name: "u_noise", texture: ArenaShaders.noise), lava: Bool
@@ -162,7 +164,10 @@ final class ArenaShaders {
         size = SKUniform(name: "u_size", vectorFloat2: SIMD2(Float(a.info.width), Float(a.info.height)) / Stage.scale); center = SKUniform(name: "u_center", vectorFloat2: SIMD2(Float(a.info.x), Float(a.info.y)))
         ambient = SKUniform(name: "u_ambient", vectorFloat3: m.ambient); glint = SKUniform(name: "u_glint", vectorFloat3: m.glint); mist = SKUniform(name: "u_mist", vectorFloat4: F4(m.mist.x, m.mist.y, m.mist.z, m.amount))
     }
-    private static func make(_ s: String, _ u: [SKUniform], _ a: [(String, SKAttributeType)]) -> SKShader { SKShader.safe(s, u, a.map { SKAttribute(name: $0.0, type: $0.1) }) }
+    private static func make(_ s: String, _ u: [SKUniform], _ a: [(String, SKAttributeType)]) -> SKShader {
+        assert(Set(u.map { $0.name }).count == u.count, "două valori cu același nume")
+        let k = SKShader(source: s, uniforms: u); k.attributes = a.map { SKAttribute(name: $0.0, type: $0.1) }; return k
+    }
     private var grounds: [Int: SKShader] = [:]
     func ground(_ tier: Int) -> SKShader {
         if let s = grounds[tier] { return s }
