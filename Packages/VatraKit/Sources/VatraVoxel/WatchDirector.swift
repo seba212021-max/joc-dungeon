@@ -192,9 +192,9 @@ public final class WatchDirector {
     }
     /// Un obiect alb ia culoarea din lumină, deci conturul lui închis rămâne închis.
     private static func paint(_ c: F3) -> F4 { F4(c.x * c.x, c.y * c.y, c.z * c.z, 0) }
-    private func body(_ sheet: String, _ dir: Int, _ pose: SpritePose, _ p: Vec2, lift: Double = 0, sx: Float = 1, sy: Float = 1, hero: Bool = false, flash: Float = 0, tint: F4 = .zero, dissolve: Float = 0, alpha: Float = 1, shade: Float = 1, z: Float? = nil) {
+    private func body(_ sheet: String, _ dir: Int, _ pose: SpritePose, _ p: Vec2, lift: Double = 0, sx: Float = 1, sy: Float = 1, hero: Bool = false, flash: Float = 0, tint: F4 = .zero, dissolve: Float = 0, alpha: Float = 1, shade: Float = 1, z: Float? = nil, most: Float = 1.12) {
         let q = plane(p); guard abs(q.x - camera.x) < view.x / 2 + 3, abs(q.y - camera.y) < view.y / 2 + 4 else { return }
-        let key = Sheet.key(dir, pose), l = WatchLight.body(p, mood, lamps, hero: hero)
+        let key = Sheet.key(dir, pose), l = WatchLight.body(p, mood, lamps, hero: hero, most: most)
         if shade > 0.02 { var s = WatchItem(kind: .shadow, z: 12, x: Float(q.x), y: Float(q.y), sheet: sheet, key: key); s.sx = sx; s.sy = sx; s.alpha = 0.5 * shade * alpha * (1 - dissolve); items.append(s) }
         var i = WatchItem(kind: .body, z: z ?? depth(p), x: Float(q.x), y: Float(q.y + lift * Double(Iso.up.y)), sheet: sheet, key: key)
         i.sx = sx; i.sy = sy; i.light = F4(l.x, l.y, l.z, flash); i.tint = tint; i.dissolve = dissolve; i.alpha = alpha; items.append(i)
@@ -319,8 +319,9 @@ public final class WatchDirector {
             // apare din podea, tremură înainte să lovească, se turtește când e lovit; bossul e mare și lovit des, deci abia clipește
             let soft: Float = a.boss ? 0.2 : 1
             let grow = e.state == .spawning ? Float(max(0.05, 1 - e.t / 0.55)) : 1, ready = e.state == .windup ? Float(1 - max(0, e.t) / max(0.05, e.windup)) : 0, jig = ready > 0.5 ? 0.022 * sin(time * 55) : 0
-            let cold = e.freezeT > 0 || e.frostT > 0, tint = cold ? F4(0.4, 0.85, 1, e.freezeT > 0 ? 0.65 : 0.38) : e.burnT > 0 ? F4(1, 0.45, 0.1, 0.34 + 0.1 * sin(time * 12)) : e.poisonT > 0 ? F4(0.5, 1, 0.2, 0.34) : ready > 0 && !(sim.telegraphs.first { $0.owner == e.id }?.peaceful ?? false) ? F4(1, 0.28, 0.12, 0.32 * ready) : e.shade ? F4(0.5, 0.3, 0.8, 0.5) : .zero
-            body(a.sheet, a.dir, pose, e.pos + Vec2(Double(jig), -Double(jig)), lift: a.lift, sx: a.scale * (1 + soft * 0.14 * a.hit) * (0.7 + 0.3 * grow), sy: a.scale * (1 - soft * 0.13 * a.hit + 0.06 * ready) * grow, flash: a.boss ? a.hit * a.hit * 0.045 : max(e.flash > 0 ? 0.14 : 0, a.hit * a.hit * 0.42), tint: tint, dissolve: e.state == .spawning ? max(0, 0.7 - grow) : 0, shade: a.flying ? 0.7 : 1)
+            let cold = e.freezeT > 0 || e.frostT > 0; var tint = cold ? F4(0.4, 0.85, 1, e.freezeT > 0 ? 0.65 : 0.38) : e.burnT > 0 ? F4(1, 0.45, 0.1, 0.34 + 0.1 * sin(time * 12)) : e.poisonT > 0 ? F4(0.5, 1, 0.2, 0.34) : ready > 0 && !(sim.telegraphs.first { $0.owner == e.id }?.peaceful ?? false) ? F4(1, 0.28, 0.12, 0.32 * ready) : e.shade ? F4(0.5, 0.3, 0.8, 0.5) : .zero
+            if a.boss { tint.w *= 0.4 } // corpul mare și-ar pierde culorile
+            body(a.sheet, a.dir, pose, e.pos + Vec2(Double(jig), -Double(jig)), lift: a.lift, sx: a.scale * (1 + soft * 0.14 * a.hit) * (0.7 + 0.3 * grow), sy: a.scale * (1 - soft * 0.13 * a.hit + 0.06 * ready) * grow, flash: a.boss ? a.hit * a.hit * 0.045 : max(e.flash > 0 ? 0.14 : 0, a.hit * a.hit * 0.42), tint: tint, dissolve: e.state == .spawning ? max(0, 0.7 - grow) : 0, shade: a.flying ? 0.7 : 1, most: a.boss ? 0.88 : 1.12)
             let q = plane(e.pos), rad = Float(e.radius)
             if a.elite { fx(.sigil, q, 14, F3(1, 0.72, 0.2), 0.9, F4(1, 0, time * 0.8, rad * 1.9), WFX.disc(rad * 1.9)) }
             if e.ward > 0 || e.cut > 0 { fx(.dome, plane(e.pos, 0.55), depth(e.pos) + 0.3, F3(1, 0.7, 0.3), 0.8, .zero, F4(rad * 1.7, rad * 1.9, 0, 0)) }
