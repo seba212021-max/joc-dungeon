@@ -1,0 +1,23 @@
+pornire: viața 3, nivel 34, xp 428516, monede 38464, obiecte 143, relicve 26, ucideri 3652, adânc 6, versiune 6
+tutorial reluat de la lecția 3
+tutorial terminat
+margini EdgeInsets(top: 48.0, leading: 2.0, bottom: 31.0, trailing: 2.0)
+salvare avansată: viața 3, nivel 34, xp 428516, monede 38464, obiecte 143, relicve 26, ucideri 3652, adânc 6, versiune 6
+arena Arenă galerii scanteie 1: reușită, 69 s de joc în 11 s, de trimis 787
+arena Arenă cisterne scanteie 1: reușită, 64 s de joc în 10 s, de trimis 790
+arena Arenă ocna scanteie 1: reușită, 66 s de joc în 11 s, de trimis 793
+arena Arenă forja scanteie 1: reușită, 61 s de joc în 10 s, de trimis 797
+arena Arenă bolta scanteie 1: reușită, 65 s de joc în 10 s, de trimis 802
+arena Arenă ghetar scanteie 1: reușită, 75 s de joc în 12 s, de trimis 805
+arena Arenă stup scanteie 1: reușită, 67 s de joc în 11 s, de trimis 808
+arena Arenă arhiva scanteie 1: reușită, 62 s de joc în 10 s, de trimis 812
+arena Arenă orologiu scanteie 1: reușită, 70 s de joc în 11 s, de trimis 817
+arena Arenă inima scanteie 1: reușită, 68 s de joc în 11 s, de trimis 820
+arena Expediție cisterne scanteie 1: reușită, 71 s de joc în 15 s, de trimis 833
+arena Duel cu boss galerii scanteie 1: reușită, 23 s de joc în 5 s, de trimis 840
+arena Provocarea zilei galerii scanteie 1: reușită, 74 s de joc în 11 s, de trimis 845
+arena Adâncul galerii scanteie 1: reușită, 85 s de joc în 20 s, de trimis 864
+ieșire păstrată: camera 1, viața 100%
+după arene: viața 3, nivel 34, xp 435078, monede 41838, obiecte 157, relicve 27, ucideri 4188, adânc 6, versiune 6
+stare: viața 3, nivel 34, xp 435078, monede 41838, obiecte 157, relicve 27, ucideri 4188, adânc 6, versiune 6
+GATA tur
