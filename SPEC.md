@@ -111,8 +111,8 @@ Criterii noi, adăugate înaintea codului. Aceleași marcaje: [T] test automat, 
 - M4 Fără cumpărături, reclame sau timpi de așteptare.
 
 ## N. Ultra și ritmul ecranului (cererea din 29 decembrie 2026)
-- [ ] N1. Pe iPhone 17 Pro, calitatea Ultra folosește placa video la maximum; diferența față de Ridicată se vede dintr-o privire (capturi alăturate).
-- [ ] N2. 60 sau 120 de cadre pe secundă, alese în Setări, la orice calitate. Ultra și 120 merg împreună.
-- [ ] N3. Rezoluția și efectele urcă atât cât are loc telefonul și coboară înainte de sacadări sau la încălzire (test).
-- [ ] N4. „Arată FPS” afișează cadrele reale, rezoluția și timpul plăcii video.
+- [x] N1. Pe iPhone 17 Pro, calitatea Ultra folosește placa video la maximum; diferența față de Ridicată se vede dintr-o privire (capturi alăturate).
+- [x] N2. 60 sau 120 de cadre pe secundă, alese în Setări, la orice calitate. Ultra și 120 merg împreună. Când iPhone-ul e în Mod consum redus, iOS limitează ecranul la 60.
+- [x] N3. Rezoluția și efectele urcă atât cât are loc telefonul și coboară înainte de sacadări sau la încălzire (test).
+- [x] N4. „Arată FPS” afișează cadrele reale, rezoluția și timpul plăcii video.
 - [ ] N5. Ceasul rulează la rezoluția nativă și cere 60 de cadre pe secundă; vezi WATCH.md, capitolul 7.

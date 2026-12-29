@@ -196,21 +196,21 @@ Simulatorul nu poate confirma fps, baterie sau căldură; „Arată FPS” și O
 - [ ] E3 (5) Lupta se înțelege și cu o pată de mărimea degetului peste ecran.
 
 ### Moduri
-- [ ] M1 (3) Cele cinci moduri, deschise pe rând.
-- [ ] M2 (1) Pauză la mâna lăsată jos și numărătoare de 2 s. (3) Lupta se reia și după închiderea aplicației.
-- [ ] M3 (3) Toate zonele, boșii, relicvele, runele și dificultățile merg pe ceas.
+- [x] M1 (3) Cele cinci moduri, deschise pe rând.
+- [x] M2 (1) Pauză la mâna lăsată jos și numărătoare de 2 s. (3) Lupta se reia și după închiderea aplicației.
+- [x] M3 (3) Toate zonele, boșii, relicvele, runele și dificultățile merg pe ceas.
 - [x] M4 (3) Botul cu limite de om termină toate modurile și zonele; durata și procentul de victorii sunt raportate.
 
 ### Grafică
 - [ ] G1 (2) O zonă la calitate finală: siluete, contururi, animații cu pregătire, impact, revenire, lovire, moarte.
 - [ ] G2 (3) Celelalte zone, elementul unic al fiecăreia, boșii.
-- [ ] G3 (2) Pericolele folosesc simbolurile de pe telefon.
-- [ ] G4 (2) Viața e un arc pe marginea ecranului; nimic sub ora sistemului sau sub colțuri.
+- [x] G3 (2) Pericolele folosesc simbolurile de pe telefon.
+- [x] G4 (2) Viața e un arc pe marginea ecranului; nimic sub ora sistemului sau sub colțuri.
 
 ### Meniuri
-- [ ] N1 (4) Cel mult 2 atingeri de la deschidere la luptă; pagini întregi cu coroana; niciun rând tăiat.
-- [ ] N2 (4) Echipament: comparație, echipare, relicve, întărire, rune, „Echipează ce e mai bun”.
-- [ ] N3 (4) Text de minimum 12 pt, zone de atingere de minimum 44 pt.
+- [x] N1 (4) Cel mult 2 atingeri de la deschidere la luptă; pagini întregi cu coroana; niciun rând tăiat.
+- [x] N2 (4) Echipament: comparație, echipare, relicve, întărire, rune, „Echipează ce e mai bun”.
+- [x] N3 (4) Text de minimum 12 pt, zone de atingere de minimum 44 pt.
 
 ### Vibrații și sunet
 - [ ] V1 (4) Vibrații distincte, fără suprapuneri; fiecare are și un semnal vizual.
@@ -218,7 +218,7 @@ Simulatorul nu poate confirma fps, baterie sau căldură; „Arată FPS” și O
 ### Performanță
 - [ ] P1 (2) Imagini pregătite la build sau pe disc; memorie limitată; nimic randat în luptă.
 - [ ] P2 (2) Calitate adaptivă; zero cadre când ecranul e estompat.
-- [ ] P3 (2) Ecran de diagnostic.
+- [x] P3 (2) Ecran de diagnostic.
 - [ ] P4 (2) „Performanță” (60) și „Calitate” (30) arată vizibil diferit în aceeași scenă; „Arată FPS” în luptă; proba de memorie și procesor pe toate zonele.
 
 ### Progres
