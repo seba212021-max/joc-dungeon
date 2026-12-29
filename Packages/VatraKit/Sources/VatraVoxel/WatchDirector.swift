@@ -249,8 +249,8 @@ public final class WatchDirector {
         }
         floorMarks(); fighters(dt); things(); effects(); overlay(); thin()
     }
-    /// Cel mult atâtea lucruri într-un cadru. SpriteKit pornește cu loc pentru 1024 de colțuri, adică 256 de imagini.
-    /// Dacă trebuie să-l mărească tocmai când placa grafică îl folosește, nu îl mărește, dar scrie mai departe, iar aplicația se închide. Restul până la 256 e pentru fundal și pentru primele cadre.
+    /// Cel mult atâtea lucruri într-un cadru. Scena îi cere lui SpriteKit memorie pentru atâtea înainte de luptă;
+    /// dacă ar avea nevoie de mai multă pe parcurs, aplicația s-ar putea închide (DECISIONS.md).
     public static let most = 220
     /// Când sunt prea multe, pleacă întâi praful, apoi scânteile, cuburile și luminile. Personajele, avertizările și cifrele rămân.
     private func thin() {

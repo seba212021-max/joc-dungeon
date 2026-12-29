@@ -28,7 +28,7 @@ final class ArenaScene: SKScene {
     /// Ritmul și calitatea; scad singure dacă ceasul nu ține pasul.
     var pace = WatchPace() { didSet { if pace.step != oldValue.step { applyTier() } } }
     private let eye = SKCameraNode(), ground: SKSpriteNode, shaders: ArenaShaders
-    private var pieces: [SKSpriteNode] = [], flood: SKSpriteNode?, bodies: Pool!, shades: Pool!, fx: [Int: Pool] = [:]
+    private var pieces: [SKSpriteNode] = [], flood: SKSpriteNode?, bodies: Pool!, shades: Pool!, fx: [Int: Pool] = [:], bulk: [SKSpriteNode] = []
     private var last = 0.0, hudT = 0.0, frames = 0
 
     init(sim: GameSim, art: ArenaArt) {
@@ -48,6 +48,7 @@ final class ArenaScene: SKScene {
         if let t = art.tide { let n = SKSpriteNode(texture: t, size: ground.size); n.position = ground.position; n.shader = shaders.flood; n.isHidden = true; addChild(n); flood = n }
         bodies = Pool(self, 80) { [weak self] in let n = SKSpriteNode(); n.shader = self?.skin; return n }; shades = Pool(self, 12) { SKSpriteNode() }
         for w in WFX.allCases { for g in [true, false] { let s = shaders.fx(w, g); fx[w.rawValue * 2 + (g ? 1 : 0)] = Pool(self, 2) { let n = SKSpriteNode(texture: ArenaShaders.noise); n.shader = s; n.blendMode = g ? .add : .alpha; return n } } }
+        for _ in 0..<WatchDirector.most + 40 { let n = SKSpriteNode(color: .black, size: CGSize(width: 1, height: 1)); n.zPosition = -20; n.isHidden = true; addChild(n); bulk.append(n) }
         applyTier(); director.view = span; director.settle(span); draw()
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -58,7 +59,7 @@ final class ArenaScene: SKScene {
     private var span: SIMD2<Double> { SIMD2(Double(size.width / ArenaArt.points), Double(size.height / ArenaArt.points)) }
     /// Shaderul personajelor la treapta de acum.
     private var skin: SKShader { pace.step.tier < 0 ? shaders.richBody : shaders.body }
-    private func applyTier() { let t = pace.step.tier, s = skin; director.tier = t; bodies?.each { $0.shader = s }; ground.shader = shaders.ground(t); pieces.forEach { $0.shader = shaders.ground(t) } }
+    private func applyTier() { let t = pace.step.tier, s = skin; director.tier = t; bodies?.each { $0.shader = s }; ground.shader = shaders.ground(t); pieces.forEach { $0.shader = shaders.ground(t) }; warm = 4 }
 
     // MARK: Cadru
     override func update(_ now: TimeInterval) {
@@ -128,11 +129,14 @@ final class ArenaScene: SKScene {
             }
         }
         for (i, n) in pieces.enumerated() { n.isHidden = !shown.contains(i) }; flood?.isHidden = !wet
-        if warm > 0 { // primele cadre trec prin fiecare shader, cu opacitate zero, ca nimic să nu se compileze în luptă
-            warm -= 1
+        if warm > 0 {
+            // Primele cadre trec prin fiecare shader, cu opacitate zero, ca nimic să nu se compileze în luptă. Punctele ascunse sub podea
+            // îi cer lui SpriteKit de la început toată memoria pentru valori: dacă ar mări-o în luptă, aplicația s-ar putea închide.
+            warm -= 1; for n in bulk { n.isHidden = warm == 0; n.position = eye.position }
+            if !wet, let f = flood { f.isHidden = warm == 0; f.zPosition = 1; f.setValue(SKAttributeValue(vectorFloat4: .zero), forAttribute: "a_tint"); f.setValue(SKAttributeValue(vectorFloat2: .zero), forAttribute: "a_fade") }
             for p in fx.values { let n = p.next(); n.size = CGSize(width: 4, height: 4); n.position = eye.position; n.zPosition = 1; n.setValue(SKAttributeValue(vectorFloat4: .zero), forAttribute: "a_c"); n.setValue(SKAttributeValue(vectorFloat4: F4(0, 1, 0, 1)), forAttribute: "a_k"); n.setValue(SKAttributeValue(vectorFloat4: F4(0.1, 0.1, 0, 0)), forAttribute: "a_s") }
         }
         bodies.finish(); shades.finish(); fx.values.forEach { $0.finish() }
     }
-    private var warm = 3
+    private var warm = 4
 }
