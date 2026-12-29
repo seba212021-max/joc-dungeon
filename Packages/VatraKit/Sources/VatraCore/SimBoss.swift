@@ -133,7 +133,7 @@ extension GameSim {
         case .spiral: enemies[i].state = .act; enemies[i].t = a.size ?? 2.5; enemies[i].tick = 0; enemies[i].spin = ang
         case .pulse: for k in 0..<(a.count ?? 1) { startPulse(pos, windup: Double(k) * 0.9 * tuning.windup, speed: a.projectile ?? 5.5, damage: dmg, owner: id, room: nil) }
         case .summon:
-            for k in 0..<(a.count ?? 2) { let q = slide(pos, Vec2.fromAngle(Double(k) * 2.2 + rng.range(0, 1)) * 2.4, 0.4, flying: false); spawn(a.summon ?? "muced", at: q, room: enemies[i].room, elite: nil, asleep: false, summonedBy: id) }
+            for k in 0..<(a.count ?? 2) { if mode == .arena && enemies.filter(\.alive).count >= data.watch.maxEnemies { break }; let q = slide(pos, Vec2.fromAngle(Double(k) * 2.2 + rng.range(0, 1)) * 2.4, 0.4, flying: false); spawn(a.summon ?? "muced", at: q, room: enemies[i].room, elite: nil, asleep: false, summonedBy: id) }
         default: break
         }
     }

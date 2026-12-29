@@ -97,6 +97,31 @@ Din Echipament se deschide un singur obiect mare: săgețile sau coroana trec la
 | Misiuni de apărare, escortă, pradă și altele | camerele expediției: Pândă, Elită, Comoară, Vatră | o hartă mare și un însoțitor nu încap pe ecran |
 | Reciclare, negustor, arborele de Cenușă | cufărul de pe pagina Erou; restul pe telefon | liste lungi |
 
+## 6c. Vibrații
+De la cea mai slabă la cea mai importantă; una importantă o întrerupe pe cea slabă, cele dese se răresc. Fiecare are și un semn pe ecran.
+
+| Vibrație | Când | Semnul vizual |
+|---|---|---|
+| Click | coroana, răsfoirea paginilor, relicva gata | iconița se luminează și crește o clipă |
+| În jos, scurt | cameră sau etaj terminat, ceva echipat | ușile, noul obiect |
+| Pornire | începe lupta | titlul camerei |
+| Oprire | lovitură primită | eroul clipește, arcul vieții scade |
+| Notificare | pradă rară, relicvă nouă | raza de lumină și numele |
+| Reluare | rostogolire perfectă | inel auriu, timp încetinit |
+| În sus | pericol, înaintea loviturii | simbolul de pe podea |
+| Succes, eșec | victorie, cădere | titlul mare |
+
+## 6d. Botul cu limite de om
+Un deget simulat: reacție de 350 ms, direcții greșite cu până la 20 de grade, o singură comandă odată. Joacă fiecare mod în fiecare din cele 11 zone, de 4 ori (`OutingTests`). Durata e a botului; un om joacă de vreo 1,5 ori mai încet.
+
+| Mod | Victorii cu echipamentul potrivit | Cu 3 puteri sub el | Cu 5 puteri sub el | Durata |
+|---|---|---|---|---|
+| Arenă | 44 din 44 | 44 | 44 | 68 s |
+| Expediție | 44 din 44 | 39 | 35 | 163 s |
+| Duel | 44 din 44 | 39 | 34 | 74 s |
+| Provocarea zilei | 44 din 44 | 44 | 44 | 69 s |
+| Adâncul, 3 etaje | 44 din 44 | 44 | 33 | 126 s |
+
 ## 7. Grafica și bugetul (Series 10)
 Un pixel de imagine cade pe un pixel de ecran: 416×496, nativ. Jocul cere 60 de cadre pe secundă, cât arată ecranul.
 
@@ -134,10 +159,10 @@ Trepte: Maximă (6 lămpi, tot) → Înaltă (3 lămpi, mai puține particule) �
 - [x] T6 (1) Botul cu limite de om îl termină în 60–90 s.
 
 ### Dificultate
-- [ ] D1 (3) Primele 3 lupte simple, apoi cel mult un lucru nou pe luptă.
+- [x] D1 (3) Primele 3 lupte simple, apoi cel mult un lucru nou pe luptă.
 - [x] D2 (1) Cel mult 4 inamici și cel mult 2 atacuri pregătite deodată (test).
 - [x] D3 (1) Rostogolirea perfectă încetinește timpul și încarcă relicva; niciun mod nu o cere.
-- [ ] D4 (3) Varianta mai ușoară după 2 înfrângeri.
+- [x] D4 (3) Varianta mai ușoară după 2 înfrângeri.
 
 ### Ecran
 - [x] E1 (1) Camera ferește eroul de deget și privește spre pericol.
@@ -148,7 +173,7 @@ Trepte: Maximă (6 lămpi, tot) → Înaltă (3 lămpi, mai puține particule) �
 - [ ] M1 (3) Cele cinci moduri, deschise pe rând.
 - [ ] M2 (1) Pauză la mâna lăsată jos și numărătoare de 2 s. (3) Lupta se reia și după închiderea aplicației.
 - [ ] M3 (3) Toate zonele, boșii, relicvele, runele și dificultățile merg pe ceas.
-- [ ] M4 (3) Botul cu limite de om termină toate modurile și zonele; durata și procentul de victorii sunt raportate.
+- [x] M4 (3) Botul cu limite de om termină toate modurile și zonele; durata și procentul de victorii sunt raportate.
 
 ### Grafică
 - [ ] G1 (2) O zonă la calitate finală: siluete, contururi, animații cu pregătire, impact, revenire, lovire, moarte.
@@ -171,7 +196,7 @@ Trepte: Maximă (6 lămpi, tot) → Înaltă (3 lămpi, mai puține particule) �
 
 ### Progres
 - [x] S1 (1) Moartea, abandonul și închiderea bruscă nu scad nimic.
-- [ ] S2 (4) Acțiunile noi (relicvă, rună, întărire) sunt evenimente cu ID unic, testate offline, dublate, în altă ordine și cu o renaștere făcută pe telefon.
+- [x] S2 (4) Acțiunile noi (relicvă, rună, întărire) sunt evenimente cu ID unic, testate offline, dublate, în altă ordine și cu o renaștere făcută pe telefon.
 
 ### Simulatorul de pe iPhone
 - [x] I1 (1) Setări → „Testează versiunea de ceas”: același cod, cadru de 46 mm la mărime reală, coroană pe margine.

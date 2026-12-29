@@ -50,7 +50,7 @@ struct ItemCell: View {
             ArtFrame(item.rarity.frame)
             Image(uiImage: IconCache.item(item)).resizable().scaledToFit().padding(size * 0.12)
         }
-        .overlay(alignment: .bottomTrailing) { Text("\(item.power)").font(.chunky(max(10, size * 0.21))).monospacedDigit().foregroundStyle(.white).shadow(color: .black, radius: 1).shadow(color: .black, radius: 1).padding(.trailing, size * 0.13).padding(.bottom, size * 0.09) }
+        .overlay(alignment: .bottomTrailing) { Text("\(item.power)").font(.chunky(max(12, size * 0.21))).monospacedDigit().foregroundStyle(.white).shadow(color: .black, radius: 1).shadow(color: .black, radius: 1).padding(.trailing, size * 0.13).padding(.bottom, size * 0.09) }
         .overlay(alignment: .topTrailing) { HStack(spacing: 1) { ForEach(0..<item.rarity.pips, id: \.self) { _ in gem(item.rarity.color, size * 0.11) } }.padding(size * 0.13) }
         .overlay(alignment: .bottomLeading) { if size >= 50 { HStack(spacing: 2) { ForEach(0..<item.slots.count, id: \.self) { k in gem(item.slots[k].tier > 0 ? .ember : .white.opacity(0.4), 5) } }.padding(.leading, size * 0.14).padding(.bottom, size * 0.15) } }
         .overlay(alignment: .topLeading) {
