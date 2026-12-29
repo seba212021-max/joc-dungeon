@@ -82,7 +82,7 @@ private struct FightPage: View {
                     let open = game.view.isUnlocked(game.mode), left = game.view.winsLeft(game.mode)
                     ArrowRow(what: "modul", height: max(70, h - big - 38), enabled: game.modes.count > 1, step: { game.nextMode($0) }) {
                         VStack(spacing: 3) {
-                            ModeIcon(mode: game.mode, zone: game.zone, size: min(62, h * 0.27)).saturation(open ? 1 : 0).opacity(open ? 1 : 0.55)
+                            ModeIcon(mode: game.mode, zone: game.zone, size: game.mode.name.count > 13 ? min(46, h * 0.2) : min(62, h * 0.27)).saturation(open ? 1 : 0).opacity(open ? 1 : 0.55)
                             Text(game.mode.name).font(.carved(16)).foregroundStyle(Color.gold).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75)
                         }
                     }
