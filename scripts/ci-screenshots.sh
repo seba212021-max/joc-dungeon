@@ -106,5 +106,5 @@ R=0; phone || R=1; sim shutdown "$P" || true; watch "$W" ceas || R=1; sim shutdo
 find ~/Library/Logs/DiagnosticReports -name 'Vatra*' 2>/dev/null | head -3 | while read -r f; do cp "$f" "$OUT/"; done
 ! ls "$OUT"/Vatra*.ips >/dev/null 2>&1 || { say "o aplicație s-a închis singură"; R=1; }
 N=$(ls "$OUT"/iphone-*.png "$OUT"/ceas*.png | wc -l | tr -d ' '); say "$N capturi"
-[ -n "${SCURT:-}" ] || [ "$N" -eq 135 ] || { echo "Lipsesc capturi: $N din 135"; R=1; }
+[ -n "${SCURT:-}" ] || [ "$N" -eq 143 ] || { echo "Lipsesc capturi: $N din 143"; R=1; }
 exit $R
