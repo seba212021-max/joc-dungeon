@@ -62,7 +62,9 @@ import XCTest
             guard v.exists, let s = v.value as? String, let n = ways.firstIndex(of: String(s.dropFirst(14))) else { sleep(1); continue }
             let a = Double(n) * .pi / 4; pull(cos(a), -sin(a), 0.25); if k == 1 { snap("ceas-1-dupa-mers") }
         }
-        XCTAssert(text("Ridică degetul").waitForExistence(timeout: 15), "tragerea nu duce eroul la lumini"); snap("ceas-2-atac")
+        // degetul ridicat după ultima lumină poate încheia singur lecția a doua, deci e bună și a treia
+        for _ in 0..<30 where !text("Ridică degetul").exists && !text("Glisează").exists { usleep(400_000) }
+        XCTAssert(text("Ridică degetul").exists || text("Glisează").exists, "tragerea nu duce eroul la lumini"); snap("ceas-2-atac")
         for _ in 0..<12 where text("Ridică degetul").exists { pull(0.5, 0.2, 0.2); sleep(3) }
         XCTAssert(text("Glisează").waitForExistence(timeout: 15), "eroul nu atacă singur"); snap("ceas-3-rostogolire")
         for _ in 0..<20 where text("Glisează").exists { flick(); sleep(2) }
