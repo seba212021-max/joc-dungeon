@@ -118,7 +118,7 @@ private struct CrownPick: View {
     let id: String
     var body: some View {
         HStack(spacing: 5) {
-            Text(GameData.shared.relic(id)?.name ?? "").font(.chunky(13)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.8).frame(maxWidth: 74, alignment: .trailing)
+            Text(GameData.shared.relic(id)?.name ?? "").font(.chunky(13)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.93).frame(maxWidth: 74, alignment: .trailing)
             Image(uiImage: IconCache.relic(id)).resizable().scaledToFit().frame(width: 34, height: 34)
         }.padding(5).background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.75))).padding(3).transition(.opacity)
     }

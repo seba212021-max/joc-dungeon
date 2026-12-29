@@ -64,7 +64,7 @@ struct HealthView: View {
             }
         }.background(WatchBackdrop())
     }
-    private func row(_ t: String, _ v: String) -> some View { HStack(spacing: 5) { Text(t).foregroundStyle(.white.opacity(0.8)); Spacer(minLength: 0); Text(v).foregroundStyle(Color.gold).monospacedDigit() }.font(.chunky(13)).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 9).frame(maxWidth: .infinity, minHeight: 32).background(ArtFrame(.track)) }
+    private func row(_ t: String, _ v: String) -> some View { HStack(spacing: 5) { Text(t).foregroundStyle(.white.opacity(0.8)); Spacer(minLength: 0); Text(v).foregroundStyle(Color.gold).monospacedDigit() }.font(.chunky(13)).lineLimit(1).minimumScaleFactor(0.93).padding(.horizontal, 9).frame(maxWidth: .infinity, minHeight: 32).background(ArtFrame(.track)) }
     /// Memoria folosită de aplicație, în MB.
     private static var memory: Int? {
         var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
@@ -87,8 +87,8 @@ struct ArenaResultView: View {
                     else { Text(r.won ? "\(Ro.count(r.kills, "dușman", "dușmani")) în \(Int(r.time) / 60):\(String(format: "%02d", Int(r.time) % 60))" : "Tot ce ai strâns rămâne").font(.chunky(13, .medium)).foregroundStyle(.white.opacity(0.85)) }
                     Spacer(minLength: 0)
                     HStack(spacing: 5) {
-                        Button { game.startArena() } label: { Text(again(r)).font(.chunky(17)).lineLimit(1).minimumScaleFactor(0.7).wide(46) }.buttonStyle(WatchButton(kind: r.ease ? .stone : .primary, down: r.ease ? .stoneDown : .primaryDown))
-                        if r.ease { Button { game.startArena(easy: true) } label: { Text("Mai ușor").font(.chunky(17)).lineLimit(1).minimumScaleFactor(0.7).wide(46) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
+                        Button { game.startArena() } label: { Text(again(r)).font(.chunky(17)).lineLimit(1).minimumScaleFactor(0.71).wide(46) }.buttonStyle(WatchButton(kind: r.ease ? .stone : .primary, down: r.ease ? .stoneDown : .primaryDown))
+                        if r.ease { Button { game.startArena(easy: true) } label: { Text("Mai ușor").font(.chunky(17)).lineLimit(1).minimumScaleFactor(0.71).wide(46) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
                     }
                     Button { game.screen = .menu } label: { Text("Meniu").font(.chunky(16)).wide(44) }.buttonStyle(WatchButton())
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white).padding(.horizontal, 7)

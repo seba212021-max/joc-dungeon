@@ -120,7 +120,7 @@ struct GesturesView: View {
     var body: some View {
         VStack(spacing: 3) {
             Text(move.title).font(.carved(18)).foregroundStyle(Color.gold)
-            Text(move.text).font(.chunky(14)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).frame(height: 36)
+            Text(move.text).font(.chunky(14)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.86).frame(height: 36)
             ZStack {
                 RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.35)).overlay(RoundedRectangle(cornerRadius: 12).stroke(done > 0 ? Color.leaf : .white.opacity(0.18), lineWidth: 2))
                 HandHint(move: move, frozen: game.demo != nil).id(k).opacity(note == nil ? 1 : 0.25)

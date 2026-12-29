@@ -69,8 +69,8 @@ private struct FightPage: View {
             VStack(spacing: 6) {
                 if let o = game.outing {
                     Spacer(minLength: 0)
-                    ModeIcon(mode: o.mode, zone: o.mission.zone, size: min(64, h * 0.28)); Text(o.mode.name).font(.carved(17)).foregroundStyle(Color.gold).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(place(o)).font(.chunky(13)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.8)
+                    ModeIcon(mode: o.mode, zone: o.mission.zone, size: min(64, h * 0.28)); Text(o.mode.name).font(.carved(17)).foregroundStyle(Color.gold).lineLimit(1).minimumScaleFactor(0.71)
+                    Text(place(o)).font(.chunky(13)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.93)
                     Spacer(minLength: 0)
                     HStack(spacing: 5) {
                         Button { game.forget() } label: { Symbol("inchide", 20).frame(width: 46, height: big) }.buttonStyle(WatchButton()).accessibilityLabel("Renunță la ieșire")
@@ -81,10 +81,10 @@ private struct FightPage: View {
                     ArrowRow(what: "modul", height: max(70, h - big - 38), enabled: game.modes.count > 1, step: { game.nextMode($0) }) {
                         VStack(spacing: 3) {
                             ModeIcon(mode: game.mode, zone: game.zone, size: min(62, h * 0.29)).saturation(open ? 1 : 0).opacity(open ? 1 : 0.55)
-                            Text(game.mode.name).font(.carved(16)).foregroundStyle(Color.gold).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                            Text(game.mode.name).font(.carved(16)).foregroundStyle(Color.gold).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75)
                         }
                     }
-                    Text(open ? about : "Se deschide după \(Ro.count(left, "victorie", "victorii"))").font(.chunky(13)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.75).frame(height: 18)
+                    Text(open ? about : "Cere \(Ro.count(left, "victorie", "victorii"))").font(.chunky(13)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.93).frame(height: 18)
                     Button { game.startArena() } label: { HStack(spacing: 6) { Symbol(open ? "sabie" : "lacat", 24); Text(open ? "Luptă" : "Încuiat").font(.chunky(20, .black)) }.wide(big) }.buttonStyle(WatchButton(kind: open ? .primary : .stone, down: open ? .primaryDown : .stoneDown)).disabled(!open)
                 }
             }
@@ -126,11 +126,11 @@ private struct HeroPage: View {
                     }.lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 0)
                 }
-                if let t = rebirth(s) { HStack(spacing: 5) { Symbol("cenusa", 17); Text(t).font(.chunky(13)).lineLimit(2).minimumScaleFactor(0.85) }.foregroundStyle(Color.gold) }
+                if let t = rebirth(s) { HStack(spacing: 5) { Symbol("cenusa", 17); Text(t).font(.chunky(13)).lineLimit(2).minimumScaleFactor(0.93) }.foregroundStyle(Color.gold) }
                 Spacer(minLength: 0)
-                if let i = game.lastChest { HStack(spacing: 6) { ItemCell(item: i, size: 40); Text(i.name()).font(.chunky(13)).foregroundStyle(i.rarity.color).lineLimit(2).minimumScaleFactor(0.8); Spacer(minLength: 0) } }
+                if let i = game.lastChest { HStack(spacing: 6) { ItemCell(item: i, size: 40); Text(i.name()).font(.chunky(13)).foregroundStyle(i.rarity.color).lineLimit(2).minimumScaleFactor(0.93); Spacer(minLength: 0) } }
                 Button { game.buyChest() } label: { HStack(spacing: 6) { Symbol("moneda", 20); Text("Cufăr").font(.chunky(16)); Spacer(minLength: 0); CoinLabel(game.chestPrice, size: 14) }.padding(.horizontal, 11).wide(46) }.buttonStyle(WatchButton()).disabled(s.coins < game.chestPrice).opacity(s.coins < game.chestPrice ? 0.55 : 1)
-                HStack(spacing: 4) { Symbol(game.unsent == 0 ? "bifa" : "ceas", 14); Text(game.unsent == 0 ? "La fel ca pe telefon" : "Așteaptă telefonul: \(game.unsent)").font(.chunky(12, .medium)) }.foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
+                HStack(spacing: 4) { Symbol(game.unsent == 0 ? "bifa" : "ceas", 14); Text(game.unsent == 0 ? "La fel ca pe telefon" : "Așteaptă telefonul: \(game.unsent)").font(.chunky(12, .medium)) }.foregroundStyle(.white.opacity(0.75)).lineLimit(1)
             }
         }
     }
@@ -150,7 +150,7 @@ private struct GearPage: View {
                 HStack(spacing: 5) { ForEach(0..<3, id: \.self) { k in Button { game.page = .relic(k) } label: { RelicCell(id: s.loadout.relics[k], size: cell) }.buttonStyle(CellButton()).accessibilityLabel("Relicva \(k + 1): " + (s.loadout.relics[k].flatMap { GameData.shared.relic($0)?.name } ?? "loc gol")) } }
                 Spacer(minLength: 0)
                 if better.isEmpty { HStack(spacing: 5) { Symbol("bifa", 18); Text("Porți ce ai mai bun").font(.chunky(14)) }.foregroundStyle(Color.leaf).wide(46) }
-                else { Button { game.equip(better) } label: { Text("Echipează ce e mai bun").font(.chunky(15)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75).padding(.horizontal, 6).wide(48) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
+                else { Button { game.equip(better) } label: { Text("Echipează ce e mai bun").font(.chunky(15)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).padding(.horizontal, 6).wide(48) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
             }
         }
     }
@@ -169,7 +169,7 @@ struct ItemPage: View {
             }
         } text: {
             if l.indices.contains(k) { let i = l[k]
-                Text(i.name()).font(.chunky(15)).foregroundStyle(i.rarity.color).lineLimit(1).minimumScaleFactor(0.65)
+                Text(i.name()).font(.chunky(15)).foregroundStyle(i.rarity.color).lineLimit(1).minimumScaleFactor(0.8)
                 if let x = StatLine.compare(i, from: s.loadout, to: s.loadout.replacing(i)).first {
                     let up = x.new > x.old + 0.04, down = x.new < x.old - 0.04
                     HStack(spacing: 4) { Text("\(x.name) \(Int(x.new.rounded()))"); if up || down { Symbol(up ? "sus" : "jos", 15); Text("\(Int(abs(x.new - x.old).rounded()))").foregroundStyle(up ? Color.leaf : .blood) } }.font(.chunky(14)).monospacedDigit()
@@ -178,7 +178,7 @@ struct ItemPage: View {
         } buttons: {
             if l.indices.contains(k) { let i = l[k]
                 if i.id == on.id { HStack(spacing: 4) { Symbol("bifa", 18); Text("Echipat").font(.chunky(15)).foregroundStyle(Color.leaf) }.wide(46) }
-                else { Button { game.equip(i) } label: { Text("Echipează").font(.chunky(16)).lineLimit(1).minimumScaleFactor(0.7).wide(46) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
+                else { Button { game.equip(i) } label: { Text("Echipează").font(.chunky(16)).lineLimit(1).minimumScaleFactor(0.75).wide(46) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
                 Button { game.page = .improve(i.id) } label: { Symbol("putere", 24).frame(width: 50, height: 46) }.buttonStyle(WatchButton()).accessibilityLabel("Întărește și rune")
             }
         }.onAppear { k = l.firstIndex { $0.id == on.id } ?? 0 }
@@ -190,15 +190,15 @@ struct RelicPage: View {
     @State private var k = 0
     var body: some View {
         let s = game.view, l = GameData.shared.relics.filter { s.relics.contains($0.id) }, on = s.loadout.relics[slot]
-        Browser(count: l.count, k: $k) { h in if l.indices.contains(k) { RelicCell(id: l[k].id, size: h, badge: s.loadout.relics.firstIndex(of: l[k].id).map { "\($0 + 1)" }) } } text: {
+        Browser(count: l.count, k: $k, lines: 3) { h in if l.indices.contains(k) { RelicCell(id: l[k].id, size: h, badge: s.loadout.relics.firstIndex(of: l[k].id).map { "\($0 + 1)" }) } } text: {
             if l.indices.contains(k) {
-                Text(l[k].name).font(.chunky(15)).foregroundStyle(Color.gold).lineLimit(1).minimumScaleFactor(0.65)
-                Text(l[k].desc).font(.chunky(12, .medium)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.9)
+                Text(l[k].name).font(.chunky(15)).foregroundStyle(Color.gold).lineLimit(1).minimumScaleFactor(0.8)
+                Text(l[k].desc).font(.chunky(12, .medium)).multilineTextAlignment(.center).lineLimit(3)
             }
         } buttons: {
             if l.indices.contains(k) {
                 if on == l[k].id { Button { game.setRelic(nil, slot: slot) } label: { Text("Scoate").font(.chunky(16)).wide(46) }.buttonStyle(WatchButton()) }
-                else { Button { game.setRelic(l[k].id, slot: slot) } label: { Text("Pune pe locul \(slot + 1)").font(.chunky(15)).lineLimit(1).minimumScaleFactor(0.7).wide(46) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
+                else { Button { game.setRelic(l[k].id, slot: slot) } label: { Text("Pune pe locul \(slot + 1)").font(.chunky(15)).lineLimit(1).minimumScaleFactor(0.8).wide(46) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
             }
         }.onAppear { k = l.firstIndex { $0.id == on } ?? 0 }
     }
@@ -213,23 +213,23 @@ struct ImprovePage: View {
         let s = game.view
         if let i = s.item(id) {
             let runes = i.slots.enumerated().flatMap { n, x in (x.tier > 0 ? x.chosen.map { [$0] } ?? [] : x.options).compactMap { GameData.shared.rune($0) }.map { Choice(slot: n, rune: $0) } }
-            Browser(count: runes.count + 1, k: $k) { h in
+            Browser(count: runes.count + 1, k: $k, lines: 3) { h in
                 if k == 0 { ItemCell(item: i, size: h, fresh: false) } else if runes.indices.contains(k - 1) { Image(uiImage: IconCache.rune(runes[k - 1].rune.id)).resizable().scaledToFit().frame(width: h, height: h) }
             } text: {
                 if k == 0 {
                     Text("Putere \(i.power)").font(.chunky(16)).foregroundStyle(Color.gold)
                     if let x = StatLine.compare(i, from: s.loadout.replacing(i), to: s.loadout.replacing(stronger(i))).first { HStack(spacing: 4) { Text(x.name); Symbol("sus", 15); Text("\(Int((x.new - x.old).rounded(.up)))").foregroundStyle(Color.leaf) }.font(.chunky(14)) }
                 } else if runes.indices.contains(k - 1) { let c = runes[k - 1], t = i.slots[c.slot].tier
-                    HStack(spacing: 4) { Text(c.rune.name).foregroundStyle(Color.gold); ForEach(0..<i.tierCap(c.rune), id: \.self) { n in Rectangle().fill(n < t ? Color.ember : .white.opacity(0.25)).frame(width: 7, height: 7).rotationEffect(.degrees(45)) } }.font(.chunky(15)).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(c.rune.text(tier: min(t + 1, i.tierCap(c.rune)))).font(.chunky(12, .medium)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.9)
+                    HStack(spacing: 4) { Text(c.rune.name).foregroundStyle(Color.gold); ForEach(0..<i.tierCap(c.rune), id: \.self) { n in Rectangle().fill(n < t ? Color.ember : .white.opacity(0.25)).frame(width: 7, height: 7).rotationEffect(.degrees(45)) } }.font(.chunky(15)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(c.rune.text(tier: min(t + 1, i.tierCap(c.rune)))).font(.chunky(12, .medium)).multilineTextAlignment(.center).lineLimit(3)
                 }
             } buttons: {
                 if k == 0 {
                     if i.power >= s.upgradeCap { Text("La limita vieții acesteia").font(.chunky(13)).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.8)).wide(46) }
-                    else { let ok = s.canUpgrade(i); Button { game.upgrade(i) } label: { HStack(spacing: 6) { Text("Întărește").font(.chunky(16)).lineLimit(1).minimumScaleFactor(0.7); CoinLabel(s.upgradeCost(of: i), size: 13) }.wide(46) }.buttonStyle(WatchButton(kind: ok ? .primary : .stone, down: ok ? .primaryDown : .stoneDown)).disabled(!ok).opacity(ok ? 1 : 0.6) }
+                    else { let ok = s.canUpgrade(i); Button { game.upgrade(i) } label: { HStack(spacing: 6) { Text("Întărește").font(.chunky(16)).lineLimit(1).minimumScaleFactor(0.75); CoinLabel(s.upgradeCost(of: i), size: 13) }.wide(46) }.buttonStyle(WatchButton(kind: ok ? .primary : .stone, down: ok ? .primaryDown : .stoneDown)).disabled(!ok).opacity(ok ? 1 : 0.6) }
                 } else if runes.indices.contains(k - 1) { let c = runes[k - 1], t = i.slots[c.slot].tier
                     if t >= i.tierCap(c.rune) { HStack(spacing: 4) { Symbol("bifa", 18); Text("Completă").font(.chunky(15)).foregroundStyle(Color.leaf) }.wide(46) }
-                    else { let ok = game.canPut(c.rune.id, i, c.slot), n = c.rune.cost * (t + 1); Button { game.put(c.rune.id, i, c.slot); k = 1 + (first(c.slot, i)) } label: { Text(ok ? "Pune \(Ro.count(n, "punct", "puncte"))" : "Cere \(Ro.count(n, "punct", "puncte"))").font(.chunky(15)).lineLimit(1).minimumScaleFactor(0.7).wide(46) }.buttonStyle(WatchButton(kind: ok ? .primary : .stone, down: ok ? .primaryDown : .stoneDown)).disabled(!ok).opacity(ok ? 1 : 0.6) }
+                    else { let ok = game.canPut(c.rune.id, i, c.slot), n = c.rune.cost * (t + 1); Button { game.put(c.rune.id, i, c.slot); k = 1 + (first(c.slot, i)) } label: { Text(ok ? "Pune \(Ro.count(n, "punct", "puncte"))" : "Cere \(Ro.count(n, "punct", "puncte"))").font(.chunky(15)).lineLimit(1).minimumScaleFactor(0.8).wide(46) }.buttonStyle(WatchButton(kind: ok ? .primary : .stone, down: ok ? .primaryDown : .stoneDown)).disabled(!ok).opacity(ok ? 1 : 0.6) }
                 }
             }
         }
@@ -243,12 +243,13 @@ struct Browser<I: View, T: View, B: View>: View {
     @EnvironmentObject var game: WatchGame
     let count: Int
     @Binding var k: Int
+    var lines: CGFloat = 1 // rânduri de explicație sub nume
     @ViewBuilder let image: (CGFloat) -> I
     @ViewBuilder let text: () -> T
     @ViewBuilder let buttons: () -> B
     var body: some View {
         GeometryReader { g in
-            let h = max(46, min(96, g.size.height - 104))
+            let h = max(46, min(96, g.size.height - 88 - 16 * lines))
             VStack(spacing: 4) {
                 HStack(spacing: 0) { arrow("stanga", -1, h, "Înapoi"); image(h).frame(maxWidth: .infinity); arrow("dreapta", 1, h, "Înainte") }.frame(height: h)
                 VStack(spacing: 1) { text() }.frame(maxHeight: .infinity)
@@ -271,12 +272,12 @@ private struct ChallengePage: View {
                 Text("Provocare").font(.carved(16)).foregroundStyle(Color.gold).lineLimit(1).frame(height: 20)
                 if game.mode == .adanc || game.mode == .zi {
                     Spacer(minLength: 0); ModeIcon(mode: game.mode, zone: game.zone, size: 52)
-                    Text(game.mode == .adanc ? (s.depthRecord == 0 ? "Fără record încă" : "Record: etajul \(s.depthRecord)") : daily).font(.chunky(14)).multilineTextAlignment(.center).lineLimit(4).minimumScaleFactor(0.85); Spacer(minLength: 0)
+                    Text(game.mode == .adanc ? (s.depthRecord == 0 ? "Fără record încă" : "Record: etajul \(s.depthRecord)") : daily).font(.chunky(14)).multilineTextAlignment(.center).lineLimit(4).minimumScaleFactor(0.86); Spacer(minLength: 0)
                 } else {
-                    ArrowRow(what: "zona", height: row, enabled: game.openZones.count > 1, step: { game.nextZone($0) }) { Text(GameData.shared.zone(game.zone).name).font(.chunky(14)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75) }
-                    ArrowRow(what: "dificultatea", height: row, enabled: game.openDifficulties.count > 1, step: { game.nextDifficulty($0) }) { Text(GameData.shared.difficulty(game.difficulty).name).font(.chunky(15)).lineLimit(1).minimumScaleFactor(0.7) }
+                    ArrowRow(what: "zona", height: row, enabled: game.openZones.count > 1, step: { game.nextZone($0) }) { Text(GameData.shared.zone(game.zone).name).font(.chunky(14)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.86) }
+                    ArrowRow(what: "dificultatea", height: row, enabled: game.openDifficulties.count > 1, step: { game.nextDifficulty($0) }) { Text(GameData.shared.difficulty(game.difficulty).name).font(.chunky(15)).lineLimit(1).minimumScaleFactor(0.8) }
                     ArrowRow(what: "amenințarea", height: row, enabled: true, step: { game.threat = min(6, max(1, game.threat + $0)); game.play(.tick) }) {
-                        VStack(spacing: 2) { HStack(spacing: 1) { ForEach(1...6, id: \.self) { k in Symbol("craniu", 13).saturation(k <= game.threat ? 1 : 0).opacity(k <= game.threat ? 1 : 0.3) } }; Text("Amenințare \(game.threat)").font(.chunky(12, .semibold)).lineLimit(1).minimumScaleFactor(0.8) }
+                        VStack(spacing: 2) { HStack(spacing: 1) { ForEach(1...6, id: \.self) { k in Symbol("craniu", 13).saturation(k <= game.threat ? 1 : 0).opacity(k <= game.threat ? 1 : 0.3) } }; Text("Amenințare \(game.threat)").font(.chunky(12, .semibold)).lineLimit(1) }
                     }
                 }
             }
@@ -297,15 +298,15 @@ private struct OptionsPage: View {
         case .lesson: action("stea", "Reia tutorialul") { game.startLesson() }
         case .hand: choice("mana", "Mâna", game.options.leftHand ? "Stânga" : "Dreapta") { game.options.leftHand.toggle() }
         case .sensitivity: choice("tinta", "Sensibilitate", WatchOptions.names[min(2, max(0, game.options.sensitivity))]) { game.options.sensitivity = (game.options.sensitivity + 1) % 3 }
-        case .big: toggle("esenta", "Buton mare", \.bigButton, "Relicva, pe buton")
-        case .pilot: toggle("timp", "Pilot automat", \.autopilot, "Eroul merge singur")
-        case .second: toggle("mana", "Al doilea deget", \.secondFinger, "Pornește relicva")
+        case .big: toggle("esenta", "Buton mare", \.bigButton, "Pentru relicvă")
+        case .pilot: toggle("timp", "Pilot automat", \.autopilot, "Merge singur")
+        case .second: toggle("mana", "Al doilea deget", \.secondFinger, "Dă relicva")
         case .sound: toggle("sunet", "Sunete", \.sound)
-        case .saver: toggle("fulger", "Economie", \.saver, "30 de cadre, nu 60")
+        case .saver: toggle("fulger", "Economie", \.saver, "30 de cadre")
         case .health: action("rotita", "Diagnostic") { game.page = .health }
         }
     }
-    private func label(_ s: String, _ t: String, _ sub: String?) -> some View { HStack(spacing: 6) { Symbol(s, 20); VStack(alignment: .leading, spacing: 0) { Text(t).font(.chunky(15)); if let sub { Text(sub).font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.75)) } }.lineLimit(1).minimumScaleFactor(0.75); Spacer(minLength: 2) } }
+    private func label(_ s: String, _ t: String, _ sub: String?) -> some View { HStack(spacing: 6) { Symbol(s, 20); VStack(alignment: .leading, spacing: 0) { Text(t).font(.chunky(15)).minimumScaleFactor(0.8); if let sub { Text(sub).font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.75)) } }.lineLimit(1); Spacer(minLength: 2) } }
     private func row<L: View>(_ f: @escaping () -> Void, @ViewBuilder _ l: () -> L) -> some View { let c = HStack(spacing: 4) { l() }.padding(.horizontal, 9).wide(46).background(ArtFrame(.stone)).contentShape(Rectangle()); return Button { f(); game.play(.tick) } label: { c }.buttonStyle(CellButton()) }
     private func action(_ s: String, _ t: String, _ f: @escaping () -> Void) -> some View { row(f) { label(s, t, nil); Symbol("dreapta", 15).opacity(0.7) } }
     private func choice(_ s: String, _ t: String, _ v: String, _ f: @escaping () -> Void) -> some View { row(f) { label(s, t, nil); Text(v).font(.chunky(14)).foregroundStyle(Color.gold).lineLimit(1).fixedSize() } }
@@ -330,8 +331,8 @@ struct DoorsView: View {
                     Button { game.choose(k) } label: {
                         VStack(spacing: 5) {
                             Symbol(["lupta": "sabie", "elita": "craniu", "comoara": "moneda", "vatra": "inima", "boss": "craniu"][r.rawValue] ?? "sabie", 46)
-                            Text(r.name).font(.chunky(17)).lineLimit(1).minimumScaleFactor(0.7)
-                            Text(r.gain).font(.chunky(13, .medium)).foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
+                            Text(r.name).font(.chunky(17)).lineLimit(1).minimumScaleFactor(0.71)
+                            Text(r.gain).font(.chunky(13, .medium)).foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.93)
                         }.padding(4).frame(maxWidth: .infinity, maxHeight: .infinity)
                     }.buttonStyle(WatchButton(kind: .plate, down: .stoneDown))
                 } }
