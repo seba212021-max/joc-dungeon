@@ -309,7 +309,7 @@ private struct OptionsPage: View {
         case .pilot: toggle("timp", "Pilot automat", \.autopilot, "Merge singur")
         case .second: toggle("mana", "Al doilea deget", \.secondFinger, "Dă relicva")
         case .sound: toggle("sunet", "Sunete", \.sound)
-        case .look: choice("fulger", "Grafică", game.options.look.name, game.options.look == .performance ? "60 FPS" : "30 FPS") { game.options.look = game.options.look.next }
+        case .look: choice("putere", "Grafică", game.options.look.name, game.options.look == .performance ? "60 FPS" : "30 FPS") { game.options.look = game.options.look.next }
         case .fps: toggle("ceas", "Arată FPS", \.showFPS)
         case .health: action("rotita", "Diagnostic") { game.page = .health }
         }

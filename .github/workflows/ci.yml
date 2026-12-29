@@ -20,6 +20,7 @@ jobs:
     container: swift:6.2-noble
     steps:
       - uses: actions/checkout@v4
+      - run: (apt-get update && apt-get install -y python3) >/dev/null 2>&1; python3 scripts/check-icons.py
       - run: swift test -c release -Xswiftc -enable-testing --parallel
         working-directory: Packages/VatraKit
   # imaginile ceasului, desenate de motorul voxel; se refac doar când se schimbă motorul sau datele

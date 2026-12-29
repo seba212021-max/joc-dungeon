@@ -86,7 +86,7 @@ final class ArenaScene: SKScene {
         n.boss = sim.brief.boss == nil ? nil : sim.enemies.first { $0.boss != nil && $0.alive }.map { (max(0, $0.hp / $0.maxHP) * 40).rounded(.up) / 40 } ?? (sim.time > 1 ? 0 : 1)
         if let k = g.slot { n.cooldown = h.relicCD[k] / max(0.1, h.relicMax[k]); n.ready = sim.canUseRelic(k) && sim.allowsRelic }
         n.cooldown = (max(0, min(1, n.cooldown)) * 20).rounded() / 20
-        n.fps = g.options.showFPS ? "\(pace.now) FPS" : nil
+        n.fps = g.options.showFPS && pace.now > 0 ? "\(pace.now) FPS" : nil
         if n != g.hud { g.hud = n }
         guard let l = sim.lesson, g.lesson != nil else { return }
         let d = sim.data.lesson, won = l.after && l.rest > 0.25

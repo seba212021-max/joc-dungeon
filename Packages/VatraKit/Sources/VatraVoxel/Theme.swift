@@ -87,7 +87,7 @@ public extension Theme { static func fogColor(_ zone: String) -> (Double, Double
 extension Theme {
     /// Cât din podea stă sub bălți sau e lustruit, pe Ultra.
     static func wet(_ zone: String, camp: Bool) -> Float {
-        if camp { return 0.35 }
-        switch zone { case "cisterne": return 0.85; case "galerii": return 0.5; case "ghetar": return 0.6; case "bolta": return 0.5; case "inima": return 0.55; case "stup": return 0.4; case "orologiu": return 0.45; case "arhiva": return 0.35; case "gradina": return 0.4; case "forja": return 0.25; default: return 0.2 }
+        if camp { return 0.45 }
+        switch zone { case "cisterne": return 0.85; case "galerii", "ghetar", "bolta", "inima": return 0.65; case "stup", "orologiu", "gradina": return 0.55; case "arhiva": return 0.45; case "forja": return 0.4; default: return 0.35 }
     }
 }

@@ -58,7 +58,7 @@ public enum Icons {
     }
     /// Simbol de interfață: `Symbols.swift`.
     public static func symbol(_ id: String, size: Int = 96) -> Bitmap {
-        let lib = ModelLibrary.shared, k = lib.mesh("s_" + id), m = lib.meshes[k]
+        let lib = ModelLibrary.shared, k = lib.mesh(lib.models["s_" + id] == nil ? "s_stea" : "s_" + id) /* un nume greșit nu are voie să închidă jocul; îl prinde scripts/check-icons.py */, m = lib.meshes[k]
         return outlined(render([Instance(.move(-(m.lo + m.hi) / 2))], meshes: [k], size: size, center: .zero, span: 1.18, dir: F3(0.22, 0.34, 1)))
     }
     public static var symbolIDs: [String] { ModelLibrary.symbolArt.map(\.0) + ["rostogol"] }
