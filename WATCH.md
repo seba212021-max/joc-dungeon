@@ -1,0 +1,159 @@
+# VATRA pe Apple Watch
+
+Ecranul de referință este **Series 10, 46 mm: 416×496 px, adică 208×248 pt la 2x**. Camera, mărimea personajelor și meniurile se hotărăsc pe el. Pe 42 mm și pe cel mai mic ceas suportat (40 mm, 162×197 pt) jocul trebuie doar să încapă și să se citească. Series 10 are atingerea dublă a degetelor și nu are buton de acțiune.
+
+Stare: **[ ]** nefăcut, **[x]** făcut și verificat. Lângă fiecare criteriu e etapa: (1) controale, tutorial, simulator; (2) grafica unei zone și optimizarea; (3) zone, moduri, boși; (4) meniuri și vibrații; (5) finisaj și audit.
+
+## 1. Ce permite watchOS
+Verificat în documentația Apple pe 29 decembrie 2026.
+
+| Întrebare | Răspuns | Urmarea în joc |
+|---|---|---|
+| Metal, RealityKit | nu există pe watchOS | rămâne SpriteKit, cu imagini redate din modelele voxel |
+| [`SpriteView`](https://developer.apple.com/documentation/spritekit/spriteview) | din watchOS 7 | un singur `SpriteView`, 30 fps |
+| [`SKShader`](https://developer.apple.com/documentation/spritekit/skshader) | din watchOS 2; compilarea costă, deci se face la pornire | nimic nu depinde de el; se decide la etapa 2, după măsurare |
+| [Vibrații](https://developer.apple.com/documentation/watchkit/wkinterfacedevice/play(_:)) | doar tipurile gata făcute; una nouă o oprește pe cea veche, cu pauză de minimum 100 ms; nu merg în fundal; dese, consumă bateria | un singur loc le trimite, cu priorități și pauze (`SignalGate`) |
+| [Atingerea dublă a degetelor](https://developer.apple.com/documentation/watchos-apps/enabling-double-tap) | din watchOS 11, pornește **un control aflat pe ecran**; una singură pe ecran; nu merge cu economisirea bateriei | iconița relicvei din colț e acel control; degetul nu trebuie să o nimerească |
+| [Coroana](https://developer.apple.com/documentation/swiftui/view/digitalcrownrotation(detent:from:through:by:sensitivity:iscontinuous:ishapticfeedbackenabled:onchange:onidle:)) | din watchOS 9, cu pași și vibrație proprie; apăsarea ei nu ajunge la aplicație | alege relicva; în meniuri răsfoiește pagini |
+| Al doilea deget | [`SpatialEventGesture`](https://developer.apple.com/documentation/swiftui/spatialeventgesture) urmărește mai multe atingeri din watchOS 11, dar Apple nu spune ce raportează fiecare ceas; `DragGesture` urmărește una | scurtătură oprită din start, în Opțiuni; pagina Gesturi arată dacă ceasul tău o vede |
+| Marginile ecranului | glisările de la margine sunt ale sistemului și pot întrerupe gestul nostru | orice întrerupere oprește eroul; nimic important nu cere pornirea de la margine |
+
+## 2. Controale
+Un singur deget, trei gesturi, oriunde pe ecran. Pragurile stau în `gestures.json`, în puncte și secunde.
+
+| Gest | Ce face | Cum se recunoaște |
+|---|---|---|
+| **Ții și tragi** | mergi; joystick relativ, pornit din locul atins | degetul a trecut de zona moartă; dacă merge mai departe decât raza joystickului, centrul vine după el |
+| Ridici degetul | eroul se oprește, își alege ținta și atacă singur | – |
+| **Glisare scurtă și rapidă** | rostogolire în direcția ei | atingere scurtă, cu drum și viteză minime. În timpul tragerii: o smucitură mult mai rapidă decât o întoarcere obișnuită |
+| **Atingere scurtă** | relicva aleasă | scurtă și aproape pe loc. O atingere rapidă e mereu o comandă: ori glisare, ori atingere, niciodată nimic |
+
+- Cât merge, eroul nu atacă. Asta face alegerea clară: ori te miști, ori lovești. Dacă ținta e puțin prea departe, face singur pasul care lipsește, dar nu într-un pericol anunțat.
+- O comandă dată prea devreme așteaptă până când se poate; dacă trece timpul de așteptare, se aude și se simte că nu a mers.
+- **Coroana** intră în joc la a doua relicvă echipată: un pas = următoarea relicvă, cu iconița arătată o clipă lângă coroană.
+- **Atingerea dublă** și **al doilea deget** fac același lucru ca atingerea scurtă. Nimic nu depinde de ele.
+- Fără buton pe ecran; „Buton mare” e o opțiune.
+- Opțiuni: mâna (stânga sau dreapta), sensibilitate, buton mare, pilot automat, al doilea deget.
+- **Pilot automat**: eroul se mișcă singur; tu alegi rostogolirile și relicvele. Dacă tragi cu degetul, conduci tu.
+
+## 3. Tutorial
+60–90 de secunde, într-o cameră sigură. Nu poți muri, nu câștigi și nu pierzi nimic.
+
+| # | Text (maximum 6 cuvinte) | Mâna animată | Reușita |
+|---|---|---|---|
+| 1 | Ține și trage ca să mergi | apasă, trage, ține | eroul ajunge la lumină |
+| 2 | Ridică degetul. Eroul atacă singur | se ridică de pe ecran | inamicul lent cade |
+| 3 | Glisează ca să te ferești | mișcare scurtă, cu dâră | rostogolire; lovitura vine încetinit și apoi **așteaptă** |
+| 4 | Atinge ca să folosești relicva | o apăsare | grupul cade; până atunci eroul nu atacă singur |
+| 5 | (fără text) | – | o luptă scurtă, în două valuri |
+
+- Lecția trece doar după gestul corect. După 5 s fără reușită animația se repetă; după 2 greșeli animația e mai lentă, lumea la fel, iar gestul se recunoaște mai ușor.
+- Fiecare reușită: vibrație, lumină și bifă.
+- Se poate sări din orice lecție. Se reia din Opțiuni. Dacă e întrerupt, continuă de la lecția la care a rămas, chiar și după închiderea aplicației.
+- **Lecții târzii**, la prima ocazie reală, cel mult una pe luptă, niciodată în primele două lupte: simbolurile de pericol, rostogolirea perfectă, coroana, atingerea dublă, alegerea drumului (odată cu Expediția).
+- **Pagina „Gesturi”**: câte un ecran animat pentru fiecare, unde îl exersezi și vezi dacă a fost recunoscut.
+- După 14 zile fără joc: un singur ecran care amintește cele trei gesturi.
+
+## 4. Dificultate
+- Primele 3 lupte: doar cele 3 gesturi și inamici simpli. Apoi cel mult un lucru nou pe luptă.
+- Cel mult 4 inamici, din care cel mult 2 pregătesc un atac în același timp.
+- Atac greu = formă + lumină + vibrație. **Rostogolirea perfectă** (prin lovitură sau chiar înaintea ei) încetinește scurt inamicii și încarcă relicva. E bonus.
+- Ajutor discret: ținta aleasă după apropiere, viața rămasă și pericol; prada vine singură; poțiunea se bea singură. După 2 înfrângeri la rând primești o variantă mai ușoară, dacă vrei.
+
+## 5. Degetul și camera
+- Eroul stă puțin mai sus de centru. Camera se mută spre pericol și departe de deget.
+- Pericolele din afara ecranului au marcaj la margine. Nimic important nu stă doar sub deget.
+
+## 6. Moduri
+Se deschid pe rând: Arena → Expediția → Duelul → Provocarea zilei → Adâncul. Progresul de pe telefon le deschide mai repede.
+
+| Mod | Durată | Pe scurt |
+|---|---|---|
+| Arenă rapidă | 60–90 s | valuri scurte |
+| Expediție | 3–5 min | 3–4 camere mici și boss; între camere alegi din 2 căi, cu o atingere |
+| Duel | 1–3 min | orice boss întâlnit, cu atacuri adaptate |
+| Adâncul fără Sfârșit | etaje de ~40 s | boss la fiecare 10 |
+| Provocarea zilei | 1–2 min | generată pe ceas din dată; ratată, nu pierzi nimic |
+
+Când lași mâna jos, lupta se oprește și se salvează. La revenire continuă din același loc, după o numărătoare de 2 secunde.
+
+### Adaptări față de telefon
+| Pe telefon | Pe ceas | De ce |
+|---|---|---|
+| Rostogolire, atac, arc, poțiune, 3 relicve pe butoane | 3 gesturi; atacul, arcul și poțiunea sunt automate | un deget |
+| Grupuri mari | cel mult 4 inamici | ecran și lizibilitate |
+| Renașterea | se vede, dar se confirmă pe telefon | telefonul deține salvarea |
+
+## 7. Buget de performanță (Series 10)
+| Ce | Țintă |
+|---|---|
+| Cadre | 30 fps stabil; cel mai lent cadru din luptă sub 50 ms |
+| Intrarea în luptă | sub 2 s |
+| Memorie | sub 150 MB în total, din care imagini sub 60 MB |
+| Noduri pe scenă | sub 250; nicio formă vectorială și niciun text create în luptă |
+| Prima apariție a unui inamic | nicio randare de imagine în timpul luptei |
+| Ecran estompat, fundal | zero cadre |
+
+Calitatea scade singură în trepte (particule, ceață, umbre). Avertizările nu se schimbă niciodată. Simulatorul nu poate confirma fps, baterie sau căldură; ecranul de diagnostic le arată pe ceasul real.
+
+## 8. Criterii de acceptare
+
+### Controale
+- [ ] C1 (1) Cele 3 gesturi merg oriunde pe ecran; testele acoperă tragere, glisare, smucitură, atingere, întoarcere rapidă fără rostogolire falsă, întrerupere de sistem.
+- [ ] C2 (1) Pragurile stau într-un fișier de date; sensibilitatea le schimbă.
+- [ ] C3 (1) Comanda dată prea devreme se păstrează.
+- [ ] C4 (1) Coroana schimbă relicva doar cu două sau mai multe relicve, cu pas tactil și iconiță lângă coroană.
+- [ ] C5 (1) Atingerea dublă și al doilea deget sunt doar scurtături.
+- [ ] C6 (1) Fără buton permanent; mâna, sensibilitatea, butonul mare și pilotul automat sunt în Opțiuni.
+
+### Tutorial
+- [ ] T1 (1) Cinci lecții, în ordine, fiecare trece doar cu gestul corect; nu poți muri.
+- [ ] T2 (1) Repetare după 5 s, ajutor mai mare după 2 greșeli.
+- [ ] T3 (1) Se poate termina, sări, relua și continua după întrerupere (teste).
+- [ ] T4 (1) Pagina „Gesturi” cu exersare; reamintire după 14 zile.
+- [ ] T5 (1) Lecții târzii, cel mult una pe luptă.
+- [ ] T6 (1) Botul cu limite de om îl termină în 60–90 s.
+
+### Dificultate
+- [ ] D1 (3) Primele 3 lupte simple, apoi cel mult un lucru nou pe luptă.
+- [ ] D2 (1) Cel mult 4 inamici și cel mult 2 atacuri pregătite deodată (test).
+- [ ] D3 (1) Rostogolirea perfectă încetinește timpul și încarcă relicva; niciun mod nu o cere.
+- [ ] D4 (3) Varianta mai ușoară după 2 înfrângeri.
+
+### Ecran
+- [ ] E1 (1) Camera ferește eroul de deget și privește spre pericol.
+- [ ] E2 (1) Marcaje la margine pentru pericolele din afara ecranului.
+- [ ] E3 (5) Lupta se înțelege și cu o pată de mărimea degetului peste ecran.
+
+### Moduri
+- [ ] M1 (3) Cele cinci moduri, deschise pe rând.
+- [ ] M2 (1) Pauză la mâna lăsată jos și numărătoare de 2 s. (3) Lupta se reia și după închiderea aplicației.
+- [ ] M3 (3) Toate zonele, boșii, relicvele, runele și dificultățile merg pe ceas.
+- [ ] M4 (3) Botul cu limite de om termină toate modurile și zonele; durata și procentul de victorii sunt raportate.
+
+### Grafică
+- [ ] G1 (2) O zonă la calitate finală: siluete, contururi, animații cu pregătire, impact, revenire, lovire, moarte.
+- [ ] G2 (3) Celelalte zone, elementul unic al fiecăreia, boșii.
+- [ ] G3 (2) Pericolele folosesc simbolurile de pe telefon.
+- [ ] G4 (2) Viața e un arc pe marginea ecranului; nimic sub ora sistemului sau sub colțuri.
+
+### Meniuri
+- [ ] N1 (4) Cel mult 2 atingeri de la deschidere la luptă; pagini întregi cu coroana; niciun rând tăiat.
+- [ ] N2 (4) Echipament: comparație, echipare, relicve, întărire, rune, „Echipează ce e mai bun”.
+- [ ] N3 (4) Text de minimum 12 pt, zone de atingere de minimum 44 pt.
+
+### Vibrații și sunet
+- [ ] V1 (4) Vibrații distincte, fără suprapuneri; fiecare are și un semnal vizual.
+
+### Performanță
+- [ ] P1 (2) Imagini pregătite la build sau pe disc; memorie limitată; nimic randat în luptă.
+- [ ] P2 (2) Calitate adaptivă; zero cadre când ecranul e estompat.
+- [ ] P3 (2) Ecran de diagnostic.
+
+### Progres
+- [ ] S1 (1) Moartea, abandonul și închiderea bruscă nu scad nimic.
+- [ ] S2 (4) Acțiunile noi (relicvă, rună, întărire) sunt evenimente cu ID unic, testate offline, dublate, în altă ordine și cu o renaștere făcută pe telefon.
+
+### Simulatorul de pe iPhone
+- [ ] I1 (1) Setări → „Testează versiunea de ceas”: același cod, cadru de 46 mm la mărime reală, coroană pe margine.
+- [ ] I2 (1) Pornește cu o copie a progresului și nu îl modifică.
