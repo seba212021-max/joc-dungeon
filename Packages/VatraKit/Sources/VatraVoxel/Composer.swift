@@ -49,16 +49,18 @@ public final class SceneComposer {
 
     public init(_ s: GameSim) { theme = Theme.of(s.dungeon.zone); rebuild(s); focus = w3(s.hero.pos); heroPrev = s.hero.pos; buckets = Array(repeating: [], count: lib.meshes.count) }
     private var builtTiles: [Tile] = []
+    private(set) var lamps: [(p: F3, c: F3, r: Float)] = []
     /// Prima dată construiește tot; apoi doar bucățile din jurul tile-urilor schimbate (porți, ziduri sparte).
     func rebuild(_ s: GameSim) {
         let d = s.dungeon, m = WorldMesher(d, stage: campStage, trail: trail)
-        emitters = m.emitters; features = m.features; trail = m.trail; worldVersion = d.version
+        emitters = m.emitters; lamps = m.lamps; features = m.features; trail = m.trail; worldVersion = d.version
         if builtTiles.count == d.tiles.count {
             var dirty: Set<IPoint> = []
             for i in d.tiles.indices where d.tiles[i] != builtTiles[i] { let x = i % d.width, y = i / d.width; for a in [-2, 2] { for b in [-2, 2] { dirty.insert(IPoint(max(0, x + a) / WorldMesher.chunk, max(0, y + b) / WorldMesher.chunk)) } } }
             for k in chunks.indices where dirty.contains(IPoint(chunks[k].x, chunks[k].y)) { if var c = m.chunk(chunks[k].x, chunks[k].y) { c.revision = chunks[k].revision + 1; chunks[k] = c } }
         } else { chunks = m.build() }
         builtTiles = d.tiles
+        if s.mode == .arena || s.mode == .lesson { floorTiles = (0..<d.tiles.count).filter { d.tiles[$0].walkable }.map { SIMD2(Float($0 % d.width) + 0.5, Float($0 / d.width) + 0.5) } }
     }
     func r(_ a: Float, _ b: Float) -> Float { Float(rng.range(Double(a), Double(b))) }
 
@@ -351,6 +353,29 @@ public final class SceneComposer {
             if n > 0 { out.batches.append(Batch(mesh: i, instances: n == b.count ? b : Array(b.prefix(n)), castsShadow: i != 0)) }
         }
         return out
+    }
+    /// Decorul mare din față nu are voie să acopere podeaua arenei.
+    private func covers(_ f: Feature) -> Bool {
+        guard let id: String = switch f.kind { case .mushroom: "d_ciuperca"; case .crystal: "d_cristal"; case .shard: "d_ciob"; case .ice: "d_gheata"; case .comb: "d_fagure"; case .book: "d_carte"; case .dial: "d_cadran"; case .tree: "d_copac"; case .rib: "d_coasta"; case .gear: "d_roata"; case .rune: "d_runa0"; default: nil } else { return false }
+        let m = lib.meshes[lib.mesh(id)], r = max(m.hi.x, m.hi.z, -m.lo.x, -m.lo.z) * f.scale * 0.95, y0 = f.p.y + m.lo.y * f.scale, y1 = f.p.y + m.hi.y * f.scale, d = floorTiles
+        func q(_ p: F3) -> SIMD2<Float> { SIMD2(dot(p, Self.right), dot(p, Self.up)) }
+        let c = q(F3(f.p.x, 0, f.p.z)), top = c.y + y1 * Self.up.y + r * 0.6, low = c.y + y0 * Self.up.y - r * 0.6
+        return d.contains { t in let p = q(F3(t.x, 0, t.y)); return t.x + t.y < f.p.x + f.p.z && abs(p.x - c.x) < r + 0.3 && p.y < top && p.y > low }
+    }
+    private var floorTiles: [SIMD2<Float>] = []
+    /// Doar locul, fără personaje: fundalul ceasului. Aceeași lume, aceleași lumini și aceeași gradare ca pe telefon.
+    func backdrop(viewProj vp: Mat4, shadow: Mat4, eye: F3, center: F3) -> RenderFrame {
+        for i in buckets.indices { buckets[i].removeAll(keepingCapacity: true) }
+        outlines.removeAll(); ghosts.removeAll(); particles.removeAll(); focus = center; time = 3
+        var lights: [PointLight] = [], blend: [FXVertex] = [], add: [FXVertex] = []
+        features.removeAll(where: covers)
+        scenery({ m, t, c, x in self.buckets[m].append(Instance(t, tint: c, fx: x)) }, &blend, &add, &lights, Self.right, Self.up)
+        let sun = normalize(F3(0.30, 1, 0.62)), h = theme
+        var u = Uniforms(viewProj: vp, shadow: shadow, eye: F4(eye.x, eye.y, eye.z, time), sun: F4(sun.x, sun.y, sun.z, h.sunPower), sunColor: F4(h.sun.x, h.sun.y, h.sun.z, 0), sky: F4(h.sky.x, h.sky.y, h.sky.z, 2048), ground: F4(h.ground.x, h.ground.y, h.ground.z, 0), fog: F4(h.fog.x, h.fog.y, h.fog.z, h.fogDensity * 0.75), focus: F4(center.x, 0, center.z, 0), params: F4(1, 0.95, 1, 1.05))
+        u.mist = F4(h.mist.x, h.mist.y, h.mist.z, h.mistAmount * 0.7); u.abyss = F4(h.abyss.x, h.abyss.y, h.abyss.z, 0); u.shade = F4(h.shade.x, h.shade.y, h.shade.z, h.caustics); u.glow = F4(h.glow.x, h.glow.y, h.glow.z, 0)
+        var f = RenderFrame(uniforms: u); f.chunks = Array(chunks.indices); f.lights = lights; f.blended = blend; f.additive = add
+        for (i, b) in buckets.enumerated() where !b.isEmpty { f.batches.append(Batch(mesh: i, instances: b, castsShadow: true)) }
+        return f
     }
     private func contour(_ mesh: Int, _ t: Affine, _ c: F3, _ width: Float = 1) { outlines[mesh, default: []].append(Instance(t, tint: F4(c.x, c.y, c.z, 1), fx: F4(width, 0, 0, 0))) }
     static func bossRim(_ id: String) -> F3 { switch id { case "mesterul": F3(0.45, 0.8, 1.2); case "matca": F3(1, 0.62, 0.7); case "ocnasul": F3(1, 0.75, 0.4); case "stingatorul": F3(1, 0.5, 1); case "crivatul": F3(1, 0.78, 0.5); case "regina": F3(0.75, 0.6, 1.2); case "arhivarul": F3(1, 0.85, 0.5); case "ceasornicareasa": F3(0.5, 0.9, 1.25); case "dintaiul": F3(1, 0.42, 0.4); case "gradinarul": F3(0.8, 0.65, 1.2); default: F3(0.75, 1.1, 0.4) } }

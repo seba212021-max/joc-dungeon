@@ -2,6 +2,8 @@ import Foundation
 import VatraCore
 import VatraVoxel
 
+/// Texturile se nasc o singură dată, înainte de lucrul în paralel.
+enum Shade0 { static let ready: Void = { _ = Sprites.hero(.starter, dir: 0, pose: .idle(0)) }() }
 setvbuf(stdout, nil, _IOLBF, 0)
 let args = CommandLine.arguments
 /// Harta din jurul eroului: @ erou, e dușman, p obiect, ~ lichid, # zid.
@@ -151,22 +153,46 @@ case "preview":
         let sec = Int(Date().timeIntervalSince(t0) * 10), fx = (f.blended.count + f.additive.count) / 3
         print("\(list[k]): \(f.instanceCount) instanțe, \(f.lights.count) lumini, \(tris) triunghiuri, fx \(fx), \(sec) zecimi s")
     }
-case "watch":
-    // compune un cadru de arenă ca pe ceas: fundal + sprite-uri
-    let zone = args.count > 3 ? args[3] : "galerii", k: Float = 50
-    let s = GameSim(mode: .arena, mission: MissionConfig(zone: zone, difficulty: "scanteie", threat: 1, seed: 4), loadout: BotRun.gear(power: 4), tuning: .watch())
-    var bot = ThumbBot(seed: 2, skill: 0.6)
-    for _ in 0..<4000 { s.step(1.0 / 60, bot.input(s, 1.0 / 60)); if s.enemies.count >= 3 && s.hero.swinging && s.hero.swingT > 0.1 && !s.telegraphs.isEmpty { break } }
-    let t0 = Date(), (bg, c) = Sprites.arena(s.dungeon, pixelsPerUnit: k); let t1 = Date()
-    var o = bg; let size = Int(k * Sprites.span)
-    func put(_ b: Bitmap, _ p: Vec2) { let a = Iso.project(p), q = Iso.project(c), cx = Double(bg.width) / 2 + (a.x - q.x) * Double(k), cy = Double(bg.height) / 2 - (a.y - q.y + 0.62 * 0.74) * Double(k); for y in 0..<b.height { for x in 0..<b.width { let X = Int(cx) - b.width / 2 + x, Y = Int(cy) - b.height / 2 + y, i = (y * b.width + x) * 4; if X >= 0, Y >= 0, X < o.width, Y < o.height, b.data[i + 3] > 127 { for n in 0..<3 { o.data[(Y * o.width + X) * 4 + n] = b.data[i + n] } } } } }
-    for t in s.telegraphs { let b = Sprites.telegraph(t.shape, angle: t.angle, fill: Float(t.t / t.duration), style: t.hitsEnemies ? 1 : t.harmless ? 2 : 0, pixelsPerUnit: k), a = Iso.project(t.pos), q = Iso.project(c), cx = Int(Double(bg.width) / 2 + (a.x - q.x) * Double(k)) - b.width / 2, cy = Int(Double(bg.height) / 2 - (a.y - q.y) * Double(k)) - b.height / 2
-        for y in 0..<b.height { for x in 0..<b.width { let X = cx + x, Y = cy + y, i = (y * b.width + x) * 4, al = Int(b.data[i + 3]); if X >= 0, Y >= 0, X < o.width, Y < o.height { for n in 0..<3 { let j = (Y * o.width + X) * 4 + n; o.data[j] = UInt8((Int(b.data[i + n]) * al + Int(o.data[j]) * (255 - al)) / 255) } } } } }
-    var list: [(Vec2, Bitmap)] = s.enemies.map { ($0.pos, Sprites.enemy($0.def.id, dir: Sprites.direction($0.facing), pose: $0.state == .windup ? .windup : .walk(1), size: size, elite: $0.elite != nil)) }
-    list.append((s.hero.pos, Sprites.hero(s.loadout, dir: Sprites.direction(s.hero.facing), pose: .attack(combo: 0, frame: 1), size: size)))
-    for (p, b) in list.sorted(by: { Iso.depth($0.0) < Iso.depth($1.0) }) { put(b, p) }
-    let r = Iso.unproject(Iso.project(Vec2(3, 5)).x, Iso.project(Vec2(3, 5)).y); print("invers", r.x, r.y, "fundal \(bg.width)x\(bg.height) în", t1.timeIntervalSince(t0), "s; sprite", Date().timeIntervalSince(t1) / Double(list.count))
-    try! o.png().write(to: URL(fileURLWithPath: args[2]))
+case "ceas":
+    // cadre de ceas: ceas <folder> <zonă,zonă…> [arena 0-2]
+    let dir = URL(fileURLWithPath: args[2]), zones = (args[3] == "toate" ? Theme.zones + ["gradina"] : args[3].split(separator: ",").map(String.init)), seed = UInt64(args.count > 4 ? args[4] : "0")!
+    _ = ModelLibrary.shared; _ = Shade0.ready; _ = WatchLight.noise
+    DispatchQueue.concurrentPerform(iterations: zones.count) { k in
+        // „boss:zonă” = etajul cu boss
+        let n = zones[k].split(separator: ":").map(String.init), z = n.last!, m = MissionConfig(zone: z, difficulty: "scanteie", threat: 1, seed: seed)
+        let s: GameSim
+        if n[0] == "boss" { s = GameSim(mode: .arena, mission: { var b = MissionConfig.depth(10, seed: seed); b.zone = z; return b }(), loadout: BotRun.gear(power: 6), tuning: .watch()) }
+        else if n[0] == "lectie" { s = GameSim(mode: .lesson, mission: MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 7), loadout: BotRun.gear(power: 4), tuning: .watch(), lesson: LessonStep(rawValue: Int(n[1])!)!) }
+        else { s = GameSim(mode: .arena, mission: m, loadout: BotRun.gear(power: 4), tuning: .watch()) }
+        let t = Date(), p = WatchPreview(s), b = Int(Date().timeIntervalSince(t) * 1000); p.play(); let l = p.director.items
+        try! p.frame().png().write(to: dir.appendingPathComponent("w-\(n.joined(separator: "-")).png")); print(zones[k], b, "ms", l.count, "piese", l.filter { $0.kind == .glow || $0.kind == .blend }.count, "efecte", p.director.lamps.count, "lumini")
+    }
+case "atlas":
+    // imaginile ceasului, pregătite înainte de build: atlas <folder>
+    let dir = URL(fileURLWithPath: args[2]), d = GameData.shared, t0 = Date(); try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); _ = Shade0.ready
+    var jobs: [(String, () -> Data)] = [(Stage.file("galerii", nil), { Stage.bake(GameSim(mode: .lesson, mission: MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 0), loadout: .starter, tuning: .watch())).packed() })]
+    for z in Theme.zones + ["gradina"] { for k in 0..<MissionConfig.arenas { jobs.append((Stage.file(z, k), { Stage.bake(GameSim(mode: .arena, mission: MissionConfig(zone: z, difficulty: "scanteie", threat: 1, seed: UInt64(k)), loadout: .starter, tuning: .watch())).packed() })) } }
+    let lock = NSLock(); var total = 0
+    func save(_ n: String, _ b: Data) { try! b.write(to: dir.appendingPathComponent(n + ".vatra")); lock.lock(); total += b.count; lock.unlock() }
+    DispatchQueue.concurrentPerform(iterations: jobs.count) { save(jobs[$0].0, jobs[$0].1()) }
+    save(Sheet.file(WatchObjects.file), WatchObjects.sheet().packed()); for e in d.enemies { save(Sheet.file(e.id), Sheet.enemy(e.id).packed()) }
+    for b in d.bosses { for k in 0..<b.phases.count { save(Sheet.file(Sheet.boss(b.id, k)), Sheet.enemy(b.id, phase: k).packed()) } }
+    print("\(jobs.count) scene, \(d.enemies.count) foi, \(total / 1_048_576) MB, \(Int(Date().timeIntervalSince(t0))) s")
+case "shadere":
+    // sursele shaderelor de ceas și cazuri cu imaginea pe care trebuie s-o dea fiecare: vezi scripts/check-watch-shaders.mjs
+    let dir = URL(fileURLWithPath: args[2]); try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); WatchCheck.write(to: dir)
+case "masoara":
+    // cât costă imaginile ceasului și cum arată: masoara <folder> <zone>
+    func time<T>(_ n: String, _ f: () -> T) -> T { let t = Date(), r = f(); print(n, Int(Date().timeIntervalSince(t) * 1000), "ms"); return r }
+    let dir = URL(fileURLWithPath: args[2]), z = args.count > 3 ? args[3] : "galerii"
+    _ = Sprites.hero(.starter, dir: 0, pose: .idle(0))
+    let s = GameSim(mode: .arena, mission: MissionConfig(zone: z, difficulty: "scanteie", threat: 1, seed: 0), loadout: BotRun.gear(power: 4), tuning: .watch())
+    let st = time("scena") { Stage.bake(s) }; print(st.info.width, st.info.height, st.info.pieces.count, "bucăți", st.cutouts.height)
+    try! st.color.png().write(to: dir.appendingPathComponent("s-\(z).png")); try! st.relief.png().write(to: dir.appendingPathComponent("r-\(z).png")); try! st.cutouts.png().write(to: dir.appendingPathComponent("c-\(z).png"))
+    if args.count > 4 {
+        let h1 = time("erou 1x") { Sheet.hero(BotRun.gear(power: 4)) }, h2 = time("erou 2x") { Sheet.hero(BotRun.gear(power: 4), supersample: 2) }, e = time("dușman 2x") { Sheet.enemy("muced") }
+        for (n, h) in [("h1", h1), ("h2", h2), ("e", e)] { print(n, h.info.sizes); for (k, p) in h.pages.enumerated() { try! p.png().write(to: dir.appendingPathComponent("\(n)-\(k).png")) } }
+    }
 case "models":
     // planșă cu personajele: models <fișier> [eroi|inamici|bosi|arme|obiecte]
     let S = 240, what = args.count > 3 ? args[3] : "eroi", list = Icons.gallery(what)

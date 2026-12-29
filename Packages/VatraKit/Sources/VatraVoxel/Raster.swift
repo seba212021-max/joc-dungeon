@@ -35,7 +35,9 @@ public struct SoftwareRenderer {
         } }
     }
 
-    private mutating func mesh(_ m: Mesh, _ inst: Instance, _ u: Uniforms, _ lights: [PointLight], shadow: ShadowMap?) {
+    /// Ce se scrie pentru fiecare pixel: culoarea luminată sau, pentru lumina vie a ceasului, relieful și locul din lume.
+    enum Pass { case color, relief, place }
+    private mutating func mesh(_ m: Mesh, _ inst: Instance, _ u: Uniforms, _ lights: [PointLight], shadow: ShadowMap?, pass: Pass = .color) {
         let t = inst.m, nn = faceNormals.map { normalize(t.rotate($0)) }, tx = Shade.tangent.map { normalize(t.rotate($0)) }, ty = Shade.bitangent.map { normalize(t.rotate($0)) }
         var pos: [F3] = [], clip: [F4] = []; pos.reserveCapacity(m.vertices.count); clip.reserveCapacity(m.vertices.count)
         for v in m.vertices { var p = t.apply(F3(v.x, v.y, v.z)); if v.la > 0 { p.x += sin(u.eye.w * 1.7 + p.x + p.z) * Float(v.la) / 255 * 0.09 }; pos.append(p); clip.append(u.viewProj * F4(p.x, p.y, p.z, 1)) }
@@ -52,6 +54,8 @@ public struct SoftwareRenderer {
                 if Shade.dissolved(s.local, inst.fx.y) { return nil }
                 s.pos = pos[ia] * x + pos[ib] * y + pos[ic] * z; s.baked = ba * x + bb * y + bc * z
                 s.uv = (min(0.9999, l(a.u, b.u, c.u)), min(0.9999, l(a.v, b.v, c.v))); s.ao = l(a.ao, b.ao, c.ao); s.blend = l(a.a, b.a, c.a); s.shore = l(a.pad, b.pad, c.pad)
+                if pass == .place { return F4(s.pos.x, s.pos.y, s.pos.z, 1) }
+                if pass == .relief { return Shade.relief(s, inst: inst) }
                 let o = Shade.surface(s, inst: inst, u: u, lights: lights, sun: sun)
                 return F4(o.x, o.y, o.z, 1)
             }
@@ -74,14 +78,14 @@ public struct SoftwareRenderer {
         }
     }
     /// Cadru complet: umbre, lume, instanțe, efecte, bloom, tonuri.
-    public static func render(_ f: RenderFrame, chunks: [WorldChunk], width: Int, height: Int, transparent: Bool = false, outline: Float = 0.022, lib: ModelLibrary = .shared) -> Bitmap {
+    public static func render(_ f: RenderFrame, chunks: [WorldChunk], width: Int, height: Int, transparent: Bool = false, outline: Float = 0.022, shadowSize: Int = 1024, lib: ModelLibrary = .shared) -> Bitmap {
         var shadow: ShadowMap?
         if f.uniforms.params.x > 0 {
-            var r = SoftwareRenderer(width: 1024, height: 1024); let vp = f.uniforms.shadow
+            let S = shadowSize; var r = SoftwareRenderer(width: S, height: S); let vp = f.uniforms.shadow
             func solid(_ m: Mesh, _ t: Affine) { let o = m.vertices.map { v -> F4 in let p = t.apply(F3(v.x, v.y, v.z)); return vp * F4(p.x, p.y, p.z, 1) }; for i in stride(from: 0, to: m.indices.count, by: 3) { r.tri(o[Int(m.indices[i])], o[Int(m.indices[i + 1])], o[Int(m.indices[i + 2])], cull: .none, write: true) { _, _, _, _ in .zero } } }
             for c in f.chunks { solid(chunks[c].mesh, .identity) }
             for b in f.batches where b.castsShadow { for i in b.instances { solid(lib.meshes[b.mesh], i.m) } }
-            shadow = ShadowMap(size: 1024, d: r.depth)
+            shadow = ShadowMap(size: S, d: r.depth)
         }
         var r = SoftwareRenderer(width: width, height: height)
         let bg = F4(f.uniforms.abyss.x, f.uniforms.abyss.y, f.uniforms.abyss.z, transparent ? 0 : 1)
@@ -104,6 +108,22 @@ public struct SoftwareRenderer {
         }
         if f.uniforms.params.z > 0 { r.bloom() }
         return r.finish(f.uniforms)
+    }
+    /// Aceleași triunghiuri, dar cu relieful sau locul din lume în loc de culoare.
+    static func buffer(_ f: RenderFrame, chunks: [WorldChunk], width: Int, height: Int, pass: Pass, lib: ModelLibrary = .shared) -> [F4] {
+        var r = SoftwareRenderer(width: width, height: height)
+        for c in f.chunks { r.mesh(chunks[c].mesh, Instance(.identity), f.uniforms, [], shadow: nil, pass: pass) }
+        for b in f.batches { for i in b.instances { r.mesh(lib.meshes[b.mesh], i, f.uniforms, [], shadow: nil, pass: pass) } }
+        return r.color
+    }
+    /// Cât din fiecare pixel e acoperit de umbra instanțelor pe podea, cu soarele în direcția `sun`.
+    static func cast(_ l: [Instance], _ ids: [Int], _ vp: Mat4, sun: F3, width: Int, height: Int, lib: ModelLibrary = .shared) -> [Float] {
+        var r = SoftwareRenderer(width: width, height: height)
+        for (i, id) in zip(l, ids) {
+            let m = lib.meshes[id], o = m.vertices.map { v -> F4 in var p = i.m.apply(F3(v.x, v.y, v.z)); let h = max(0, p.y); p -= sun * (h / sun.y); return vp * F4(p.x, 0, p.z, 1) }
+            for k in stride(from: 0, to: m.indices.count, by: 3) { r.tri(o[Int(m.indices[k])], o[Int(m.indices[k + 1])], o[Int(m.indices[k + 2])], cull: .none, write: false) { _, _, _, _ in F4(1, 1, 1, 1) } }
+        }
+        return r.color.map(\.x)
     }
     private mutating func bloom() {
         let s = 4, bw = w / s, bh = h / s

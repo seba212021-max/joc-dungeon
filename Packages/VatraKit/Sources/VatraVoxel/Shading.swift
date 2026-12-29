@@ -84,6 +84,13 @@ enum Shade {
         if fx.y > 0 { let e = h21((i.local.x * 16).rounded(.down) + (i.local.z * 16).rounded(.down) * 7, (i.local.y * 16).rounded(.down)) - fx.y; if e < 0.14 { c += F3(1.4, 0.6, 0.15) * (1 - e / 0.14) } }
         return fog(c, i.pos, u, time)
     }
+    /// Relieful unui punct, văzut din camera ceasului: x, y = normala pe ecran, z = strălucirea proprie (sub 0,5) sau apropierea malului (peste 0,5, doar lichide).
+    static func relief(_ i: In, inst: Instance) -> F4 {
+        let kind = i.layer / Layer.variants, r = Iso.right, u = Iso.up
+        if kind == Int(Layer.liquid.rawValue) || kind == Int(Layer.lava.rawValue) { return F4(dot(i.n, r), dot(i.n, u), i.normal == 2 ? 0.55 + 0.45 * min(1, i.shore) : 0.5, 1) }
+        let m = sample(i.layer, i.uv.0, i.uv.1), n = normalize(i.n + i.tx * (m.nx * 1.1) + i.ty * (m.ny * 1.1))
+        return F4(dot(n, r), dot(n, u), 0.45 * min(1, max(i.emissive, m.glow) + inst.tint.w), 1)
+    }
     /// Pixelii dizolvați nu se desenează.
     @inline(__always) static func dissolved(_ l: F3, _ k: Float) -> Bool { k > 0 && h21((l.x * 16).rounded(.down) + (l.z * 16).rounded(.down) * 7, (l.y * 16).rounded(.down)) < k }
 

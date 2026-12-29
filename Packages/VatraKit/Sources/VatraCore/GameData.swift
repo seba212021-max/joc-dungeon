@@ -298,6 +298,9 @@ public struct MissionConfig: Codable, Equatable, Hashable, Sendable {
         m.floor = f
         return m
     }
+    /// Care dintre arenele de ceas îi revine misiunii. Locul depinde doar de ea, ca fundalul să poată fi pregătit la build.
+    public static let arenas = 3
+    public var arena: Int { Int(seed % UInt64(Self.arenas)) }
     public var isBossFloor: Bool { kind == .adancul && floor % Int(GameData.shared.mission(.adancul).every ?? 10) == 0 }
     /// Suma riscurilor alese și a tipului de misiune.
     public func bonus(_ d: GameData = .shared) -> (hp: Double, damage: Double, luck: Double, coins: Double, xp: Double) {

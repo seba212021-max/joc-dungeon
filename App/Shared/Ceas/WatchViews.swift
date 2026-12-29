@@ -11,6 +11,7 @@ struct WatchRoot: View {
             case nil: MenuView()
             case .gear: GearView().overlay(alignment: .topLeading) { BackButton(to: nil) }
             case .options: OptionsView().overlay(alignment: .topLeading) { BackButton(to: nil) }
+            case .health: HealthView().overlay(alignment: .topLeading) { BackButton(to: .options) }
             case .gestures: GesturesView().overlay(alignment: .topLeading) { BackButton(to: .options) }
             }
         case .remind: RemindView()
@@ -145,6 +146,8 @@ struct OptionsView: View {
                 toggle("timp", "Pilot automat", \.autopilot, "Eroul merge singur")
                 toggle("mana", "Al doilea deget", \.secondFinger, "Pornește relicva")
                 toggle("sunet", "Sunete", \.sound)
+                toggle("fulger", "Economie", \.saver, "30 de cadre, nu 60")
+                action("rotita", "Diagnostic") { game.page = .health }
             }.foregroundStyle(.white).padding(.horizontal, 6).padding(.bottom, 14)
         }.background(WatchBackdrop())
     }
@@ -158,6 +161,36 @@ struct OptionsView: View {
             label(s, t, sub)
             ZStack(alignment: on ? .trailing : .leading) { ArtFrame(.track).frame(width: 42, height: 24); Rectangle().fill(on ? Color.ember : .gray).frame(width: 17, height: 17).overlay(Rectangle().stroke(Color.ink, lineWidth: 2)).padding(.horizontal, 3) }
         }.accessibilityValue(on ? "Pornit" : "Oprit")
+    }
+}
+
+/// Cum a mers ultima luptă pe ceasul acesta.
+struct HealthView: View {
+    @EnvironmentObject var game: WatchGame
+    var body: some View {
+        let h = game.health, p = h.pace
+        ScrollView {
+            VStack(spacing: 5) {
+                Text("Ultima luptă").font(.carved(16)).foregroundStyle(Color.gold)
+                if p.frames == 0 { Text("Joacă o luptă, apoi revino aici.").font(.chunky(14)).multilineTextAlignment(.center).padding(.vertical, 10) } else {
+                    row("Cadre pe secundă", String(format: "%.0f din %d", p.fps, p.step.fps))
+                    row("Cel mai lent cadru", "\(Int((p.worst * 1000).rounded())) ms")
+                    row("Cadre întârziate", String(format: "%.1f%%", 100 * Double(p.slow) / Double(p.frames)))
+                    row("Efecte", p.step.name)
+                    row("Încărcare", String(format: "%.1f s", h.load))
+                    row("Imagini", "\(h.bytes / 1_048_576) MB")
+                }
+                row("Memorie", Self.memory.map { "\($0) MB" } ?? "necunoscută")
+                row("Baterie", h.battery.map { "\(Int(($0 * 100).rounded()))% în \(Int(h.minutes.rounded())) min" } ?? "doar pe ceas")
+            }.foregroundStyle(.white).padding(.horizontal, 6).padding(.bottom, 14)
+        }.background(WatchBackdrop())
+    }
+    private func row(_ t: String, _ v: String) -> some View { HStack(spacing: 5) { Text(t).foregroundStyle(.white.opacity(0.8)); Spacer(minLength: 0); Text(v).foregroundStyle(Color.gold).monospacedDigit() }.font(.chunky(13)).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 9).frame(maxWidth: .infinity, minHeight: 28).background(ArtFrame(.track)) }
+    /// Memoria folosită de aplicație, în MB.
+    private static var memory: Int? {
+        var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let k = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }
+        return k == KERN_SUCCESS ? Int(i.phys_footprint / 1_048_576) : nil
     }
 }
 

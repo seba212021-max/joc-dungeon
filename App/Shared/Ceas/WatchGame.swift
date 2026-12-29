@@ -2,6 +2,9 @@ import SwiftUI
 import VatraAudio
 import VatraCore
 import VatraVoxel
+#if os(watchOS)
+import WatchKit
+#endif
 
 struct ArenaHUD: Equatable {
     var hp = 1.0, shield = false, wave = 0, waves = 5, ready = true, cooldown = 0.0, message: String?, tip: String?
@@ -17,14 +20,24 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
 /// Opțiunile ceasului; țin de ceas, nu de personaj.
 struct WatchOptions: Codable, Equatable {
     var leftHand = false, sensitivity = 1, bigButton = false, autopilot = false, secondFinger = false, sound = true
+    /// Economie de baterie: 30 de cadre pe secundă în loc de 60.
+    var saver = false
     static let names = ["Mică", "Normală", "Mare"]
+    init() {}
+    /// O opțiune nouă nu le șterge pe cele alese deja.
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self); func get<T: Decodable>(_ k: CodingKeys, _ v: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? v }
+        leftHand = get(.leftHand, false); sensitivity = get(.sensitivity, 1); bigButton = get(.bigButton, false); autopilot = get(.autopilot, false); secondFinger = get(.secondFinger, false); sound = get(.sound, true); saver = get(.saver, false)
+    }
 }
+/// Ce s-a măsurat în ultima luptă, pentru ecranul de diagnostic.
+struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.0, battery: Double? }
 
 /// Starea aplicației de ceas: progresul văzut de jucător, lupta curentă, sincronizarea.
 /// Pe telefon rulează același cod, cu `sandbox`: o copie a progresului, care nu se scrie și nu se trimite nicăieri.
 @MainActor final class WatchGame: ObservableObject {
     enum Screen { case menu, loading, arena, result, remind }
-    enum Page: Hashable { case gear, options, gestures }
+    enum Page: Hashable { case gear, options, gestures, health }
     @Published var screen = Screen.menu
     @Published var page: Page?
     @Published private(set) var view: SaveGame
@@ -87,6 +100,7 @@ struct WatchOptions: Codable, Equatable {
         persist(); link.activate()
         if let n = arg("-auto") { auto = WatchAuto.start(n, self); return } // probele din CI
         #endif
+        ArenaArt.warm(view.loadout)
         if !coach.learned { startLesson(coach.step) } else if coach.rusty() { screen = .remind }
     }
     private func keep<T: Encodable>(_ v: T, _ k: String) { if demo == nil, let d = try? JSONEncoder().encode(v) { prefs.set(d, forKey: k) } }
@@ -124,7 +138,7 @@ struct WatchOptions: Codable, Equatable {
         if !state.pending.isEmpty, Date().timeIntervalSince(resent) > 10 { resent = Date(); link.resend() }
     }
     #endif
-    func equip(_ i: Item) { record([.equip(itemID: i.id, at: view.equipTime(i.definition().slot))]); play(.tick) }
+    func equip(_ i: Item) { record([.equip(itemID: i.id, at: view.equipTime(i.definition().slot))]); play(.tick); ArenaArt.warm(view.loadout) }
     var chestPrice: Int { GameData.shared.watch.chestPrice }
     @Published private(set) var lastChest: Item?
     func buyChest() {
@@ -172,7 +186,7 @@ struct WatchOptions: Codable, Equatable {
     static let corner = CGSize(width: 58, height: 52)
     private func applyOptions() {
         let s = GameData.shared.touch.sensitivity
-        pad.reader.sensitivity = s[min(s.count - 1, max(0, options.sensitivity))]; pad.secondFinger = options.secondFinger
+        pad.reader.sensitivity = s[min(s.count - 1, max(0, options.sensitivity))]; pad.secondFinger = options.secondFinger; if let s = scene, s.pace.saving != options.saver { s.pace = WatchPace(grade: s.pace.grade, saving: options.saver); fps = s.pace.step.fps }
         scene?.controls.pilot = options.autopilot && scene?.sim.mode != .lesson ? scene?.controls.pilot ?? Bot(seed: 5, skill: 0.55) : nil
     }
     func touch(_ id: AnyHashable, _ phase: TouchPad.Phase, _ p: CGPoint, _ t: Double) {
@@ -235,18 +249,18 @@ struct WatchOptions: Codable, Equatable {
         loadingText = mode == .lesson ? "Primii pași" : m.kind == .adancul ? "Etajul \(m.floor)" : "Se aprinde arena"
         screen = .loading; result = nil; leaving = false; pick = 0; lesson = nil; crownShown = false
         Task.detached(priority: .userInitiated) {
-            let art = ArenaArt(m, l, mode: mode)
+            let t = Date(), art = ArenaArt(m, l, mode: mode), took = Date().timeIntervalSince(t)
             await MainActor.run {
                 guard token == self.loadToken else { return }
                 let s = last?.descend() ?? GameSim(mode: mode, mission: m, loadout: l, tuning: .watch(), lesson: step); s.ownedRelics = owned; s.knownCombos = combos; s.knownSecrets = secrets
-                self.show(ArenaScene(sim: s, art: art))
+                self.health.load = took; self.show(ArenaScene(sim: s, art: art))
                 if m.kind == .adancul { self.say(m.isBossFloor ? "Boss" : "Etajul \(m.floor)") }
                 self.play(.start)
             }
         }
     }
     private func show(_ sc: ArenaScene) {
-        sc.game = self; sc.driver = driver; scene = sc
+        sc.game = self; sc.driver = driver; scene = sc; sc.pace = WatchPace(grade: health.pace.grade, saving: options.saver); fps = sc.pace.step.fps; began = Date(); charge = Self.battery
         let m = sc.sim.mission
         hud = ArenaHUD(waves: m.kind == .adancul ? (m.isBossFloor ? 1 : 2) : GameData.shared.watch.waves.count)
         lesson = sc.sim.lesson.map { LessonHUD(step: $0.step, resting: true) }
@@ -303,7 +317,25 @@ struct WatchOptions: Codable, Equatable {
         guard lesson != nil else { return }
         coach.finishLesson(); lesson = nil; close(.menu)
     }
-    private func close(_ to: Screen) { loadToken += 1; scene?.isPaused = true; scene = nil; leaving = false; countdown = 0; screen = to }
+    // MARK: Măsurători
+    /// Cadrele cerute ecranului: 60, sau 30 când ceasul nu ține pasul ori se economisește bateria.
+    @Published private(set) var fps = 60
+    private(set) var health = WatchHealth()
+    private var began = Date(), charge: Double?
+    func paced(_ p: WatchPace) { fps = p.step.fps }
+    static var battery: Double? {
+        #if os(watchOS)
+        let d = WKInterfaceDevice.current(); d.isBatteryMonitoringEnabled = true; let v = d.batteryLevel; return v < 0 ? nil : Double(v)
+        #else
+        nil
+        #endif
+    }
+    private func measure() {
+        guard let s = scene, !s.frozen else { return }
+        health.pace = s.pace; health.bytes = s.art.bytes + ArenaSheets.shared.bytes; let t = Date().timeIntervalSince(began) / 60; health.minutes += t
+        if let a = charge, let b = Self.battery { health.battery = (health.battery ?? 0) + max(0, a - b) }
+    }
+    private func close(_ to: Screen) { measure(); loadToken += 1; scene?.isPaused = true; scene = nil; leaving = false; countdown = 0; screen = to }
     /// XP-ul și monedele se strâng, ca să nu trimitem un eveniment pentru fiecare dușman.
     private func bank() -> [SyncAction] {
         var a: [SyncAction] = []
@@ -318,7 +350,7 @@ struct WatchOptions: Codable, Equatable {
             // etaj terminat: recordul se trimite pe loc, apoi scena următoare
             descending = true; let n = s.mission.floor; cleared = n; best = best || n > view.depthRecord; record([.depth(n)]); play(.step)
             let t = loadToken
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.descending = false; guard t == self.loadToken, self.screen == .arena else { return }; self.scene?.isPaused = true; self.scene = nil; self.enter(.arena, MissionConfig.depth(n + 1, seed: s.mission.seed, rebirth: s.mission.rebirth), s) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.descending = false; guard t == self.loadToken, self.screen == .arena else { return }; self.measure(); self.scene?.isPaused = true; self.scene = nil; self.enter(.arena, MissionConfig.depth(n + 1, seed: s.mission.seed, rebirth: s.mission.rebirth), s) }
             return
         }
         guard !descending else { return }
@@ -349,7 +381,7 @@ struct WatchOptions: Codable, Equatable {
         func stop(_ s: GameSim, _ limit: Int = 4800, _ f: (GameSim) -> Bool) -> ArenaScene {
             var b = ThumbBot(seed: 2)
             for _ in 0..<limit { s.step(1.0 / 60, b.input(s, 1.0 / 60)); if f(s) { break } }
-            let sc = ArenaScene(sim: s, art: ArenaArt(s.mission, view.loadout, mode: s.mode, warm: false)); sc.frozen = true; show(sc); return sc
+            let sc = ArenaScene(sim: s, art: ArenaArt(s.mission, view.loadout, mode: s.mode)); sc.frozen = true; show(sc); return sc
         }
         switch n {
         case "arena", "arena2", "arena3", "arena4", "arena5", "arena6", "etaj", "coroana", "pauza", "sfat", "buton":
@@ -367,6 +399,7 @@ struct WatchOptions: Codable, Equatable {
         case "echipament": page = .gear
         case "optiuni": page = .options
         case "gesturi": page = .gestures
+        case "diagnostic": page = .health
         case "amintire": screen = .remind
         case "rezultat": result = ArenaResult(won: true, xp: 96, coins: 41, items: Array(view.inventory.suffix(2)), relics: [], kills: 19, time: 102); screen = .result
         default: break

@@ -12,40 +12,81 @@ public enum Iso {
 
 /// Cadrele animate pe care le poate cere ceasul.
 public enum SpritePose: Hashable, Sendable {
-    case idle, walk(Int), windup, strike, attack(combo: Int, frame: Int), roll(Int), shoot
-    public static let walkFrames = 4, attackFrames = 3, rollFrames = 4
-    var pose: Pose {
-        var p = Pose(); p.time = 0.3
+    case idle(Int), walk(Int), windup(Int), strike(Int), attack(combo: Int, frame: Int), roll(Int), shoot(Int), cast(Int), die(Int)
+    public static let idleFrames = 4, walkFrames = 8, windupFrames = 2, strikeFrames = 2, attackFrames = 6, rollFrames = 6, castFrames = 3, dieFrames = 3
+    /// Cadrele unui dușman și ale eroului.
+    public static let enemy: [SpritePose] = {
+        var l: [SpritePose] = []
+        for k in 0..<idleFrames { l.append(.idle(k)) }
+        for k in 0..<walkFrames { l.append(.walk(k)) }
+        for k in 0..<windupFrames { l.append(.windup(k)) }
+        for k in 0..<strikeFrames { l.append(.strike(k)) }
+        for k in 0..<dieFrames { l.append(.die(k)) }
+        return l
+    }()
+    public static let hero: [SpritePose] = {
+        var l: [SpritePose] = []
+        for k in 0..<idleFrames { l.append(.idle(k)) }
+        for k in 0..<walkFrames { l.append(.walk(k)) }
+        for c in 0..<3 { for k in 0..<attackFrames { l.append(.attack(combo: c, frame: k)) } }
+        for k in 0..<rollFrames { l.append(.roll(k)) }
+        for k in 0..<2 { l.append(.shoot(k)) }
+        for k in 0..<castFrames { l.append(.cast(k)) }
+        for k in 0..<dieFrames { l.append(.die(k)) }
+        return l
+    }()
+    /// Numărul cadrului în foaie.
+    public var code: Int {
         switch self {
-        case .idle: break
-        case .walk(let k): p.speed = 1; p.walk = (Float(k) + 0.5) / Float(Self.walkFrames)
-        case .windup: p.windup = 1
-        case .strike: p.strike = 1
-        case .attack(let c, let f): p.combo = c; p.attack = [0.18, 0.36, 0.6][min(f, 2)]
+        case .idle(let k): k; case .walk(let k): 4 + k; case .windup(let k): 12 + k; case .strike(let k): 15 + k
+        case .attack(let c, let f): 18 + c * 6 + f; case .roll(let k): 36 + k; case .shoot(let k): 42 + k; case .cast(let k): 44 + k; case .die(let k): 48 + k
+        }
+    }
+    func pose(_ g: Gait) -> Pose {
+        var p = Pose(); p.time = 0.3
+        // o buclă de respirație pentru fiecare fel de trup
+        let loop: Float = switch g { case .blob, .flyer: 1.2566; case .floaty: 2.856; case .crystal: 3.1416; default: 2.618 }
+        switch self {
+        case .idle(let k): p.time = loop * Float(k) / Float(Self.idleFrames)
+        case .walk(let k): p.speed = 1; p.walk = Float(k) / Float(Self.walkFrames); p.time = loop * p.walk + (k % 2 == 0 ? 0 : 0.037)
+        case .windup(let k): p.windup = [0.55, 1][min(k, 1)]
+        case .strike(let k): p.strike = [1, 0.45][min(k, 1)]
+        case .attack(let c, let f): p.combo = c; p.attack = [0.08, 0.22, 0.31, 0.4, 0.55, 0.8][min(f, 5)]
         case .roll(let k): p.roll = (Float(k) + 0.5) / Float(Self.rollFrames)
-        case .shoot: p.draw = 1
+        case .shoot(let k): p.draw = k == 0 ? 0.55 : 1
+        case .cast(let k): p.cast = [0.18, 0.5, 0.82][min(k, 2)]
+        case .die(let k): p.squash = k == 0 ? 0.3 : 0
         }
         return p
     }
+    /// Cum cade trupul: fiecare fel altfel, ca pe telefon.
+    func root(_ g: Gait, _ r: Affine) -> Affine {
+        guard case .die(let i) = self else { return r }
+        let k = Float(i + 1) / Float(Self.dieFrames)
+        switch g {
+        case .biped, .still: return r * .rotX(-1.45 * smooth(0, 0.8, k)) * .move(0, 0.12 * k, 0)
+        case .blob: return r * .scale(1 + 0.9 * k, max(0.1, 1 - k), 1 + 0.9 * k)
+        case .flyer: return r * .move(0, -0.5 * k * k, 0) * .rotZ(k * 2.6)
+        case .floaty: return r * .move(0, 0.5 * k, 0) * .scale(1 - 0.35 * k, 1 + 0.45 * k, 1 - 0.35 * k)
+        case .crystal: return r * .rotY(k * 2.4) * .scale(1 + 0.3 * k)
+        case .crawler: return r * .move(0, 0.4 * sin(k * .pi), 0) * .rotZ(3.1 * smooth(0, 0.9, k)) * .move(0, -0.4 * k, 0)
+        }
+    }
 }
+
+/// O imagine decupată și locul ei: mijlocul față de punctul de pe podea de sub personaj, în pixeli, cu y în sus.
+public struct Cel: Sendable { public var image: Bitmap, x: Float, y: Float }
 
 /// Sprite-uri randate din modelele voxel, pentru SpriteKit.
 public enum Sprites {
-    public static let span: Float = 2.3 // câte unități de lume acoperă un sprite de dușman
-    public static let heroSpan: Float = 4.8 // eroul are nevoie de loc pentru arma ridicată
+    public static let scale = Stage.scale
+    static let sun = normalize(F3(0.30, 1, 0.62))
 
-    /// Locul de care are nevoie un model: boșii și dușmanii înalți primesc imagini mai mari. `center` = înălțimea mijlocului imaginii.
-    public static func frame(_ id: String) -> (span: Float, center: Float) {
-        let m = ModelLibrary.shared.model(id), h = m.height
-        if GameData.shared.boss(id) != nil { return (h * 1.7, h * 0.46) }
-        return h > 1.6 ? (h * 1.55, h * 0.48) : (span, 0.62)
-    }
-    public static func enemy(_ id: String, dir: Int, pose: SpritePose, size: Int, elite: Bool = false, phase: Int = 0) -> Bitmap {
-        let lib = ModelLibrary.shared, m = lib.model(id), root = Affine.rotY(angle(dir))
-        var p = pose.pose; p.style = "sword"
-        let s = Animator.solve(m, root: root, p)
-        // doar piesele fazei, cu lumina rece a dușmanilor pe margini
-        let on = m.parts.indices.filter { m.parts[$0].from <= phase && phase <= m.parts[$0].to }
+    /// Piesele unui dușman într-un cadru.
+    static func enemyParts(_ id: String, dir: Int, pose: SpritePose, phase: Int = 0) -> ([Instance], [Int]) {
+        let lib = ModelLibrary.shared, m = lib.model(id), root = pose.root(m.gait, .rotY(angle(dir)))
+        var p = pose.pose(m.gait); p.style = "sword"
+        let s = Animator.solve(m, root: root, p), on = m.parts.indices.filter { m.parts[$0].from <= phase && phase <= m.parts[$0].to }
         var ids = on.map { m.parts[$0].mesh }, l = on.map { Instance(s.parts[$0]) }
         func add(_ n: String, _ t: Affine) { ids.append(lib.mesh(n)); l.append(Instance(t)) }
         switch id {
@@ -56,13 +97,12 @@ public enum Sprites {
         case "mesterul": add("w_boss_hammer", s.hand * .rotX(0.9))
         default: break
         }
-        let f = frame(id)
-        return Icons.outlined(draw(l, ids, size, f.span, f.center), width: max(1, Int(Float(size) / 60 * Self.span / f.span)), color: elite ? (255, 206, 92) : (255, 116, 96))
+        return (l, ids)
     }
-    public static func hero(_ l: Loadout, dir: Int, pose: SpritePose, size: Int) -> Bitmap {
-        let lib = ModelLibrary.shared, m = lib.model("hero_" + l.armor.definition().style)
-        var p = pose.pose; p.style = l.melee.definition().style
-        let s = Animator.solve(m, root: .rotY(angle(dir)), p)
+    static func heroParts(_ l: Loadout, dir: Int, pose: SpritePose) -> ([Instance], [Int]) {
+        let lib = ModelLibrary.shared, m = lib.model("hero_" + l.armor.definition().style), root = pose.root(m.gait, .rotY(angle(dir)))
+        var p = pose.pose(m.gait); p.style = l.melee.definition().style
+        let s = Animator.solve(m, root: root, p)
         func glow(_ r: Rarity) -> F4 { F4(0, 0, 0, charm(r)) }
         var ids = m.parts.map(\.mesh), li = s.parts.map { Instance($0) }
         for (id, t, c) in lib.honors(l.rebirths, s.parts, 0) { ids.append(lib.mesh(id)); li.append(Instance(t, tint: c)) }
@@ -71,31 +111,66 @@ public enum Sprites {
             ids.append(lib.mesh(l.melee.definition().model)); li.append(Instance(s.hand * .rotX(a), fx: glow(l.melee.rarity)))
             if p.style == "daggers" { ids.append(lib.mesh(l.melee.definition().model)); li.append(Instance(s.offhand * .rotX(a), fx: glow(l.melee.rarity))) }
         }
-        return Icons.outlined(draw(li, ids, size, heroSpan), width: max(1, size / 88), color: (255, 240, 196))
+        return (li, ids)
+    }
+    public static func enemy(_ id: String, dir: Int, pose: SpritePose, phase: Int = 0, supersample: Int = 2) -> (body: Cel, shadow: Cel) { let (l, ids) = enemyParts(id, dir: dir, pose: pose, phase: phase); return cel(l, ids, rim: (255, 104, 84), ss: supersample) }
+    public static func hero(_ l: Loadout, dir: Int, pose: SpritePose, supersample: Int = 1) -> (body: Cel, shadow: Cel) { let (li, ids) = heroParts(l, dir: dir, pose: pose); return cel(li, ids, rim: (255, 238, 190), ss: supersample) }
+    /// Un obiect mic (pradă, săgeată), centrat pe mijlocul lui.
+    public static func object(_ id: String, turn: Float = 0.5, size: Float = 1, glow: Float = 0, rim: (Int, Int, Int) = (24, 16, 26), tilt: Affine = .identity) -> Cel {
+        let lib = ModelLibrary.shared, k = lib.mesh(id), m = lib.meshes[k]
+        return cel([Instance(.rotY(turn) * tilt * .scale(size) * .move(-(m.lo + m.hi) / 2), tint: F4(1, 1, 1, glow))], [k], rim: rim, ss: 3).body
+    }
+
+    /// Randează strâns în jurul modelului, cu margini netede, contur luminos și umbra adevărată, la jumătate de rezoluție.
+    static func cel(_ l0: [Instance], _ ids: [Int], rim: (Int, Int, Int), ss: Int) -> (body: Cel, shadow: Cel) {
+        let lib = ModelLibrary.shared, k = scale, l = l0.map { var i = $0; i.fx.z = 0.8; return i }
+        var lo = SIMD2<Float>(99, 99), hi = -lo, sl = lo, sh = hi
+        for (i, id) in zip(l, ids) { let m = lib.meshes[id]; for c in 0..<8 {
+            let p = i.m.apply(F3(c & 1 == 0 ? m.lo.x : m.hi.x, c & 2 == 0 ? m.lo.y : m.hi.y, c & 4 == 0 ? m.lo.z : m.hi.z)), q = SIMD2(dot(p, Iso.right), dot(p, Iso.up)); lo = pointwiseMin(lo, q); hi = pointwiseMax(hi, q)
+            var g = p - sun * (max(0, p.y) / sun.y); g.y = 0; let r = SIMD2(dot(g, Iso.right), dot(g, Iso.up)); sl = pointwiseMin(sl, r); sh = pointwiseMax(sh, r)
+        } }
+        func fit(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ k: Float, _ pad: Float) -> (Int, Int, F3, Mat4) { // un pixel întreg pentru fiecare margine
+            let x0 = (a.x * k).rounded(.down) - pad, y0 = (a.y * k).rounded(.down) - pad, W = Int((b.x * k).rounded(.up) + pad - x0), H = Int((b.y * k).rounded(.up) + pad - y0)
+            let c = Iso.right * ((x0 + Float(W) / 2) / k) + Iso.up * ((y0 + Float(H) / 2) / k); return (W, H, c, Mat4.ortho(Float(W) / k, Float(H) / k, near: 0.1, far: 40) * Mat4.look(from: c + Iso.dir * 20, to: c))
+        }
+        let (W, H, c, vp) = fit(lo, hi, k, 4), d = Iso.dir
+        // aceeași lumină ca în lume, puțin mai plină, ca personajele să iasă din fundal
+        let u = Uniforms(viewProj: vp, shadow: vp, eye: F4(c.x + d.x * 20, c.y + d.y * 20, c.z + d.z * 20, 0.6), sun: F4(sun.x, sun.y, sun.z, 1.15), sunColor: F4(1, 0.94, 0.84, 0), sky: F4(0.38, 0.42, 0.58, 0), ground: F4(0.26, 0.19, 0.20, 0), fog: .zero, focus: F4(c.x, 0, c.z, 0), params: F4(0, 1.05, 0, 1.14))
+        var f = RenderFrame(uniforms: u); f.batches = zip(ids, l).map { Batch(mesh: $0, instances: [$1], castsShadow: false) }
+        let big = SoftwareRenderer.render(f, chunks: [], width: W * ss, height: H * ss, transparent: true)
+        let body = rimmed(ss == 1 ? big : shrink(big, ss), color: rim)
+        let (SW, SH, sc, svp) = fit(sl, sh, k / 2, 2), a = SoftwareRenderer.cast(l, ids, svp, sun: sun, width: SW, height: SH)
+        var s = Bitmap(SW, SH)
+        for y in 0..<SH { for x in 0..<SW { var q: Float = 0; for j in -1...1 { for i in -1...1 where x + i >= 0 && y + j >= 0 && x + i < SW && y + j < SH { q += a[(y + j) * SW + x + i] } }; s.data[(y * SW + x) * 4 + 3] = UInt8(q / 9 * 255) } }
+        return (Cel(image: body, x: dot(c, Iso.right) * k, y: dot(c, Iso.up) * k), Cel(image: s, x: dot(sc, Iso.right) * k, y: dot(sc, Iso.up) * k))
+    }
+    static func shrink(_ b: Bitmap, _ ss: Int) -> Bitmap {
+        var o = Bitmap(b.width / ss, b.height / ss)
+        for y in 0..<o.height { for x in 0..<o.width {
+            var s = SIMD4<Int>.zero
+            for j in 0..<ss { for i in 0..<ss { let k = ((y * ss + j) * b.width + x * ss + i) * 4, a = Int(b.data[k + 3]); if a > 0 { s &+= SIMD4(Int(b.data[k]) * a, Int(b.data[k + 1]) * a, Int(b.data[k + 2]) * a, a) } } }
+            if s.w > 0 { let k = (y * o.width + x) * 4; o.data[k] = UInt8(s.x / s.w); o.data[k + 1] = UInt8(s.y / s.w); o.data[k + 2] = UInt8(s.z / s.w); o.data[k + 3] = UInt8(s.w / (ss * ss)) }
+        } }
+        return o
+    }
+    /// Contur de doi pixeli: întâi lumina personajului, apoi o margine închisă și moale care îl desprinde de fundal.
+    static func rimmed(_ b: Bitmap, color c: (Int, Int, Int)) -> Bitmap {
+        let w = b.width, h = b.height; var d = [Int32](repeating: 99, count: w * h), o = b
+        for i in 0..<(w * h) where b.data[i * 4 + 3] > 127 { d[i] = 0 }
+        // distanța până la siluetă, în zecimi de pixel, din două treceri
+        for y in 0..<h { for x in 0..<w { let i = y * w + x; if d[i] == 0 { continue }; var m = d[i]; if x > 0 { m = min(m, d[i - 1] + 10) }; if y > 0 { m = min(m, d[i - w] + 10); if x > 0 { m = min(m, d[i - w - 1] + 14) }; if x < w - 1 { m = min(m, d[i - w + 1] + 14) } }; d[i] = m } }
+        for y in (0..<h).reversed() { for x in (0..<w).reversed() { let i = y * w + x; if d[i] == 0 { continue }; var m = d[i]; if x < w - 1 { m = min(m, d[i + 1] + 10) }; if y < h - 1 { m = min(m, d[i + w] + 10); if x < w - 1 { m = min(m, d[i + w + 1] + 14) }; if x > 0 { m = min(m, d[i + w - 1] + 14) } }; d[i] = m } }
+        for i in 0..<(w * h) where d[i] < 40 {
+            let own = Int(b.data[i * 4 + 3]); if own == 255 { continue }
+            let q = Int(d[i]), a = q <= 14 ? 255 : q <= 22 ? 205 : q <= 30 ? 96 : 40, lit = q <= 14 ? 100 : q <= 22 ? 55 : 0, out = own + a * (255 - own) / 255
+            for (e, v) in [c.0, c.1, c.2].enumerated() { let k = (v * lit + 14 * (100 - lit)) / 100; o.data[i * 4 + e] = UInt8((Int(b.data[i * 4 + e]) * own + k * (out - own)) / max(1, out)) }
+            o.data[i * 4 + 3] = UInt8(out)
+        }
+        return o
     }
     /// Direcția privirii: 0 = +x în lume, apoi din 45 în 45 de grade.
     public static func direction(_ a: Double) -> Int { ((Int((a / (.pi / 4)).rounded()) % 8) + 8) % 8 }
     static func angle(_ d: Int) -> Float { yaw(Double(d) * .pi / 4) }
-    static func draw(_ l: [Instance], _ ids: [Int], _ size: Int, _ span: Float = span, _ mid: Float = 0.62) -> Bitmap { Icons.render(l, meshes: ids, size: size, center: F3(0, mid, 0), span: span, dir: Iso.dir, supersample: 1) }
-
-    /// Fundalul arenei, randat o singură dată. `center` = punctul din lume aflat în mijlocul imaginii.
-    public static func arena(_ d: Dungeon, pixelsPerUnit k: Float, margin: Float = 3) -> (image: Bitmap, center: Vec2) {
-        let c = Vec2(Double(d.width) / 2, Double(d.height) / 2), w = (Float(d.width + d.height) * 0.7071 + margin * 2) * k, h = (Float(d.width + d.height) * abs(Iso.up.x) + margin * 2 + 2) * k
-        let W = Int(w) / 4 * 4, H = Int(h) / 4 * 4, ctr = F3(Float(c.x), 0, Float(c.y)), chunks = WorldMesher(d).build(), th = Theme.of(d.zone)
-        let vp = Mat4.ortho(Float(W) / k, Float(H) / k, near: 1, far: 80) * Mat4.look(from: ctr + Iso.dir * 40, to: ctr)
-        let sun = normalize(F3(0.30, 1, 0.62)), sm = Mat4.ortho(34, 34, near: 1, far: 60) * Mat4.look(from: ctr + sun * 30, to: ctr)
-        let e = ctr + Iso.dir * 40
-        let u = Uniforms(viewProj: vp, shadow: sm, eye: F4(e.x, e.y, e.z, 0), sun: F4(sun.x, sun.y, sun.z, th.sunPower), sunColor: F4(th.sun.x, th.sun.y, th.sun.z, 0), sky: F4(th.sky.x, th.sky.y, th.sky.z, 1024), ground: F4(th.ground.x, th.ground.y, th.ground.z, 0), fog: F4(th.fog.x, th.fog.y, th.fog.z, 0), focus: F4(ctr.x, 0, ctr.z, 0), params: F4(1, 0.95, 0, 1.05))
-        var f = RenderFrame(uniforms: u); f.chunks = Array(chunks.indices)
-        var img = SoftwareRenderer.render(f, chunks: chunks, width: W, height: H)
-        // podeaua se liniștește: contrast mai mic și ton mai închis, ca personajele să iasă în față
-        var sum = [0, 0, 0], n = 0
-        for i in stride(from: 0, to: img.data.count, by: 64) { for q in 0..<3 { sum[q] += Int(img.data[i + q]) }; n += 1 }
-        let mean = sum.map { $0 / max(1, n) }
-        for i in stride(from: 0, to: img.data.count, by: 4) { let l = (Int(img.data[i]) * 3 + Int(img.data[i + 1]) * 6 + Int(img.data[i + 2])) / 10; for q in 0..<3 { let v = (Int(img.data[i + q]) * 3 + l) / 4; img.data[i + q] = UInt8((v * 62 + mean[q] * 38) * 84 / 10000) } }
-        return (img, c)
-    }
-
     /// Semnul de avertizare al telefonului, desenat în planul podelei. Imaginea are centrul în punctul lovit.
     /// `style`: 0 pericol, 1 efectul eroului, 2 pericol care vine după semn (șarjă, proiectil).
     public static func telegraph(_ s: TelegraphShape, angle: Double, fill: Float, style: Int, pixelsPerUnit k: Float) -> Bitmap {

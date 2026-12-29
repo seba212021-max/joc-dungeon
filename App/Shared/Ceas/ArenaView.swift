@@ -17,7 +17,8 @@ struct ArenaView: View {
             ZStack(alignment: .topLeading) {
                 Color.black
                 if game.crownPicks, !game.leaving { CrownCatcher { game.turnCrown($0) } }
-                if let s = game.scene { SpriteView(scene: s, preferredFramesPerSecond: 30).id(ObjectIdentifier(s)) }
+                if let s = game.scene { SpriteView(scene: s, preferredFramesPerSecond: game.fps, options: [.ignoresSiblingOrder]).id(ObjectIdentifier(s)) }
+                if l == nil { LifeArc(value: h.hp, shield: h.shield, corner: w * 0.235) }
                 top(h, l, w).padding(.leading, w * 0.075).padding(.top, w * 0.055)
                 if let id = game.relicID, l.map({ $0.step.rawValue >= LessonStep.relic.rawValue && !$0.resting }) ?? true, !game.options.bigButton || l != nil { corner(RelicBadge(id: id, hud: h, size: 34, call: l?.step == .relic), left ? .bottomTrailing : .bottomLeading, w * 0.06) }
                 if let m = h.message { CarvedTitle(m, 26).multilineTextAlignment(.center).minimumScaleFactor(0.6).padding(.horizontal, 10).frame(maxWidth: .infinity).padding(.top, g.size.height * 0.22) }
@@ -49,16 +50,37 @@ struct ArenaView: View {
         } else {
             HStack(spacing: 6) {
                 Symbol("pauza", 15).frame(width: 26, height: 26).background(ArtFrame(.stone)).accessibilityElement().accessibilityLabel("Pauză").accessibilityAddTraits(.isButton).accessibilityAction { game.pause() }
-                VStack(alignment: .leading, spacing: 3) {
-                    Meter(value: h.hp, accent: h.shield ? .sky : h.hp < 0.3 ? .blood : .leaf, height: 12)
-                    HStack(spacing: 3) { ForEach(0..<h.waves, id: \.self) { k in Rectangle().fill(k < h.wave ? Color.ember : .black.opacity(0.55)).frame(height: 4).overlay(Rectangle().stroke(.white.opacity(0.35), lineWidth: 0.5)) } }
-                }.frame(width: w * 0.34)
+                HStack(spacing: 4) { ForEach(0..<h.waves, id: \.self) { k in Rectangle().fill(k < h.wave ? Color.ember : .black.opacity(0.6)).frame(width: 7, height: 7).overlay(Rectangle().stroke(k < h.wave ? Color.gold : .white.opacity(0.4), lineWidth: 1)).rotationEffect(.degrees(45)) } }.accessibilityElement().accessibilityLabel("Valul \(h.wave) din \(h.waves)")
             }
         }
     }
     private func plate(_ t: String, _ w: CGFloat) -> some View { Text(t).font(.chunky(15)).foregroundStyle(.white).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).padding(.horizontal, 10).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 10).fill(.black.opacity(0.72))).frame(width: w * 0.88).frame(maxWidth: .infinity) }
     private func big(_ id: String, _ h: ArenaHUD) -> some View {
         Button { game.useRelic() } label: { RelicBadge(id: id, hud: h, size: 66, call: false, face: true).frame(width: 72, height: 72).contentShape(Circle()) }.buttonStyle(.plain).accessibilityLabel("Relicva")
+    }
+}
+
+/// Viața: un arc subțire lipit de marginea stângă a ecranului, plin de jos în sus.
+struct LifeArc: View {
+    let value: Double, shield: Bool, corner: CGFloat
+    private struct Edge: Shape {
+        var fill: Double, corner: CGFloat; let inset: CGFloat = 4.5
+        var animatableData: Double { get { fill } set { fill = newValue } }
+        func path(in r: CGRect) -> Path {
+            let q = corner - inset, x = r.minX + inset; var p = Path()
+            p.addArc(center: CGPoint(x: x + q, y: r.maxY - inset - q), radius: q, startAngle: .degrees(100), endAngle: .degrees(180), clockwise: false)
+            p.addArc(center: CGPoint(x: x + q, y: r.minY + inset + q), radius: q, startAngle: .degrees(180), endAngle: .degrees(222), clockwise: false)
+            return p.trimmedPath(from: 0, to: max(0, min(1, fill)))
+        }
+    }
+    var body: some View {
+        let low = value < 0.3
+        ZStack {
+            Edge(fill: 1, corner: corner).stroke(.black.opacity(0.8), style: .init(lineWidth: 8, lineCap: .round))
+            Edge(fill: 1, corner: corner).stroke(.white.opacity(0.18), style: .init(lineWidth: 4.5, lineCap: .round))
+            Edge(fill: value, corner: corner).stroke(Color.white.opacity(0.85), style: .init(lineWidth: 4.5, lineCap: .round)).animation(.easeOut(duration: 0.7).delay(0.15), value: value)
+            Edge(fill: value, corner: corner).stroke(shield ? Color.sky : low ? .blood : .leaf, style: .init(lineWidth: 4.5, lineCap: .round))
+        }.allowsHitTesting(false).accessibilityElement().accessibilityLabel("Viața").accessibilityValue("\(Int((value * 100).rounded())) la sută")
     }
 }
 

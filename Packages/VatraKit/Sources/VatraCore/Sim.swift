@@ -50,7 +50,7 @@ public final class GameSim {
         case .camp: self.dungeon = Dungeon.fixed("tabara", zone: "tabara", data: data)
         case .tutorial: self.dungeon = Dungeon.fixed("tutorial", zone: "galerii", data: data)
         case .lesson: self.dungeon = Dungeon.fixed("ceas-tutorial", zone: "galerii", data: data)
-        case .arena: self.dungeon = Dungeon.fixed("arena\(1 + Int(mission.seed % 3))", zone: mission.zone, seed: mission.seed, data: data)
+        case .arena: self.dungeon = Dungeon.fixed("arena\(1 + mission.arena)", zone: mission.zone, seed: UInt64(mission.arena), data: data)
         }
         vents = self.dungeon.vents; hands = self.dungeon.hands
         hero.pos = self.dungeon.start; checkpoint = hero.pos

@@ -21,7 +21,28 @@ jobs:
       - uses: actions/checkout@v4
       - run: swift test -c release -Xswiftc -enable-testing --parallel
         working-directory: Packages/VatraKit
+  # imaginile ceasului, desenate de motorul voxel; se refac doar când se schimbă motorul sau datele
+  atlas:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: gata
+        with:
+          path: atlas
+          key: atlas-${{ hashFiles('Packages/VatraKit/Sources/VatraVoxel/**', 'Packages/VatraKit/Sources/VatraCore/**', 'Packages/VatraKit/Sources/vatra-tool/**') }}
+      - name: Desenează imaginile ceasului
+        if: steps.gata.outputs.cache-hit != 'true'
+        run: |
+          swift run --package-path Packages/VatraKit -c release vatra-tool atlas "$PWD/atlas"
+      - run: ls atlas | wc -l; du -sh atlas; ls -lS atlas | head -5
+      - uses: actions/upload-artifact@v4
+        with: { name: atlas, path: atlas, compression-level: 0, retention-days: 3 }
   aplicatii:
+    needs: atlas
     if: ${{ !inputs.doar_proba }}
     runs-on: macos-26
     timeout-minutes: 75
@@ -29,6 +50,8 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: atlas, path: App/Shared/Ceas/Atlas }
       - name: Build simulator (iPhone + ceas)
         run: |
           xcodebuild -version
@@ -50,12 +73,15 @@ jobs:
         with: { name: capturi, path: capturi }
   # aplicațiile reale, jucate singure de la prima pornire până la renaștere, plus sincronizarea cu ceasul
   proba:
+    needs: atlas
     runs-on: macos-26
     timeout-minutes: 150
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: atlas, path: App/Shared/Ceas/Atlas }
       - name: Build simulator + atingeri
         run: |
           set -o pipefail
@@ -75,6 +101,7 @@ jobs:
         if: always()
         with: { name: proba, path: proba }
   ipa:
+    needs: atlas
     if: ${{ !inputs.doar_proba }}
     runs-on: macos-26
     timeout-minutes: 30
@@ -82,6 +109,8 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: atlas, path: App/Shared/Ceas/Atlas }
       - name: Build dispozitiv + IPA
         run: |
           set -o pipefail
@@ -90,6 +119,9 @@ jobs:
           (cd build/ipa && zip -qry ../../JocDungeon.ipa Payload)
           unzip -l JocDungeon.ipa > ipa.txt
           grep 'Payload/Vatra.app/Watch/VatraWatch.app/VatraWatch$' ipa.txt || { echo 'Aplicația de ceas lipsește din IPA'; cat ipa.txt; exit 1; }
+          # imaginile ceasului au ajuns în ambele aplicații
+          for a in Vatra.app Vatra.app/Watch/VatraWatch.app; do n=$(ls "build/ipa/Payload/$a" | grep -c '\.vatra$'); echo "$a: $n imagini"; [ "$n" -gt 60 ] || exit 1; done
+          du -sh build/ipa/Payload/Vatra.app build/ipa/Payload/Vatra.app/Watch/VatraWatch.app; ls -la JocDungeon.ipa
           file build/ipa/Payload/Vatra.app/Vatra build/ipa/Payload/Vatra.app/Watch/VatraWatch.app/VatraWatch
           shasum -a 256 JocDungeon.ipa | tee JocDungeon.ipa.sha256
       - uses: actions/upload-artifact@v4
