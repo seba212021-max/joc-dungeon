@@ -315,7 +315,7 @@ struct MerchantView: View {
         VStack(spacing: 8) {
             PanelHeader(title: "Negustor")
             HStack(alignment: .top, spacing: 10) {
-                Stage().frame(width: Game.stageWidth(.merchant))
+                HeroStage().frame(width: Game.stageWidth(.merchant))
                 VStack(spacing: 6) {
                     ScrollView {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: gap) {

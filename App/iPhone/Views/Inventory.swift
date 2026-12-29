@@ -120,9 +120,9 @@ struct InventoryView: View {
     // MARK: Scena din stânga
     @ViewBuilder private var stage: some View {
         let s = game.save, l = s.loadout
-        if smith { Stage().overlay(alignment: .topLeading) { Text("Putere maximă acum: \(s.upgradeCap)").font(.chunky(12)).lineLimit(1).minimumScaleFactor(0.8).framed(.plate, h: 11, v: 6) } } else {
+        if smith { HeroStage().overlay(alignment: .topLeading) { Text("Putere maximă acum: \(s.upgradeCap)").font(.chunky(12)).lineLimit(1).minimumScaleFactor(0.8).framed(.plate, h: 11, v: 6) } } else {
             let k: CGFloat = Style.wide ? 50 : 44, gear = [l.melee, l.ranged, l.armor]
-            Stage()
+            HeroStage()
                 .overlay(alignment: .topLeading) {
                     HStack(spacing: 5) { Disc(radius: 21).overlay(Text("\(s.level)").font(.carved(15))); VStack(alignment: .leading, spacing: 0) { Text("Putere").font(.chunky(11, .semibold)).foregroundStyle(.white.opacity(0.85)); Text("\(Int(l.power.rounded()))").font(.chunky(17, .black)).foregroundStyle(Color.ember) } }
                         .shadow(color: .black, radius: 2).accessibilityElement(children: .ignore).accessibilityLabel("Nivel \(s.level), putere \(Int(l.power.rounded()))")

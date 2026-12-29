@@ -10,6 +10,14 @@ import VatraVoxel
 struct ArenaView: View {
     @EnvironmentObject var game: WatchGame
     @Environment(\.isLuminanceReduced) private var dim
+    /// Pe ceas, `SpriteView` nu are opțiuni; ordinea o dau oricum adâncimile.
+    private func picture(_ s: ArenaScene) -> SpriteView {
+        #if os(watchOS)
+        return SpriteView(scene: s, preferredFramesPerSecond: game.fps)
+        #else
+        return SpriteView(scene: s, preferredFramesPerSecond: game.fps, options: [.ignoresSiblingOrder])
+        #endif
+    }
     var body: some View {
         let h = game.hud, l = game.lesson, left = game.options.leftHand
         GeometryReader { g in
@@ -17,7 +25,7 @@ struct ArenaView: View {
             ZStack(alignment: .topLeading) {
                 Color.black
                 if game.crownPicks, !game.leaving { CrownCatcher { game.turnCrown($0) } }
-                if let s = game.scene { SpriteView(scene: s, preferredFramesPerSecond: game.fps, options: [.ignoresSiblingOrder]).id(ObjectIdentifier(s)) }
+                if let s = game.scene { picture(s).id(ObjectIdentifier(s)) }
                 if l == nil { LifeArc(value: h.hp, shield: h.shield, corner: w * 0.235) }
                 top(h, l, w).padding(.leading, w * 0.075).padding(.top, w * 0.055)
                 if let id = game.relicID, l.map({ $0.step.rawValue >= LessonStep.relic.rawValue && !$0.resting }) ?? true, !game.options.bigButton || l != nil { corner(RelicBadge(id: id, hud: h, size: 34, call: l?.step == .relic), left ? .bottomTrailing : .bottomLeading, w * 0.06) }

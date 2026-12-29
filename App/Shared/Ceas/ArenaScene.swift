@@ -97,7 +97,8 @@ final class ArenaScene: SKScene {
         shaders.clock.floatValue = d.time
         for i in shaders.spots.indices { if i < d.lamps.count { let l = d.lamps[i]; shaders.spots[i].vectorFloat4Value = F4(Float(l.p.x), Float(l.p.y), l.h, max(0.01, l.r)); shaders.colors[i].vectorFloat3Value = l.c } else { shaders.colors[i].vectorFloat3Value = .zero } }
         // camera stă pe pixeli întregi față de fundal, ca imaginea să rămână clară
-        let c = CGPoint(x: d.camera.x * k, y: d.camera.y * k), g = ground.position; eye.position = CGPoint(x: g.x + ((c.x - g.x) * 2).rounded() / 2, y: g.y + ((c.y - g.y) * 2).rounded() / 2)
+        let g: CGPoint = ground.position, dx: CGFloat = CGFloat(d.camera.x) * k - g.x, dy: CGFloat = CGFloat(d.camera.y) * k - g.y
+        eye.position = CGPoint(x: g.x + (dx * 2).rounded() / 2, y: g.y + (dy * 2).rounded() / 2)
         var shown = Set<Int>(), wet = false
         for i in d.items {
             let z = CGFloat(i.z)
@@ -108,11 +109,12 @@ final class ArenaScene: SKScene {
                 guard let s = ArenaSheets.shared[name] else { ArenaSheets.shared.fetch(name); continue }
                 let dark = i.kind == .shadow, m: Float = dark ? 1 : 0.5; guard let (f, t) = s.frame(i.key, shadow: dark) else { continue }
                 let n = dark ? shades.next() : bodies.next(); n.texture = t
-                n.size = CGSize(width: CGFloat(Float(f.w) * m * i.sx), height: CGFloat(Float(f.h) * m * i.sy)); n.position = CGPoint(x: CGFloat(i.x) * k + CGFloat(f.ox * m * i.sx), y: CGFloat(i.y) * k + CGFloat(f.oy * m * i.sy)); n.zPosition = z
+                let mx: Float = m * i.sx, my: Float = m * i.sy, ox: CGFloat = CGFloat(f.ox * mx), oy: CGFloat = CGFloat(f.oy * my)
+                n.size = CGSize(width: CGFloat(Float(f.w) * mx), height: CGFloat(Float(f.h) * my)); n.position = CGPoint(x: CGFloat(i.x) * k + ox, y: CGFloat(i.y) * k + oy); n.zPosition = z
                 if dark { n.alpha = CGFloat(i.alpha); continue }
                 n.zRotation = CGFloat(i.turn); n.setValue(SKAttributeValue(vectorFloat4: i.light), forAttribute: "a_light"); n.setValue(SKAttributeValue(vectorFloat4: i.tint), forAttribute: "a_tint"); n.setValue(SKAttributeValue(vectorFloat2: SIMD2(i.dissolve, i.alpha)), forAttribute: "a_fade")
             case .blend, .glow:
-                let n = fx[i.fx.rawValue * 2 + (i.kind == .glow ? 1 : 0)]!.next(); n.size = CGSize(width: CGFloat(i.s.x) * 2 * k, height: CGFloat(i.s.y) * 2 * k); n.position = CGPoint(x: CGFloat(i.x + i.s.z) * k, y: CGFloat(i.y + i.s.w) * k); n.zPosition = z; n.zRotation = CGFloat(i.turn)
+                let n = fx[i.fx.rawValue * 2 + (i.kind == .glow ? 1 : 0)]!.next(); let w: CGFloat = CGFloat(i.s.x) * 2, h: CGFloat = CGFloat(i.s.y) * 2, x: CGFloat = CGFloat(i.x + i.s.z), y: CGFloat = CGFloat(i.y + i.s.w); n.size = CGSize(width: w * k, height: h * k); n.position = CGPoint(x: x * k, y: y * k); n.zPosition = z; n.zRotation = CGFloat(i.turn)
                 n.setValue(SKAttributeValue(vectorFloat4: i.c), forAttribute: "a_c"); n.setValue(SKAttributeValue(vectorFloat4: i.k), forAttribute: "a_k"); n.setValue(SKAttributeValue(vectorFloat4: i.s), forAttribute: "a_s")
             case .flood: wet = true; flood?.zPosition = z; flood?.setValue(SKAttributeValue(vectorFloat4: i.c), forAttribute: "a_tint"); flood?.setValue(SKAttributeValue(vectorFloat2: SIMD2(0, i.alpha)), forAttribute: "a_fade")
             }

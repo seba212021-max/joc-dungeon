@@ -109,9 +109,9 @@ final class Renderer {
     private func kit(_ ultra: Bool) throws -> Kit {
         if let k = kits[ultra] { return k }
         let s = Self.samples, h = Self.hdr, off: Bool? = ultra ? false : nil, on: Bool? = ultra ? true : nil
-        func p(_ v: String, _ f: String, _ m: Mix = .off, dissolve: Bool = false, world: Bool = false, _ extra: Bool?) throws -> MTLRenderPipelineState { try Self.pipe(device, library, v, f, h, depth: true, samples: s, m, dissolve: dissolve, ultra: ultra, world: world, extra: extra) }
-        let main = try p("v_main", "f_main", on)
-        let k = Kit(world: ultra ? try p("v_main", "f_main", world: true, on) : main, main: main, melting: try p("v_main", "f_main", dissolve: true, on), line: try p("v_line", "f_line", off), ghost: try p("v_main", "f_ghost", .alpha, off), blend: try p("v_fx", "f_blend", .alpha, off), additive: try p("v_fx", "f_add", .add, off))
+        func p(_ v: String, _ f: String, _ m: Mix = .off, dissolve: Bool = false, world: Bool = false, extra: Bool?) throws -> MTLRenderPipelineState { try Self.pipe(device, library, v, f, h, depth: true, samples: s, m, dissolve: dissolve, ultra: ultra, world: world, extra: extra) }
+        let main = try p("v_main", "f_main", extra: on)
+        let k = Kit(world: ultra ? try p("v_main", "f_main", world: true, extra: on) : main, main: main, melting: try p("v_main", "f_main", dissolve: true, extra: on), line: try p("v_line", "f_line", extra: off), ghost: try p("v_main", "f_ghost", .alpha, extra: off), blend: try p("v_fx", "f_blend", .alpha, extra: off), additive: try p("v_fx", "f_add", .add, extra: off))
         kits[ultra] = k; return k
     }
     private func grandKit() throws -> Grand {

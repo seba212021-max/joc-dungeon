@@ -22,7 +22,7 @@ struct PanelHeader: View {
     }
 }
 /// Locul liber prin care se vede scena 3D. Tras cu degetul, o rotește.
-struct Stage: View {
+struct HeroStage: View {
     @EnvironmentObject var game: Game
     @State private var last: CGFloat = 0
     var body: some View {
