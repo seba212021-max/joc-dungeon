@@ -135,7 +135,7 @@ Un pixel de imagine cade pe un pixel de ecran: 416×496, nativ. Jocul cere 60 de
 | Cadre | 60 pe secundă; dacă ceasul nu ține pasul, scad întâi efectele, apoi cadrele la 30 |
 | Intrarea în luptă | sub 2 s |
 | Memorie | sub 150 MB în total, din care imagini sub 80 MB |
-| Imagini în aplicație | sub 400 MB, la calitate aproape de original; CI-ul se oprește dacă trec |
+| Imagini în aplicație | cam 290 MB (limita e 400), la calitate aproape de original; CI-ul se oprește dacă trec |
 | Noduri pe scenă | sub 260, refolosite; nicio formă vectorială și niciun text create în luptă |
 | Prima apariție a unui inamic | nimic desenat în luptă; doar citit de pe disc |
 | Ecran estompat, fundal | zero cadre |
@@ -193,7 +193,7 @@ Simulatorul nu poate confirma fps, baterie sau căldură; „Arată FPS” și O
 ### Ecran
 - [x] E1 (1) Camera ferește eroul de deget și privește spre pericol.
 - [x] E2 (1) Marcaje la margine pentru pericolele din afara ecranului.
-- [ ] E3 (5) Lupta se înțelege și cu o pată de mărimea degetului peste ecran.
+- [x] E3 (5) Lupta se înțelege și cu o pată de mărimea degetului peste ecran.
 
 ### Moduri
 - [x] M1 (3) Cele cinci moduri, deschise pe rând.
@@ -202,8 +202,8 @@ Simulatorul nu poate confirma fps, baterie sau căldură; „Arată FPS” și O
 - [x] M4 (3) Botul cu limite de om termină toate modurile și zonele; durata și procentul de victorii sunt raportate.
 
 ### Grafică
-- [ ] G1 (2) O zonă la calitate finală: siluete, contururi, animații cu pregătire, impact, revenire, lovire, moarte.
-- [ ] G2 (3) Celelalte zone, elementul unic al fiecăreia, boșii.
+- [x] G1 (2) O zonă la calitate finală: siluete, contururi, animații cu pregătire, impact, revenire, lovire, moarte.
+- [x] G2 (3) Celelalte zone, elementul unic al fiecăreia, boșii.
 - [x] G3 (2) Pericolele folosesc simbolurile de pe telefon.
 - [x] G4 (2) Viața e un arc pe marginea ecranului; nimic sub ora sistemului sau sub colțuri.
 
@@ -213,13 +213,13 @@ Simulatorul nu poate confirma fps, baterie sau căldură; „Arată FPS” și O
 - [x] N3 (4) Text de minimum 12 pt, zone de atingere de minimum 44 pt.
 
 ### Vibrații și sunet
-- [ ] V1 (4) Vibrații distincte, fără suprapuneri; fiecare are și un semnal vizual.
+- [x] V1 (4) Vibrații distincte, fără suprapuneri; fiecare are și un semnal vizual.
 
 ### Performanță
-- [ ] P1 (2) Imagini pregătite la build sau pe disc; memorie limitată; nimic randat în luptă.
-- [ ] P2 (2) Calitate adaptivă; zero cadre când ecranul e estompat.
+- [x] P1 (2) Imagini pregătite la build sau pe disc; memorie limitată; nimic randat în luptă.
+- [x] P2 (2) Calitate adaptivă; zero cadre când ecranul e estompat.
 - [x] P3 (2) Ecran de diagnostic.
-- [ ] P4 (2) „Performanță” (60) și „Calitate” (30) arată vizibil diferit în aceeași scenă; „Arată FPS” în luptă; proba de memorie și procesor pe toate zonele.
+- [x] P4 (2) „Performanță” (60) și „Calitate” (30) arată vizibil diferit în aceeași scenă; „Arată FPS” în luptă; proba de memorie și procesor pe toate zonele.
 
 ### Progres
 - [x] S1 (1) Moartea, abandonul și închiderea bruscă nu scad nimic.

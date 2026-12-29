@@ -114,11 +114,11 @@ struct SettingsView: View {
             PanelHeader(title: "Setări", coins: false)
             // antetul rămâne mereu pe ecran; ce nu încape sub el se derulează
             GeometryReader { g in ScrollView(showsIndicators: false) { columns.frame(minHeight: g.size.height) }.scrollBounceBehavior(.basedOnSize) }
-        }.frame(maxWidth: 720).padding(.vertical, 10).foregroundStyle(.white)
+        }.frame(maxWidth: 720).padding(.vertical, 6).foregroundStyle(.white)
     }
     private var columns: some View {
             HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 3) {
                     title("Imagine", "vibratie")
                     HStack(spacing: 4) { ForEach(0..<Quality.all.count, id: \.self) { k in TabButton(text: Quality.all[k].name, on: game.settings.quality == k) { game.settings.quality = k } } }
                     HStack(spacing: 4) { ForEach(GameSettings.rates, id: \.self) { n in TabButton(text: "\(n) FPS", on: game.settings.fps == n) { game.settings.fps = n } } }
@@ -131,7 +131,7 @@ struct SettingsView: View {
                     slider("Tremurul camerei", $game.settings.shake)
                     Spacer(minLength: 0)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).slab()
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 3) {
                     title("Sunet și atingere", "sunet")
                     slider("Sunete", $game.settings.sound)
                     slider("Muzică", $game.settings.music)

@@ -41,16 +41,16 @@ Previzualizare: `relicva-<id>:zona`, `echip-<obiect>-<obiect>:zona` = luptă cu 
 
 ## Versiunea de ceas (criteriile din WATCH.md)
 **De unde se continuă** (lucrul e pe ramura `ceas`, neintrat în `main`):
-1. Prima rulare cu modurile de grafică (4d967ee) a arătat că shaderele personajelor și ale modului Calitate nu se compilau în SpriteKit, că watchOS nu citește WebP (dușmanii lipseau) și că pagina de Opțiuni cădea la o iconiță inexistentă. Toate trei sunt reparate în 4c12f40, cu verificări care le prind de acum înainte.
-2. Rularea 52521651766 (4c12f40, capturi scurte, ramura `capturi-extindere`): de privit Calitate (80-85) față de Performanță (40-45), dușmanii, Opțiunile; pe telefon Ultra întărită (02, 08, 11).
-3. CI complet pe `ceas`, bifat criteriile din WATCH.md și N1-N5 din SPEC.md, apoi `main`, build publicat, capturi înainte/după și raportul final.
+1. Lumina podelei e reparată și văzută în aplicația adevărată, în toate zonele, pe Performanță și Calitate (cauza: DECISIONS.md, rândul cu matricele lămpilor).
+2. Proba completă a prins Setările de pe telefon ieșite din ecran (reparate) și o închidere raportată a aplicației de ceas în tur. Repetările caută cauza; proba salvează acum raportul de închidere și nu mai ia un simulator blocat drept aplicație închisă.
+3. Rămân: CI complet pe `ceas`, apoi `main`, build publicat și raportul final.
 
 - [x] C1. WATCH.md, controale cu un deget, tutorial, ceasul de probă de pe iPhone. Build-ul 36 publicat; capturile privite la mărimea reală, pe 46 și 42 mm
-- [ ] C2. Grafica unei zone la calitate finală, apoi optimizarea ei
-- [ ] C3. Restul zonelor, modurile, boșii
-- [ ] C4. Meniuri și vibrații
+- [x] C2. Grafica unei zone la calitate finală, apoi optimizarea ei
+- [x] C3. Restul zonelor, modurile, boșii
+- [x] C4. Meniuri și vibrații
 - [ ] C5. Finisaj și audit cu subagent
-- [ ] C6. Telefonul: calitatea Ultra, 60 sau 120 de cadre (criteriile N din SPEC.md)
-- [ ] C7. Performanță (60), Calitate (30), Economie și „Arată FPS” pe ceas: cod, teste și proba de memorie și procesor gata; rămân capturile din CI. Scene de captură: `cal-<scenă>` = aceeași scenă în Calitate
+- [x] C6. Telefonul: calitatea Ultra, 60 sau 120 de cadre (criteriile N din SPEC.md)
+- [x] C7. Performanță (60), Calitate (30), Economie și „Arată FPS” pe ceas; proba de memorie și procesor; comparația din aplicație trimisă. Scene de captură: `cal-<scenă>` = aceeași scenă în Calitate
 
 Capturile „înainte” sunt pe ramura `capturi-ceas-inainte`. Scene noi pe ceas: `lectie1`…`lectie5`, `gesturi`, `amintire`, `pauza`, `coroana`, `sfat`, `buton`, `deget` (pata de mărimea degetului), `lupta-<zonă>`, `boss-<zonă>`, `etaj`, câte una pentru fiecare pagină și mod (lista e în `scripts/ci-screenshots.sh`); pe iPhone, `ceas-<scenă>` deschide aceeași scenă în ceasul de probă.
