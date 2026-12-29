@@ -86,10 +86,10 @@ extension GameSim {
         lesson = Lesson(LessonStep(rawValue: was.rawValue + 1) ?? .done); lesson!.rest = data.lesson.rest; lesson!.after = true
         hero.hp = min(stats.maxHP, hero.hp + stats.maxHP * 0.5)
     }
-    /// Un loc liber la distanța dată, cu vedere spre erou; întâi pe diagonalele care se văd bine pe ecran.
+    /// Un loc liber la distanța dată, cu vedere spre erou; întâi în stânga și în dreapta pe ecran, unde nu îl acoperă nici textul, nici mâna.
     private func spot(_ r: Double, _ k: Int = 0) -> Vec2 {
-        let order = [-2.36, 2.75, -1.57, 0.78, 3.14, -0.4, 1.57, 0.0]
-        for n in 0..<order.count { let p = hero.pos + Vec2.fromAngle(order[(n + k * 2) % order.count]) * r; if dungeon.walkable(p), dungeon.bodyClear(hero.pos, p, radius: 0.4) { return p } }
+        let order = [2.36, -0.79, 3.14, -1.57, 1.57, 0.0, -2.36, 0.79]
+        for n in 0..<order.count { let p = hero.pos + Vec2.fromAngle(order[(n + k) % order.count]) * r; if dungeon.walkable(p), dungeon.bodyClear(hero.pos, p, radius: 0.4) { return p } }
         return dungeon.start
     }
     @discardableResult private func foe(_ id: String, _ p: Vec2, hits: Double, tame: Bool) -> Int {

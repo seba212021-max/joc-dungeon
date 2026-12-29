@@ -25,7 +25,7 @@ struct ArenaView: View {
                 if let l { LessonCard(lesson: l, frozen: game.scene?.frozen == true).id(l.step) }
                 TouchSurface(second: game.options.secondFinger, send: game.touch) { game.touchLost() }.accessibilityHidden(true)
                 if game.options.bigButton, l == nil, let id = game.relicID { corner(big(id, h), left ? .bottomLeading : .bottomTrailing, 5) }
-                if game.crownShown, let id = game.relicID { CrownPick(id: id).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: crownLeft ? .leading : .trailing).padding(.bottom, g.size.height * 0.3).allowsHitTesting(false) }
+                if game.crownShown, let id = game.relicID { CrownPick(id: id).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: crownLeft ? .leading : .trailing).padding(.bottom, g.size.height * 0.44).allowsHitTesting(false) }
                 if game.countdown > 0 { CarvedTitle("\(game.countdown)", 64).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.35)) }
                 if game.leaving { PauseCard(lesson: l != nil) }
             }
@@ -67,7 +67,9 @@ struct RelicBadge: View {
     @EnvironmentObject var game: WatchGame
     let id: String, hud: ArenaHUD, size: CGFloat
     var call = false, face = false
-    var body: some View {
+    /// Mărirea stă în afara butonului, ca forma lui rotundă să nu o taie.
+    var body: some View { badge.bump(hud.ready, 1.2).scaleEffect(call ? 1.25 : 1, anchor: .bottomLeading) }
+    @ViewBuilder private var badge: some View {
         if face { image } else {
             let b = Button { game.useRelic() } label: { image }.buttonStyle(.plain).accessibilityLabel("Relicva")
             #if os(watchOS)
@@ -82,7 +84,7 @@ struct RelicBadge: View {
             Circle().fill(.black.opacity(0.6)); Circle().stroke(Color.ink, lineWidth: 5)
             Circle().trim(from: 0, to: hud.cooldown > 0.01 ? 1 - hud.cooldown : 1).stroke(hud.ready ? Color.gold : .white.opacity(0.45), style: .init(lineWidth: size > 50 ? 4 : 2.5)).rotationEffect(.degrees(-90)).padding(1.5)
             Image(uiImage: IconCache.relic(id)).resizable().scaledToFit().padding(size * 0.14).saturation(hud.ready ? 1 : 0.25).opacity(hud.ready ? 1 : 0.6)
-        }.frame(width: size, height: size).bump(hud.ready, 1.3).scaleEffect(call ? 1.25 : 1, anchor: .bottomLeading)
+        }.frame(width: size, height: size)
     }
 }
 /// Relicva aleasă cu coroana, arătată o clipă lângă ea.
@@ -90,8 +92,8 @@ private struct CrownPick: View {
     let id: String
     var body: some View {
         HStack(spacing: 5) {
-            Text(GameData.shared.relic(id)?.name ?? "").font(.chunky(13)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.8).frame(maxWidth: 82, alignment: .trailing)
-            Image(uiImage: IconCache.relic(id)).resizable().scaledToFit().frame(width: 42, height: 42)
+            Text(GameData.shared.relic(id)?.name ?? "").font(.chunky(13)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.8).frame(maxWidth: 74, alignment: .trailing)
+            Image(uiImage: IconCache.relic(id)).resizable().scaledToFit().frame(width: 34, height: 34)
         }.padding(5).background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.75))).padding(3).transition(.opacity)
     }
 }
@@ -107,7 +109,7 @@ struct LessonCard: View {
                     Symbol("bifa", 72).shadow(color: .black, radius: 4).position(x: g.size.width / 2, y: g.size.height * 0.4).transition(.scale(scale: 0.4).combined(with: .opacity))
                 } else if !lesson.resting, !lesson.step.text.isEmpty {
                     Text(lesson.step.text).font(.chunky(18)).foregroundStyle(.white).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75).padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.72))).frame(width: g.size.width * 0.9).position(x: g.size.width / 2, y: g.size.height * 0.235)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.72))).frame(width: g.size.width * 0.9).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).padding(.top, g.size.width * 0.055 + 30)
                     if lesson.hand, let hand { HandHint(move: hand, slow: lesson.slow, frozen: frozen).position(x: g.size.width / 2, y: g.size.height * 0.76).transition(.opacity) }
                 }
                 HStack(spacing: 5) { ForEach(0..<5, id: \.self) { k in Rectangle().fill(k < lesson.step.rawValue || lesson.won && k == lesson.step.rawValue ? Color.ember : .black.opacity(0.6)).frame(width: 7, height: 7).overlay(Rectangle().stroke(Color.gold, lineWidth: 1)).rotationEffect(.degrees(45)) } }.position(x: g.size.width / 2, y: g.size.height - 12)

@@ -171,13 +171,16 @@ struct GesturesView: View {
 struct RemindView: View {
     @EnvironmentObject var game: WatchGame
     var body: some View {
-        VStack(spacing: 6) {
-            Text("Bine ai revenit").font(.carved(19)).foregroundStyle(Color.gold)
-            row("dreapta", "Ține și trage", "mergi")
-            row("rostogol", "Glisează", "te ferești")
-            row("esenta", "Atinge", "relicva")
-            Button { game.reminded() } label: { Text("Am înțeles").font(.chunky(17)).frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
-        }.foregroundStyle(.white).padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity).background(WatchBackdrop())
+        GeometryReader { g in
+            let small = g.size.height < 190
+            VStack(spacing: small ? 4 : 6) {
+                Text("Bine ai revenit").font(.carved(small ? 16 : 19)).foregroundStyle(Color.gold)
+                row("dreapta", "Ține și trage", "mergi", small)
+                row("rostogol", "Glisează", "te ferești", small)
+                row("esenta", "Atinge", "relicva", small)
+                Button { game.reminded() } label: { Text("Am înțeles").font(.chunky(17)).frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }.foregroundStyle(.white).padding(.horizontal, 6).background(WatchBackdrop())
     }
-    private func row(_ s: String, _ a: String, _ b: String) -> some View { HStack(spacing: 7) { Symbol(s, 26); Text(a).font(.chunky(15)); Spacer(minLength: 0); Text(b).font(.chunky(14)).foregroundStyle(Color.gold) }.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 10).frame(height: 36).background(ArtFrame(.stone)) }
+    private func row(_ s: String, _ a: String, _ b: String, _ small: Bool) -> some View { HStack(spacing: 5) { Symbol(s, small ? 20 : 26); Text(a).font(.chunky(small ? 14 : 15)).layoutPriority(1); Spacer(minLength: 0); Text(b).font(.chunky(small ? 13 : 14)).foregroundStyle(Color.gold) }.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, small ? 8 : 10).frame(height: small ? 31 : 36).background(ArtFrame(.stone)) }
 }

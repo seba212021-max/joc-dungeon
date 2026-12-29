@@ -252,8 +252,8 @@ final class ArenaScene: SKScene {
     }
 
     // MARK: Camera
-    /// Unde privește camera: eroul stă puțin mai sus de centru, iar cadrul se lasă spre pericol și departe de deget.
-    private func aim() -> CGPoint { let h = at(sim.hero.pos, 0.3); return hold(CGPoint(x: h.x + lean.x, y: h.y - size.height * 0.05 + lean.y)) }
+    /// Unde privește camera: eroul stă puțin mai sus de centru (în tutorial mai jos, sub text), iar cadrul se lasă spre pericol și departe de deget.
+    private func aim() -> CGPoint { let h = at(sim.hero.pos, 0.3); return hold(CGPoint(x: h.x + lean.x, y: h.y + size.height * (sim.lesson == nil ? -0.05 : 0.04) + lean.y)) }
     private func look(_ k: Double) {
         let h = at(sim.hero.pos, 0.3); var x = 0.0, y = 0.0, w = 0.0
         for e in sim.enemies where e.alive && e.state != .asleep {
@@ -262,7 +262,7 @@ final class ArenaScene: SKScene {
         }
         if let g = sim.lesson?.goal { let p = at(g); x += p.x - h.x; y += p.y - h.y; w += 1 }
         var to = w > 0 ? CGPoint(x: x / w * 0.34, y: y / w * 0.34) : .zero
-        let l = hypot(to.x, to.y), most = size.width * 0.16; if l > most { to.x *= most / l; to.y *= most / l }
+        let l = hypot(to.x, to.y), most = size.width * (sim.lesson == nil ? 0.16 : 0.08); if l > most { to.x *= most / l; to.y *= most / l }
         // degetul din centru ar acoperi eroul: cadrul alunecă spre deget, deci eroul se îndepărtează de el
         if let f = finger {
             let hx = h.x + size.width / 2 - eye.position.x, hy = size.height / 2 - (h.y - eye.position.y), dx = f.x - hx, dy = f.y - hy, d = max(1, hypot(dx, dy)), near = max(0, 1 - d / (size.width * 0.5))
