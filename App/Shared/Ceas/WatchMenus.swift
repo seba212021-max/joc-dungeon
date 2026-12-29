@@ -249,7 +249,7 @@ struct Browser<I: View, T: View, B: View>: View {
     @ViewBuilder let buttons: () -> B
     var body: some View {
         GeometryReader { g in
-            let h = max(46, min(96, g.size.height - 78 - 15 * lines))
+            let h = max(46, min(96, g.size.height - 72 - 11 * lines))
             VStack(spacing: 4) {
                 HStack(spacing: 0) { arrow("stanga", -1, h, "Înapoi"); image(h).frame(maxWidth: .infinity); arrow("dreapta", 1, h, "Înainte") }.frame(height: h)
                 VStack(spacing: 1) { text() }.frame(maxHeight: .infinity)

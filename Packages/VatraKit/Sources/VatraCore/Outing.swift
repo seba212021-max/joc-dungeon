@@ -12,8 +12,8 @@ public enum WatchMode: String, Codable, CaseIterable, Sendable {
 public enum RoomKind: String, Codable, CaseIterable, Sendable {
     case lupta, elita, comoara, vatra, boss
     public var name: String { switch self { case .lupta: "Pândă"; case .elita: "Elită"; case .comoara: "Comoară"; case .vatra: "Vatră"; case .boss: "Boss" } }
-    /// Ce câștigi, în cel mult trei cuvinte.
-    public var gain: String { switch self { case .lupta: "luptă scurtă"; case .elita: "un obiect sigur"; case .comoara: "multe monede"; case .vatra: "te vindecă"; case .boss: "marea pradă" } }
+    /// Ce câștigi, atât de scurt încât să încapă sub iconiță.
+    public var gain: String { switch self { case .lupta: "scurtă"; case .elita: "+ obiect"; case .comoara: "+ monede"; case .vatra: "+ viață"; case .boss: "+ pradă" } }
 }
 
 /// Regulile modurilor de pe ceas; valorile stau în `outings.json`.

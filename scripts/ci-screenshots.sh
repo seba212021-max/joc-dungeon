@@ -64,7 +64,7 @@ phone() {
     IFS=: read -r n d z <<<"$s"; go "$P" "$n" $id -demo "$d" -zona "$z" -calitate 2 || continue; sleep 4; shot "$P" "$OUT/iphone-$n.png"; say "iPhone: $n"
   done
   # doar la cerere (nume „aer”): cât praf luminat e în aer pe Ultra, pentru reglaj
-  [[ "${SCURT:-}" == *aer* ]] && for s in 71-aer0:lupta:cisterne:0 72-aer2:lupta:cisterne:2 73-aer0:lupta:galerii:0 74-aer2:lupta:galerii:2; do
+  [[ "${SCURT:-}" == *aer* ]] && for s in 71-aer0:lupta:cisterne:0 72-aer2:lupta:cisterne:1 73-aer0:lupta:galerii:0 74-aer2:lupta:galerii:1; do
     IFS=: read -r n d z k <<<"$s"; go "$P" "$n" $id -demo "$d" -zona "$z" -aer "$k" || continue; sleep 4; shot "$P" "$OUT/iphone-$n.png"; say "iPhone: $n"
   done
   [ -n "${SCURT:-}" ] && return 0
