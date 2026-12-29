@@ -18,7 +18,8 @@ box() { sim get_app_container "$1" "$2" data; }
 file() { local b k; for k in 1 2 3 4; do b=$(box "$1" "$2"); [ -n "$b" ] && break; sleep 3; done; echo "$b/Library/Application Support/proba.txt"; }
 run() { # run <dispozitiv> <id> <probă>: pornește aplicația de la zero
   rm -f "$(file "$1" "$2")"; local k; for k in 1 2 3; do LIM=300 sim launch --terminate-running-process "$1" "$2" -auto "$3" >/dev/null && return 0; say "lansarea $3 a eșuat ($k)"; done; bad "lansarea $3"; return 1; }
-alive() { sim spawn "$1" launchctl list 2>/dev/null | grep -q "$2"; }
+# o listă goală înseamnă că simulatorul nu răspunde, nu că aplicația s-a închis
+alive() { local l; for _ in 1 2 3 4; do l=$(sim spawn "$1" launchctl list 2>/dev/null); [ "$(wc -l <<<"$l")" -gt 20 ] && { grep -q "$2" <<<"$l"; return; }; sleep 5; done; say "simulatorul nu răspunde"; return 0; }
 finish() { # finish <dispozitiv> <id> <probă> <limită s>: așteaptă GATA, apoi arată jurnalul
   local f t=0; f=$(file "$1" "$2"); while [ $t -lt "$4" ]; do grep -q "^GATA $3" "$f" 2>/dev/null && break; sleep 5; t=$((t+5)); [ $((t % 60)) = 0 ] && { alive "$1" "$2" || { sleep 5; alive "$1" "$2" || { bad "$3: aplicația s-a închis"; LIM=60 sim spawn "$1" log show --last 3m --style compact --predicate 'process BEGINSWITH "Vatra" OR eventMessage CONTAINS "ro.vatra"' 2>/dev/null | grep -v "VATRA proba" | tail -400 > "$OUT/$3-jurnal.txt"; break; }; }; LIM=60 sim io "$1" screenshot "$OUT/$3-$t.png" >/dev/null 2>&1; }; done
   echo "--- $3"; cat "$f"; cp "$f" "$OUT/$3.txt"
