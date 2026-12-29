@@ -43,6 +43,7 @@ Previzualizare: `relicva-<id>:zona`, `echip-<obiect>-<obiect>:zona` = luptă cu 
 **De unde se continuă** (lucrul e pe ramura `ceas`, neintrat în `main`):
 1. Lumina podelei e reparată și văzută în aplicația adevărată, în toate zonele, pe Performanță și Calitate (cauza: DECISIONS.md, rândul cu matricele lămpilor).
 2. Închiderea rară a aplicației de ceas are cauza găsită (DECISIONS.md, „Cel mult 220 de lucruri pe un cadru”) și e reparată: fără reparație aplicația s-a închis în al doilea tur, cu ea au trecut zece ture din zece (140 de lupte).
+2b. Proba cu atingeri a găsit și un blocaj în tutorialul de ceas: cine stătea pe loc în lupta finală putea rămâne cu un licurici prea departe. După 8 secunde fără progres eroul primește săgeți (`Lesson.swift`), iar un test păzește.
 3. Rămân: CI complet pe `ceas`, apoi `main`, build publicat și raportul final.
 
 - [x] C1. WATCH.md, controale cu un deget, tutorial, ceasul de probă de pe iPhone. Build-ul 36 publicat; capturile privite la mărimea reală, pe 46 și 42 mm

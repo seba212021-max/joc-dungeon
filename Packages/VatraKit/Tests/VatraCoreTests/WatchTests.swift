@@ -152,6 +152,14 @@ final class WatchTests: XCTestCase {
         for _ in 0..<600 { s.step(1.0 / 60, Input()); for e in s.drainEvents() { if case .lessonHint = e, at == nil { at = s.time } } }
         XCTAssertEqual(at ?? 0, d.lesson.repeatAfter + 0.6, accuracy: 0.2); XCTAssertEqual(s.lesson!.slips, 0)
     }
+    /// Cine stă pe loc și doar atinge ecranul termină și el lupta finală: dușmanii care stau departe nu-l blochează.
+    func testFightEndsWhileStandingStill() {
+        for k in 0..<16 {
+            let s = lesson(.fight, power: k % 2 == 0 ? 1 : 10); var c = WatchControls(); c.slot = 0; var next = 5.0 + Double(k) * 0.3
+            while s.outcome == .running, s.time < 90 { if s.time > next { next += k % 4 < 2 ? 6 : 10; s.touched(.tap); c.askRelic(s) }; s.step(1.0 / 60, c.input(s, 1.0 / 60)); _ = s.drainEvents() }
+            XCTAssertEqual(s.outcome, .victory, "\(k)")
+        }
+    }
     /// Lovitura din lecția a treia așteaptă rostogolirea, chiar și un minut.
     func testStrikeWaits() {
         let s = lesson(.roll); for _ in 0..<3600 { s.step(1.0 / 60, Input()) }

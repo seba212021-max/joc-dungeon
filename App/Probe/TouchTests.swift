@@ -73,7 +73,8 @@ import XCTest
         XCTAssertFalse(text("Atinge ca să").exists, "atingerea nu folosește relicva"); sleep(3); snap("ceas-5-lupta")
         // lupta finală, apoi meniul se deschide singur
         let fight = app.buttons["Luptă"].firstMatch
-        for k in 0..<30 where !fight.exists { if k % 3 == 2 { at(0.6, 0.6).tap() }; sleep(2) }
+        for k in 0..<60 where !fight.exists { if k % 3 == 2 { at(0.6, 0.6).tap() }; sleep(2) }
+        if !fight.exists { snap("ceas-5-ramas") }
         XCTAssert(fight.exists, "tutorialul de ceas nu s-a terminat"); snap("ceas-6-meniu"); fight.tap(); sleep(6)
         pull(0.7, 0.4, 0.5); flick(); at(0.6, 0.6).tap(); snap("ceas-7-arena")
         at(0.1, 0.09).tap(); tap("Continuă"); sleep(3); at(0.1, 0.09).tap(); tap("Ieși cu prada"); snap("ceas-8-rezultat")

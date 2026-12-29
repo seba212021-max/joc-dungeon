@@ -102,7 +102,8 @@ extension GameSim {
     func updateLesson(_ dt: Double) {
         guard outcome == .running, var l = lesson else { return }
         let d = data.lesson
-        hero.arrows = 0
+        // în lupta finală, un dușman care stă departe primește și săgeți dacă trece prea mult; altfel, cine stă pe loc ar rămâne aici
+        hero.arrows = l.step == .fight && l.t > d.repeatAfter * 1.6 ? 5 : 0
         if l.rest > 0 { l.rest -= dt; lesson = l; if l.rest > 0 { return } }
         if !l.started {
             lesson!.started = true; emit(.lesson(l.step))
@@ -136,6 +137,7 @@ extension GameSim {
             if !l.used { hero.essence = data.progression.hero.essenceMax; hero.relicCD = [0, 0, 0] }
             if !enemies.contains(where: \.alive) { pass() }
         case .fight:
+            let left = enemies.filter(\.alive).count; if left != l.count { lesson!.count = left; lesson!.t = 0 }
             guard !enemies.contains(where: \.alive) else { return }
             if l.wave < d.waves.count {
                 lesson!.wave += 1
