@@ -1,5 +1,5 @@
 // Rulează shaderele ceasului în SpriteKit adevărat, pe Mac, și compară rezultatul cu perechea Swift; apoi citește cadrele WebP cu ImageIO.
-// swift scripts/check-spritekit.swift <dosarul de la „vatra-tool shadere”> <dosarul pentru imagini> [foaie.vatra …]
+// Se compilează împreună cu App/Shared/Ceas/SafeShader.swift, ca main.swift. Argumente: <dosarul de la „vatra-tool shadere”> <dosarul pentru imagini> [foaie.vatra …]
 import Foundation
 import SpriteKit
 import Metal
@@ -16,6 +16,10 @@ func pixels(_ i: CGImage) -> [UInt8] {
     return b
 }
 func texture(_ n: String) -> SKTexture { let t = SKTexture(cgImage: image(dir.appendingPathComponent(n))); t.filteringMode = n.hasPrefix("zgomot") || n.hasPrefix("ziduri") ? .linear : .nearest; return t }
+/// Ca în aplicație: valorile se creează goale și se umplu după ce shaderul există.
+func fill(_ u: SKUniform, _ v: [Float]) {
+    let n = uniform(u.name, v); switch v.count { case 1: u.floatValue = n.floatValue; case 2: u.vectorFloat2Value = n.vectorFloat2Value; case 3: u.vectorFloat3Value = n.vectorFloat3Value; case 16: u.matrixFloat4x4Value = n.matrixFloat4x4Value; default: u.vectorFloat4Value = n.vectorFloat4Value }
+}
 func uniform(_ k: String, _ v: [Float]) -> SKUniform {
     switch v.count {
     case 1: SKUniform(name: k, float: v[0])
@@ -28,8 +32,9 @@ func uniform(_ k: String, _ v: [Float]) -> SKUniform {
 let gpu = MTLCreateSystemDefaultDevice()!, queue = gpu.makeCommandQueue()!; say("placa: \(gpu.name)")
 /// Desenează un caz și întoarce pixelii, de sus în jos.
 func draw(_ c: Case, _ source: String, _ val: [String: [Float]]) -> [UInt8] {
-    let sh = SKShader(source: source, uniforms: c.tex.filter { $0.key != "u_texture" }.map { SKUniform(name: $0.key, texture: texture($0.value)) } + val.filter { $0.key.hasPrefix("u_") }.map { uniform($0.key, $0.value) })
-    let at = val.filter { $0.key.hasPrefix("a_") }; sh.attributes = at.map { SKAttribute(name: $0.key, type: [1: .float, 2: .vectorFloat2, 3: .vectorFloat3][$0.value.count] ?? .vectorFloat4) }
+    let all = val.filter { $0.key.hasPrefix("u_") }.map { ($0.value, uniform($0.key, [Float](repeating: 0, count: $0.value.count))) }, list = c.tex.filter { $0.key != "u_texture" }.map { SKUniform(name: $0.key, texture: texture($0.value)) } + all.map(\.1)
+    let at = val.filter { $0.key.hasPrefix("a_") }, names = at.map { SKAttribute(name: $0.key, type: [1: .float, 2: .vectorFloat2, 3: .vectorFloat3][$0.value.count] ?? .vectorFloat4) }
+    let sh: SKShader; if ProcessInfo.processInfo.environment["SIMPLU"] != nil { sh = SKShader(source: source, uniforms: list); sh.attributes = names } else { sh = SKShader.safe(source, list, names) }; for (v, u) in all { fill(u, v) }
     let n = SKSpriteNode(color: .white, size: CGSize(width: c.w, height: c.h)); if let t = c.tex["u_texture"] { n.texture = texture(t) }
     n.size = CGSize(width: c.w, height: c.h); n.anchorPoint = .zero; n.shader = sh
     for (k, v) in at { n.setValue(v.count == 1 ? SKAttributeValue(float: v[0]) : v.count == 2 ? SKAttributeValue(vectorFloat2: SIMD2(v[0], v[1])) : v.count == 3 ? SKAttributeValue(vectorFloat3: SIMD3(v[0], v[1], v[2])) : SKAttributeValue(vectorFloat4: SIMD4(v[0], v[1], v[2], v[3])), forAttribute: k) }

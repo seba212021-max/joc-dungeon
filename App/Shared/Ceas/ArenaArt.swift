@@ -162,7 +162,7 @@ final class ArenaShaders {
         size = SKUniform(name: "u_size", vectorFloat2: SIMD2(Float(a.info.width), Float(a.info.height)) / Stage.scale); center = SKUniform(name: "u_center", vectorFloat2: SIMD2(Float(a.info.x), Float(a.info.y)))
         ambient = SKUniform(name: "u_ambient", vectorFloat3: m.ambient); glint = SKUniform(name: "u_glint", vectorFloat3: m.glint); mist = SKUniform(name: "u_mist", vectorFloat4: F4(m.mist.x, m.mist.y, m.mist.z, m.amount))
     }
-    private static func make(_ s: String, _ u: [SKUniform], _ a: [(String, SKAttributeType)]) -> SKShader { let k = SKShader(source: s, uniforms: u); k.attributes = a.map { SKAttribute(name: $0.0, type: $0.1) }; return k }
+    private static func make(_ s: String, _ u: [SKUniform], _ a: [(String, SKAttributeType)]) -> SKShader { SKShader.safe(s, u, a.map { SKAttribute(name: $0.0, type: $0.1) }) }
     private var grounds: [Int: SKShader] = [:]
     func ground(_ tier: Int) -> SKShader {
         if let s = grounds[tier] { return s }
