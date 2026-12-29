@@ -247,7 +247,27 @@ public final class WatchDirector {
             guard abs(x - camera.x) < view.x / 2 + Double(p.w) / 2 / s, abs(y - camera.y) < view.y / 2 + Double(p.h) / 2 / s else { continue }
             var i = WatchItem(kind: .piece, z: 100 + Float(p.depth) * 4, x: Float(x), y: Float(y)); i.key = k; items.append(i)
         }
-        floorMarks(); fighters(dt); things(); effects(); overlay()
+        floorMarks(); fighters(dt); things(); effects(); overlay(); thin()
+    }
+    /// Cel mult atâtea lucruri într-un cadru. SpriteKit pornește cu loc pentru 1024 de colțuri, adică 256 de imagini.
+    /// Dacă trebuie să-l mărească tocmai când placa grafică îl folosește, nu îl mărește, dar scrie mai departe, iar aplicația se închide. Restul până la 256 e pentru fundal și pentru primele cadre.
+    public static let most = 220
+    /// Când sunt prea multe, pleacă întâi praful, apoi scânteile, cuburile și luminile. Personajele, avertizările și cifrele rămân.
+    private func thin() {
+        var extra = items.count - Self.most; if extra <= 0 { return }
+        let cubes = (0..<3).map { WatchObjects.key("cub", $0) }
+        func rank(_ i: WatchItem) -> Int {
+            switch i.kind {
+            case .glow: return i.fx != .glow ? 3 : i.z == 320 ? 0 : i.s.x < 0.2 ? 1 : 3
+            case .body: return i.sheet == WatchObjects.file && cubes.contains(i.key) ? 2 : 4
+            default: return 4
+            }
+        }
+        let ranks = items.map(rank)
+        var drop = [Bool](repeating: false, count: items.count)
+        for r in 0..<4 where extra > 0 { for k in items.indices where extra > 0 && ranks[k] == r { drop[k] = true; extra -= 1 } }
+        var k = -1; items.removeAll { _ in k += 1; return drop[k] }
+        if items.count > Self.most { items.removeLast(items.count - Self.most) }
     }
     /// Umbre, avertizări, bălți, mecanicile zonei: tot ce stă pe podea.
     private func floorMarks() {

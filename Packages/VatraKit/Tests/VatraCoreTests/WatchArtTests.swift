@@ -55,7 +55,21 @@ final class WatchArtTests: XCTestCase {
                 for i in d.items { XCTAssertTrue(i.x.isFinite && i.y.isFinite && i.z.isFinite && i.alpha.isFinite) }
             }
         }
-        XCTAssertLessThan(most, 260)
+        XCTAssertLessThanOrEqual(most, WatchDirector.most)
+    }
+    /// SpriteKit se poate închide peste 256 de imagini într-un cadru: în lupta cea mai aglomerată rămânem sub, iar avertizările rămân toate.
+    func testCrowdedFramesStayUnderTheSpriteLimit() {
+        for tier in [-1, 0] {
+            let s = arena("forja", boss: true), d = WatchDirector(sim: s, info: info(s)); d.tier = tier; d.settle(d.view); var b = ThumbBot(seed: 4), most = 0
+            for k in 0..<1200 where s.outcome == .running {
+                s.step(1.0 / 60, b.input(s, 1.0 / 60)); var ev = s.drainEvents()
+                if k % 3 == 0 { ev += (0..<12).map { (j: Int) -> SimEvent in SimEvent.hit(id: -1, pos: s.hero.pos + Vec2.fromAngle(Double(j)) * 1.2, amount: 1234, crit: true, element: .fire, heavy: true) } }
+                d.step(1.0 / 60, ev); most = max(most, d.items.count)
+                let want = s.telegraphs.filter { let q = Iso.project($0.pos); return abs(q.x - d.camera.x) < 3 && abs(q.y - d.camera.y) < 3 }.count
+                XCTAssertGreaterThanOrEqual(d.items.filter { [.circle, .cone, .rect].contains($0.fx) && $0.kind == .blend }.count, want)
+            }
+            XCTAssertEqual(most, WatchDirector.most, "proba trebuie să fie chiar aglomerată")
+        }
     }
     /// Treptele mai joase taie efecte, niciodată avertizările.
     func testLowerTiersKeepWarnings() {
