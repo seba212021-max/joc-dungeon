@@ -80,9 +80,11 @@ private struct FightPage: View {
                     }
                 } else {
                     let open = game.view.isUnlocked(game.mode), left = game.view.winsLeft(game.mode)
+                    // un nume pe două rânduri lasă mai puțin loc iconiței
+                    let thin: Bool = g.size.width < 172, long: Bool = game.mode.name.count > (thin ? 10 : 13), icon: CGFloat = long ? min(46, h * (thin ? 0.17 : 0.2)) : min(62, h * 0.27)
                     ArrowRow(what: "modul", height: max(70, h - big - 38), enabled: game.modes.count > 1, step: { game.nextMode($0) }) {
                         VStack(spacing: 3) {
-                            ModeIcon(mode: game.mode, zone: game.zone, size: game.mode.name.count > 13 ? min(46, h * 0.2) : min(62, h * 0.27)).saturation(open ? 1 : 0).opacity(open ? 1 : 0.55)
+                            ModeIcon(mode: game.mode, zone: game.zone, size: icon).saturation(open ? 1 : 0).opacity(open ? 1 : 0.55)
                             Text(game.mode.name).font(.carved(16)).foregroundStyle(Color.gold).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75)
                         }
                     }
@@ -298,7 +300,12 @@ enum OptionRow: Int, CaseIterable { case look, fps, gestures, lesson, hand, sens
 private struct OptionsPage: View {
     @EnvironmentObject var game: WatchGame
     let rows: [OptionRow]
-    var body: some View { VStack(spacing: 5) { ForEach(rows, id: \.self) { row($0) }; Spacer(minLength: 0) } }
+    /// Pe ceasurile mici pleacă iconița, iar valoarea trece sub nume, ca niciun text să nu fie tăiat.
+    @State private var narrow = false
+    var body: some View {
+        VStack(spacing: 5) { ForEach(rows, id: \.self) { row($0) }; Spacer(minLength: 0) }
+            .background(GeometryReader { g in Color.clear.onAppear { narrow = g.size.width < 172 } })
+    }
     @ViewBuilder private func row(_ r: OptionRow) -> some View {
         switch r {
         case .gestures: action("mana", "Gesturi") { game.page = .gestures }
@@ -314,10 +321,16 @@ private struct OptionsPage: View {
         case .health: action("rotita", "Diagnostic") { game.page = .health }
         }
     }
-    private func label(_ s: String, _ t: String, _ sub: String?) -> some View { HStack(spacing: 6) { Symbol(s, 20); VStack(alignment: .leading, spacing: 0) { Text(t).font(.chunky(15)).minimumScaleFactor(0.8); if let sub { Text(sub).font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.75)) } }.lineLimit(1); Spacer(minLength: 2) } }
+    private func label(_ s: String, _ t: String, _ sub: String?) -> some View { HStack(spacing: 6) { if !narrow { Symbol(s, 20) }; VStack(alignment: .leading, spacing: 0) { Text(t).font(.chunky(15)).minimumScaleFactor(0.8); if let sub { Text(sub).font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.75)) } }.lineLimit(1); Spacer(minLength: 2) } }
     private func row<L: View>(_ f: @escaping () -> Void, @ViewBuilder _ l: () -> L) -> some View { let c = HStack(spacing: 4) { l() }.padding(.horizontal, 9).wide(46).background(ArtFrame(.stone)).contentShape(Rectangle()); return Button { f(); game.play(.tick) } label: { c }.buttonStyle(CellButton()) }
     private func action(_ s: String, _ t: String, _ f: @escaping () -> Void) -> some View { row(f) { label(s, t, nil); Symbol("dreapta", 15).opacity(0.7) } }
-    private func choice(_ s: String, _ t: String, _ v: String, _ sub: String? = nil, _ f: @escaping () -> Void) -> some View { row(f) { label(s, t, sub); Text(v).font(.chunky(14)).foregroundStyle(Color.gold).lineLimit(1).fixedSize() } }
+    @ViewBuilder private func choice(_ s: String, _ t: String, _ v: String, _ sub: String? = nil, _ f: @escaping () -> Void) -> some View {
+        if narrow {
+            row(f) { VStack(alignment: .leading, spacing: 0) { Text(sub.map { "\(t), \($0)" } ?? t).font(.chunky(14)).minimumScaleFactor(0.86); Text(v).font(.chunky(13)).foregroundStyle(Color.gold) }.lineLimit(1); Spacer(minLength: 2); Symbol("dreapta", 15).opacity(0.7) }
+        } else {
+            row(f) { label(s, t, sub); Text(v).font(.chunky(14)).foregroundStyle(Color.gold).lineLimit(1).fixedSize() }
+        }
+    }
     private func toggle(_ s: String, _ t: String, _ k: WritableKeyPath<WatchOptions, Bool>, _ sub: String? = nil) -> some View {
         let on = game.options[keyPath: k]
         return row({ game.options[keyPath: k].toggle() }) {

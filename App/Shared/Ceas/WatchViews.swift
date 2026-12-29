@@ -81,7 +81,7 @@ struct ArenaResultView: View {
     var body: some View {
         GeometryReader { g in
             if let r = game.result {
-                let small = g.size.height < 190, cell: CGFloat = small ? 38 : 48
+                let small = g.size.height < 190, tight = g.size.width < 195, cell: CGFloat = small ? 38 : 48
                 VStack(spacing: small ? 3 : 5) {
                     CarvedTitle(title(r), small ? 20 : 23, cold: !r.won && !r.left).lineLimit(1).minimumScaleFactor(0.7)
                     HStack(spacing: 12) { HStack(spacing: 3) { Symbol("putere", 18); Text("+\(r.xp)").font(.chunky(14)) }; CoinLabel(r.coins, size: 14); HStack(spacing: 3) { Symbol("craniu", 18); Text("\(r.kills)").font(.chunky(14)) } }
@@ -92,12 +92,14 @@ struct ArenaResultView: View {
                     HStack(spacing: 5) {
                         Button { game.startArena() } label: { Text(again(r)).font(.chunky(17)).lineLimit(1).minimumScaleFactor(0.71).wide(46) }.buttonStyle(WatchButton(kind: r.ease ? .stone : .primary, down: r.ease ? .stoneDown : .primaryDown))
                         if r.ease { Button { game.startArena(easy: true) } label: { Text("Mai ușor").font(.chunky(17)).lineLimit(1).minimumScaleFactor(0.71).wide(46) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
+                        if tight, !r.ease { menu.frame(width: 62) } // pe ecranul mic nu încap două rânduri de butoane sub pradă
                     }
-                    Button { game.screen = .menu } label: { Text("Meniu").font(.chunky(16)).wide(44) }.buttonStyle(WatchButton())
+                    if !tight || r.ease { menu }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white).padding(.horizontal, 7)
             }
         }.background(WatchBackdrop())
     }
+    private var menu: some View { Button { game.screen = .menu } label: { Text("Meniu").font(.chunky(16)).lineLimit(1).minimumScaleFactor(0.8).wide(44) }.buttonStyle(WatchButton()) }
     private func title(_ r: ArenaResult) -> String { r.floor > 0 ? "Etajul \(r.floor)" : r.won ? (r.mode == .expeditie ? "Expediție reușită" : r.mode == .zi ? "Provocare reușită" : "Victorie") : r.left ? "Ai ieșit" : "Ai căzut" }
     private func again(_ r: ArenaResult) -> String { r.floor > 0 ? "Coboară iar" : r.won ? "Încă o dată" : r.ease ? "La fel" : "Încearcă iar" }
 }
