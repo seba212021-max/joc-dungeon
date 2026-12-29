@@ -164,20 +164,44 @@ case "ceas":
         if n[0] == "boss" { s = GameSim(mode: .arena, mission: { var b = MissionConfig.depth(10, seed: seed); b.zone = z; return b }(), loadout: BotRun.gear(power: 6), tuning: .watch()) }
         else if n[0] == "lectie" { s = GameSim(mode: .lesson, mission: MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 7), loadout: BotRun.gear(power: 4), tuning: .watch(), lesson: LessonStep(rawValue: Int(n[1])!)!) }
         else { s = GameSim(mode: .arena, mission: m, loadout: BotRun.gear(power: 4), tuning: .watch()) }
-        let t = Date(), p = WatchPreview(s), b = Int(Date().timeIntervalSince(t) * 1000); p.play(); let l = p.director.items
+        let t = Date(), p = WatchPreview(s), b = Int(Date().timeIntervalSince(t) * 1000); p.director.tier = -1; p.play()
+        try! p.frame().png().write(to: dir.appendingPathComponent("w-\(n.joined(separator: "-"))-calitate.png")); p.director.tier = 0; p.director.step(0.0001, []); let l = p.director.items
         try! p.frame().png().write(to: dir.appendingPathComponent("w-\(n.joined(separator: "-")).png")); print(zones[k], b, "ms", l.count, "piese", l.filter { $0.kind == .glow || $0.kind == .blend }.count, "efecte", p.director.lamps.count, "lumini")
     }
 case "atlas":
-    // imaginile ceasului, pregătite înainte de build: atlas <folder>
+    // imaginile ceasului, neatinse: atlas <folder>; scripts/pack-atlas.py le strânge pentru aplicații
     let dir = URL(fileURLWithPath: args[2]), d = GameData.shared, t0 = Date(); try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); _ = Shade0.ready
     var jobs: [(String, () -> Data)] = [(Stage.file("galerii", nil), { Stage.bake(GameSim(mode: .lesson, mission: MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 0), loadout: .starter, tuning: .watch())).packed() })]
     for z in Theme.zones + ["gradina"] { for k in 0..<MissionConfig.arenas { jobs.append((Stage.file(z, k), { Stage.bake(GameSim(mode: .arena, mission: MissionConfig(zone: z, difficulty: "scanteie", threat: 1, seed: UInt64(k)), loadout: .starter, tuning: .watch())).packed() })) } }
     let lock = NSLock(); var total = 0
     func save(_ n: String, _ b: Data) { try! b.write(to: dir.appendingPathComponent(n + ".vatra")); lock.lock(); total += b.count; lock.unlock() }
     DispatchQueue.concurrentPerform(iterations: jobs.count) { save(jobs[$0].0, jobs[$0].1()) }
-    save(Sheet.file(WatchObjects.file), WatchObjects.sheet().packed()); save(Sheet.file(Sheet.hero(name: .starter)), Sheet.hero(.starter).packed(exact: true)); for e in d.enemies { save(Sheet.file(e.id), Sheet.enemy(e.id).packed()) }
+    save(Sheet.file(WatchObjects.file), WatchObjects.sheet().packed()); save(Sheet.file(Sheet.hero(name: .starter)), Sheet.hero(.starter).packed()); for e in d.enemies { save(Sheet.file(e.id), Sheet.enemy(e.id).packed()) }
     for b in d.bosses { for k in 0..<b.phases.count { save(Sheet.file(Sheet.boss(b.id, k)), Sheet.enemy(b.id, phase: k).packed()) } }
     print("\(jobs.count) scene, \(d.enemies.count) foi, \(total / 1_048_576) MB, \(Int(Date().timeIntervalSince(t0))) s")
+case "proba-ceas":
+    // memoria și procesorul ceasului, cu botul: proba-ceas <dosarul cu imagini> [limita MB] [de câte ori e ceasul mai încet]
+    let dir = URL(fileURLWithPath: args[2]), limit = (args.count > 3 ? Int(args[3])! : 60) << 20, slower = args.count > 4 ? Double(args[4])! : 4, d = GameData.shared
+    var files: [String: Sheet.Info] = [:]
+    func info(_ n: String) -> Sheet.Info? { if let i = files[n] { return i }; let u = dir.appendingPathComponent(Sheet.file(n) + ".vatra"); guard let b = try? Data(contentsOf: u, options: .mappedIfSafe), let f = SheetFile(b) else { return nil }; files[n] = f.info; return f.info }
+    print("limita \(limit >> 20) MB; timpii de procesor sunt înmulțiți cu \(slower)"); let hero = Sheet.hero(name: .starter)
+    for z in Theme.zones + ["gradina"] { for duel in [false, true] { for tier in [0, -1] {
+        let o = Outing(duel ? .duel : .arena, zone: z, difficulty: "scanteie", threat: 2, seed: 5), s = o.sim(BotRun.gear(power: o.mission.power())), W = Int((Float(s.dungeon.width + s.dungeon.height) * 0.7071 + 6) * Stage.scale) / 8 * 8, H = W
+        let w = WatchDirector(sim: s, info: Stage.Info(width: W, height: H, x: Double(s.dungeon.width) / 2, y: Double(s.dungeon.height) / 2)); w.tier = tier; w.settle(SIMD2(6.5, 7.75))
+        var c = CelCache<CelKey, Int>(limit: limit), bot = ThumbBot(seed: 3), foes = Array(o.mission.enemies().keys), cold = 0, coldFrames = 0, worst = 0, ms: [Double] = [], items = 0, frames = 0
+        if let b = d.boss(s.brief.boss ?? "") { foes = [Sheet.boss(b.id, 0)] }
+        func size(_ k: CelKey) -> Int? { (k.dark ? info(k.sheet)?.shadow : info(k.sheet)?.body)?[k.key].map { $0.w * $0.h * 4 } }
+        for k in CelPlan.start(hero: hero, foes: foes, info: info) { if Double(c.bytes) > Double(limit) * CelPlan.ready { break }; if let n = size(k) { c.put(k, 0, size: n) } }
+        let dt = tier < 0 ? 1.0 / 30 : 1.0 / 60
+        while s.outcome == .running, s.time < 240 {
+            let t = Date(); for _ in 0..<(tier < 0 ? 2 : 1) { s.step(1.0 / 60, bot.input(s, 1.0 / 60)) }; w.step(dt, s.drainEvents()); ms.append(Date().timeIntervalSince(t) * 1000 * slower); frames += 1; items = max(items, w.items.count)
+            c.tick(); var here = 0
+            for i in w.items where i.kind == .body || i.kind == .shadow { let k = CelKey(i.sheet == WatchDirector.hero ? hero : i.sheet, i.key, i.kind == .shadow); if c.get(k) != nil { continue }; guard let n = size(k) else { continue }; here += n; c.put(k, 0, size: n); for q in CelPlan.follow(k) where !c.has(q) { if let n = size(q) { c.put(q, 0, size: n) } } }
+            if here > 0 { cold += 1; coldFrames += here; worst = max(worst, here) }
+        }
+        ms.sort(); func at(_ q: Double) -> String { String(format: "%.1f", ms[min(ms.count - 1, Int(Double(ms.count) * q))]) }
+        print(z.padding(toLength: 10, withPad: " ", startingAt: 0), duel ? "duel " : "arenă", tier < 0 ? "calitate   " : "performanță", "vârf \(c.peak >> 20) MB,", "cadre cu citire pe loc \(cold) din \(frames), cea mai mare \(worst >> 10) KB,", "procesor \(at(0.5)) / \(at(0.99)) / \(at(1)) ms,", "\(items) piese", s.outcome == .victory ? "" : "(înfrângere)")
+    } } }
 case "shadere":
     // sursele shaderelor de ceas și cazuri cu imaginea pe care trebuie s-o dea fiecare: vezi scripts/check-watch-shaders.mjs
     let dir = URL(fileURLWithPath: args[2]); try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); WatchCheck.write(to: dir)

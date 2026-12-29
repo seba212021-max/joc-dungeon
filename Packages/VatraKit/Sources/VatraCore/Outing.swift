@@ -70,6 +70,8 @@ public struct Outing: Codable, Equatable, Sendable {
     /// Eroul la ultimul loc sigur.
     public var health = 1.0, arrows: Int?, wave = 0, bossLeft = 1.0
     public var xp = 0, coins = 0, kills = 0, time = 0.0, items: [Item] = [], relics: [String] = []
+    /// Ziua provocării: poate fi terminată și după miezul nopții.
+    public var day: Int?
 
     public init(_ mode: WatchMode, zone: String, difficulty: String, threat: Int, seed: UInt64, rebirth: Int = 0) {
         self.mode = mode; self.zone = zone; self.difficulty = difficulty; self.threat = threat; self.seed = seed; self.rebirth = rebirth
@@ -117,7 +119,8 @@ public struct Outing: Codable, Equatable, Sendable {
         guard s.outcome == .running else { return }
         health = max(0.05, min(1, s.hero.hp / s.stats.maxHP)); arrows = s.hero.arrows; time = s.earlier + s.time; kills = s.kills
         xp = s.earned.xp; coins = s.earned.coins; items = s.earned.items; relics = s.earned.relics
-        wave = max(0, s.wave - 1); bossLeft = s.enemies.first { $0.id == s.bossID && $0.alive }.map { max(0.05, $0.hp / $0.maxHP) } ?? 1
+        wave = max(0, s.wave - 1); // bossul doborât în ultima clipă rămâne doborât: la reluare cade din prima lovitură
+        bossLeft = s.enemies.first { $0.id == s.bossID && $0.alive }.map { max(0.05, $0.hp / $0.maxHP) } ?? (s.bossID == nil ? 1 : 0.001)
     }
     /// Lupta din camera de acum, cu eroul așa cum a rămas.
     public func sim(_ l: Loadout, after last: GameSim? = nil, _ d: GameData = .shared) -> GameSim {
@@ -134,7 +137,19 @@ public struct Outing: Codable, Equatable, Sendable {
     public static func daily(_ day: Int, zones: [String], difficulty: String, threat: Int, rebirth: Int, _ d: GameData = .shared) -> Outing {
         var g = SeededRNG(seed: UInt64(day) &* 0x9E37_79B9 ^ 0xD1); let z = zones.isEmpty ? "galerii" : g.pick(zones)
         var o = Outing(.zi, zone: z, difficulty: difficulty, threat: threat, seed: UInt64(day) &* 101 &+ 3, rebirth: rebirth)
-        o.risks = [g.pick(d.outings.dailyRisks)]; return o
+        o.risks = [g.pick(d.outings.dailyRisks)]; o.day = day; return o
+    }
+    /// Provocarea pe măsura eroului: prima zonă a zilei pe care o poate duce, cu cea mai grea dificultate și amenințare la îndemână.
+    public static func daily(_ day: Int, for s: SaveGame, zones: [String], _ d: GameData = .shared) -> Outing {
+        func fit(_ z: String) -> (String, Int)? {
+            for k in d.difficulties.reversed() where s.isUnlocked(zone: z, difficulty: k.id) {
+                if let t = (1...6).last(where: { MissionConfig(zone: z, difficulty: k.id, threat: $0, seed: 1).power(d) <= s.loadout.power + 1 }) { return (k.id, t) }
+            }
+            return nil
+        }
+        var g = SeededRNG(seed: UInt64(day) &* 0x5851_F42D ^ 0x3C), left = zones
+        while !left.isEmpty { let z = g.pick(left); if let (k, t) = fit(z) { return daily(day, zones: [z], difficulty: k, threat: t, rebirth: s.rebirths, d) }; left.removeAll { $0 == z } }
+        return daily(day, zones: [], difficulty: "scanteie", threat: 1, rebirth: s.rebirths, d)
     }
     /// Ziua locală, ca număr care nu se repetă.
     public static func today(_ now: Date = Date(), _ c: Calendar = .current) -> Int { let x = c.dateComponents([.year, .month, .day], from: now); return (x.year ?? 0) * 10_000 + (x.month ?? 0) * 100 + (x.day ?? 0) }

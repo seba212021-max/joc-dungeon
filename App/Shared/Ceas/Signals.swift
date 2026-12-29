@@ -15,9 +15,9 @@ enum Buzz: Int { case tick, ready, step, start, hurt, rare, perfect, danger, bos
     func play(_ b: Buzz) {
         let now = ProcessInfo.processInfo.systemUptime
         guard enabled, now >= until || b.rawValue > last.rawValue else { return }
-        last = b; until = now + (b == .tick ? 0.06 : b.rawValue >= Buzz.danger.rawValue ? 0.45 : 0.25)
+        last = b; until = now + (b == .tick ? 0.06 : b == .danger ? 0.15 : b.rawValue > Buzz.danger.rawValue ? 0.45 : 0.25) // după semn, lovitura și rostogolirea trebuie să se simtă
         #if os(watchOS)
-        let h: WKHapticType = switch b { case .tick, .ready: .click; case .step: .directionDown; case .start: .start; case .hurt: .stop; case .rare: .notification; case .perfect: .retry; case .danger: .directionUp; case .boss: .directionDown; case .win: .success; case .lose: .failure }
+        let h: WKHapticType = switch b { case .tick, .ready: .click; case .step: .directionDown; case .start: .start; case .hurt: .stop; case .rare: .notification; case .perfect: .retry; case .danger: .directionUp; case .boss: .start; case .win: .success; case .lose: .failure }
         WKInterfaceDevice.current().play(h)
         #else
         switch b {

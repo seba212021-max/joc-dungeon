@@ -9,6 +9,7 @@ private final class Pool {
     init(_ p: SKNode, _ n: Int, _ make: @escaping () -> SKSpriteNode) { parent = p; self.make = make; for _ in 0..<n { grow() } }
     private func grow() { let n = make(); n.isHidden = true; parent.addChild(n); nodes.append(n) }
     func next() -> SKSpriteNode { if used == nodes.count { grow() }; let n = nodes[used]; used += 1; if n.isHidden { n.isHidden = false }; return n }
+    func each(_ f: (SKSpriteNode) -> Void) { nodes.forEach(f) }
     func finish() { var k = used; while k < nodes.count, !nodes[k].isHidden { nodes[k].isHidden = true; k += 1 }; used = 0 }
 }
 
@@ -31,7 +32,7 @@ final class ArenaScene: SKScene {
     private var last = 0.0, hudT = 0.0, frames = 0
 
     init(sim: GameSim, art: ArenaArt) {
-        self.sim = sim; self.art = art; director = WatchDirector(sim: sim, info: art.info); shaders = ArenaShaders(art, director.mood)
+        self.sim = sim; self.art = art; director = WatchDirector(sim: sim, info: art.info); shaders = ArenaShaders(art, director.mood, wet: WatchLight.wet(sim.mission.zone))
         let k = ArenaArt.points; ground = SKSpriteNode(texture: art.scene, size: CGSize(width: CGFloat(art.info.width) / 2, height: CGFloat(art.info.height) / 2))
         super.init(size: CGSize(width: 208, height: 248))
         scaleMode = .resizeFill; anchorPoint = CGPoint(x: 0.5, y: 0.5)
@@ -45,7 +46,7 @@ final class ArenaScene: SKScene {
             n.setValue(SKAttributeValue(vectorFloat4: F4(Float(p.w) / W, Float(p.h) / H, Float(p.bx) / W, 1 - Float(p.by + p.h) / H)), forAttribute: "a_map"); addChild(n); pieces.append(n)
         }
         if let t = art.tide { let n = SKSpriteNode(texture: t, size: ground.size); n.position = ground.position; n.shader = shaders.flood; n.isHidden = true; addChild(n); flood = n }
-        let s = shaders.body; bodies = Pool(self, 80) { let n = SKSpriteNode(); n.shader = s; return n }; shades = Pool(self, 12) { SKSpriteNode() }
+        bodies = Pool(self, 80) { [weak self] in let n = SKSpriteNode(); n.shader = self?.skin; return n }; shades = Pool(self, 12) { SKSpriteNode() }
         for w in WFX.allCases { for g in [true, false] { let s = shaders.fx(w, g); fx[w.rawValue * 2 + (g ? 1 : 0)] = Pool(self, 2) { let n = SKSpriteNode(texture: ArenaShaders.noise); n.shader = s; n.blendMode = g ? .add : .alpha; return n } } }
         applyTier(); director.view = span; director.settle(span); draw()
     }
@@ -55,7 +56,9 @@ final class ArenaScene: SKScene {
     static func direction(_ dx: Double, _ dy: Double) -> Vec2 { let v = Iso.unproject(dx, -dy); return v.length > 0.001 ? v.normalized : .zero }
     /// Ecranul, în unități de lume.
     private var span: SIMD2<Double> { SIMD2(Double(size.width / ArenaArt.points), Double(size.height / ArenaArt.points)) }
-    private func applyTier() { let t = pace.step.tier; director.tier = t; ground.shader = shaders.ground(t); pieces.forEach { $0.shader = shaders.ground(t) } }
+    /// Shaderul personajelor la treapta de acum.
+    private var skin: SKShader { pace.step.tier < 0 ? shaders.richBody : shaders.body }
+    private func applyTier() { let t = pace.step.tier, s = skin; director.tier = t; bodies?.each { $0.shader = s }; ground.shader = shaders.ground(t); pieces.forEach { $0.shader = shaders.ground(t) } }
 
     // MARK: Cadru
     override func update(_ now: TimeInterval) {
@@ -83,10 +86,13 @@ final class ArenaScene: SKScene {
         n.boss = sim.brief.boss == nil ? nil : sim.enemies.first { $0.boss != nil && $0.alive }.map { (max(0, $0.hp / $0.maxHP) * 40).rounded(.up) / 40 } ?? (sim.time > 1 ? 0 : 1)
         if let k = g.slot { n.cooldown = h.relicCD[k] / max(0.1, h.relicMax[k]); n.ready = sim.canUseRelic(k) && sim.allowsRelic }
         n.cooldown = (max(0, min(1, n.cooldown)) * 20).rounded() / 20
+        n.fps = g.options.showFPS ? "\(pace.now) FPS" : nil
         if n != g.hud { g.hud = n }
         guard let l = sim.lesson, g.lesson != nil else { return }
         let d = sim.data.lesson, won = l.after && l.rest > 0.25
         var x = LessonHUD(step: won ? LessonStep(rawValue: l.step.rawValue - 1)! : l.step, hand: l.t < d.showFor && l.step != .fight && l.step != .done && !l.used, slow: l.helping(d), resting: l.rest > 0, won: won)
+        x.lifted = l.step == .strike && !l.used && !l.after && finger == nil
+        if !won { x.count = l.count; x.of = l.step == .move ? d.goals.count : l.step == .roll ? d.rolls : 0 }
         if let t = l.goal { let a = Iso.project(h.pos), b = Iso.project(t); x.way = (Int((atan2(b.y - a.y, b.x - a.x) / (.pi / 4)).rounded()) + 8) % 8 }
         if x != g.lesson { g.lesson = x }
     }
@@ -94,8 +100,9 @@ final class ArenaScene: SKScene {
     /// Pune lista regizorului pe noduri.
     private func draw() {
         let d = director, k = ArenaArt.points
-        shaders.clock.floatValue = d.time
+        shaders.clock.floatValue = d.time; ArenaSheets.shared.tick()
         for i in shaders.spots.indices { if i < d.lamps.count { let l = d.lamps[i]; shaders.spots[i].vectorFloat4Value = F4(Float(l.p.x), Float(l.p.y), l.h, max(0.01, l.r)); shaders.colors[i].vectorFloat3Value = l.c } else { shaders.colors[i].vectorFloat3Value = .zero } }
+        if d.tier < 0 { for i in shaders.solids.indices { shaders.solids[i].vectorFloat4Value = i < d.solids.count ? d.solids[i] : F4(-99, -99, 0.1, 0) } }
         // camera stă pe pixeli întregi față de fundal, ca imaginea să rămână clară
         let g: CGPoint = ground.position, dx: CGFloat = CGFloat(d.camera.x) * k - g.x, dy: CGFloat = CGFloat(d.camera.y) * k - g.y
         eye.position = CGPoint(x: g.x + (dx * 2).rounded() / 2, y: g.y + (dy * 2).rounded() / 2)
@@ -106,13 +113,13 @@ final class ArenaScene: SKScene {
             case .piece: shown.insert(i.key); let n = pieces[i.key]; n.position = CGPoint(x: CGFloat(i.x) * k, y: CGFloat(i.y) * k); n.zPosition = z
             case .shadow, .body:
                 let name = i.sheet == WatchDirector.hero ? art.hero : i.sheet
-                guard let s = ArenaSheets.shared[name] else { ArenaSheets.shared.fetch(name); continue }
-                let dark = i.kind == .shadow, m: Float = dark ? 1 : 0.5; guard let (f, t) = s.frame(i.key, shadow: dark) else { continue }
-                let n = dark ? shades.next() : bodies.next(); n.texture = t
+                let dark = i.kind == .shadow, m: Float = dark ? 1 : 0.5; guard let c = ArenaSheets.shared.frame(name, i.key, shadow: dark) else { continue }
+                let f = c.frame, n = dark ? shades.next() : bodies.next(); n.texture = c.texture
                 let mx: Float = m * i.sx, my: Float = m * i.sy, ox: CGFloat = CGFloat(f.ox * mx), oy: CGFloat = CGFloat(f.oy * my)
-                n.size = CGSize(width: CGFloat(Float(f.w) * mx), height: CGFloat(Float(f.h) * my)); n.position = CGPoint(x: CGFloat(i.x) * k + ox, y: CGFloat(i.y) * k + oy); n.zPosition = z
+                n.size = CGSize(width: CGFloat(Float(f.w) * mx), height: CGFloat(Float(f.h) * abs(my))); if !dark { n.yScale = my < 0 ? -1 : 1 }; n.position = CGPoint(x: CGFloat(i.x) * k + ox, y: CGFloat(i.y) * k + oy); n.zPosition = z
                 if dark { n.alpha = CGFloat(i.alpha); continue }
-                n.zRotation = CGFloat(i.turn); n.setValue(SKAttributeValue(vectorFloat4: i.light), forAttribute: "a_light"); n.setValue(SKAttributeValue(vectorFloat4: i.tint), forAttribute: "a_tint"); n.setValue(SKAttributeValue(vectorFloat2: SIMD2(i.dissolve, i.alpha)), forAttribute: "a_fade")
+                n.zRotation = CGFloat(i.turn); n.setValue(SKAttributeValue(vectorFloat4: i.light), forAttribute: "a_light"); n.setValue(SKAttributeValue(vectorFloat4: i.tint), forAttribute: "a_tint"); n.setValue(SKAttributeValue(vectorFloat4: F4(i.dissolve, i.alpha, Float(f.w), Float(f.h))), forAttribute: "a_melt")
+                if director.tier < 0 { n.setValue(SKAttributeValue(vectorFloat4: i.rim), forAttribute: "a_rim"); n.setValue(SKAttributeValue(vectorFloat3: i.glow), forAttribute: "a_glow") }
             case .blend, .glow:
                 let n = fx[i.fx.rawValue * 2 + (i.kind == .glow ? 1 : 0)]!.next(); let w: CGFloat = CGFloat(i.s.x) * 2, h: CGFloat = CGFloat(i.s.y) * 2, x: CGFloat = CGFloat(i.x + i.s.z), y: CGFloat = CGFloat(i.y + i.s.w); n.size = CGSize(width: w * k, height: h * k); n.position = CGPoint(x: x * k, y: y * k); n.zPosition = z; n.zRotation = CGFloat(i.turn)
                 n.setValue(SKAttributeValue(vectorFloat4: i.c), forAttribute: "a_c"); n.setValue(SKAttributeValue(vectorFloat4: i.k), forAttribute: "a_k"); n.setValue(SKAttributeValue(vectorFloat4: i.s), forAttribute: "a_s")

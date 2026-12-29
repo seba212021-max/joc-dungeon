@@ -7,12 +7,17 @@ import WatchKit
 #endif
 
 struct ArenaHUD: Equatable {
-    var hp = 1.0, shield = false, wave = 0, waves = 5, ready = true, cooldown = 0.0, boss: Double?, message: String?, tip: String?
+    var hp = 1.0, shield = false, wave = 0, waves = 5, ready = true, cooldown = 0.0, boss: Double?, message: String?, tip: String?, fps: String?
 }
 /// Ce arată tutorialul deasupra luptei.
 struct LessonHUD: Equatable { var step: LessonStep, hand = true, slow = false, resting = false, won = false
     /// Spre ce parte a ecranului e lumina din prima lecție (0 = dreapta, apoi din 45 în 45 de grade spre sus); pentru VoiceOver.
     var way: Int?
+    /// Lecția a doua reluată fără deget pe ecran: întâi trebuie tras, apoi ridicat.
+    var lifted = false
+    /// Câte reușite din câte cere lecția.
+    var count = 0, of = 0
+    var text: String { lifted ? "Trage puțin, apoi ridică degetul" : step.text }
     static let ways = ["dreapta", "dreapta sus", "sus", "stânga sus", "stânga", "stânga jos", "jos", "dreapta jos"]
 }
 struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: [String], kills: Int, time: Double, left = false, floor = 0, record = false, mode = WatchMode.arena, ease = false }
@@ -20,18 +25,21 @@ struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: 
 /// Opțiunile ceasului; țin de ceas, nu de personaj.
 struct WatchOptions: Codable, Equatable {
     var leftHand = false, sensitivity = 1, bigButton = false, autopilot = false, secondFinger = false, sound = true
-    /// Economie de baterie: 30 de cadre pe secundă în loc de 60.
-    var saver = false
+    /// Performanță = 60 de cadre; Calitate = 30, cu tot ce poate ceasul; Economie = 30, cu efecte puține.
+    var look = WatchLook.performance, showFPS = false
     static let names = ["Mică", "Normală", "Mare"]
     init() {}
     /// O opțiune nouă nu le șterge pe cele alese deja.
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self); func get<T: Decodable>(_ k: CodingKeys, _ v: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? v }
-        leftHand = get(.leftHand, false); sensitivity = get(.sensitivity, 1); bigButton = get(.bigButton, false); autopilot = get(.autopilot, false); secondFinger = get(.secondFinger, false); sound = get(.sound, true); saver = get(.saver, false)
+        leftHand = get(.leftHand, false); sensitivity = get(.sensitivity, 1); bigButton = get(.bigButton, false); autopilot = get(.autopilot, false); secondFinger = get(.secondFinger, false); sound = get(.sound, true); look = get(.look, .performance); showFPS = get(.showFPS, false)
+        // înainte exista doar „Economie”, pornită sau oprită
+        if !c.contains(.look), let o = try? d.container(keyedBy: Old.self), (try? o.decode(Bool.self, forKey: .saver)) == true { look = .saver }
     }
+    private enum Old: String, CodingKey { case saver }
 }
 /// Ce s-a măsurat în ultima luptă, pentru ecranul de diagnostic.
-struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.0, battery: Double? }
+struct WatchHealth { var pace = WatchPace(), bytes = 0, late = 0, load = 0.0, minutes = 0.0, battery: Double? }
 
 /// Starea aplicației de ceas: progresul văzut de jucător, lupta curentă, sincronizarea.
 /// Pe telefon rulează același cod, cu `sandbox`: o copie a progresului, care nu se scrie și nu se trimite nicăieri.
@@ -58,7 +66,9 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
     @Published private(set) var countdown = 0
     var dimmed = false { didSet { if dimmed != oldValue { dimmed || leaving ? settle() : resume() } } }
     private var awake = true
-    private func settle() { guard scene?.frozen != true else { return }; scene?.asleep = leaving || dimmed || !awake || countdown > 0; if scene?.asleep == true { pad.cancel() } }
+    private func settle() { guard scene?.frozen != true else { return }; scene?.asleep = leaving || dimmed || !awake || countdown > 0; let s = scene?.asleep == true; if s { pad.cancel() }; if still != s { still = s } }
+    /// Lupta stă: nu se mai desenează niciun cadru.
+    @Published private(set) var still = false
 
     /// Mișcarea coroanei, în pași.
     let crownTicks = CrownTicks()
@@ -175,7 +185,7 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
     var startFloor: Int { view.depthStarts.last { MissionConfig.depth($0, seed: 1).power() <= view.loadout.power + 1 } ?? 1 }
     /// Provocarea de azi a fost deja câștigată?
     var dailyDone: Bool { coach.daily == Outing.today() }
-    var daily: Outing { Outing.daily(Outing.today(), zones: openZones, difficulty: openDifficulties(in: zone).last ?? "scanteie", threat: bestThreat, rebirth: view.rebirths) }
+    var daily: Outing { Outing.daily(Outing.today(), for: view, zones: openZones) }
     /// Ieșirea începută și neterminată. Stă și pe disc.
     @Published private(set) var outing: Outing? { didSet { if demo == nil, outing != oldValue { if let o = outing { keep(o, "iesire") } else { prefs.removeObject(forKey: "iesire") } } } }
     private func planned() -> Outing {
@@ -190,6 +200,8 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
     /// Locurile cu relicve echipate, în ordinea lor.
     var relicSlots: [Int] { (scene?.sim.loadout.relics ?? view.loadout.relics).enumerated().compactMap { $1 == nil ? nil : $0 } }
     @Published private var pick = 0
+    /// Relicva aleasă rămâne aleasă și în camera următoare.
+    private var liked: String?
     /// Iconița arătată o clipă lângă coroană.
     @Published private(set) var crownShown = false
     private var crownToken = 0
@@ -199,7 +211,7 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
     var crownPicks: Bool { relicSlots.count > 1 && lesson == nil }
     func turnCrown(_ by: Int) {
         guard screen == .arena, crownPicks, by != 0 else { return }
-        pick += by; crownShown = true; crownToken += 1; let t = crownToken
+        pick += by; liked = relicID; crownShown = true; crownToken += 1; let t = crownToken
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { if t == self.crownToken { self.crownShown = false } }
     }
 
@@ -209,7 +221,7 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
     static let corner = CGSize(width: 58, height: 52)
     private func applyOptions() {
         let s = GameData.shared.touch.sensitivity
-        pad.reader.sensitivity = s[min(s.count - 1, max(0, options.sensitivity))]; pad.secondFinger = options.secondFinger; if let s = scene, s.pace.saving != options.saver { s.pace = WatchPace(grade: s.pace.grade, saving: options.saver); fps = s.pace.step.fps }
+        pad.reader.sensitivity = s[min(s.count - 1, max(0, options.sensitivity))]; pad.secondFinger = options.secondFinger; if let s = scene, s.pace.look != options.look { s.pace = s.pace.next(options.look); fps = s.pace.step.fps }
         scene?.controls.pilot = options.autopilot && scene?.sim.mode != .lesson ? scene?.controls.pilot ?? Bot(seed: 5, skill: 0.55) : nil
     }
     func touch(_ id: AnyHashable, _ phase: TouchPad.Phase, _ p: CGPoint, _ t: Double) {
@@ -224,6 +236,8 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
         }
         switch c { case .roll(let d): s.controls.askRoll(ArenaScene.direction(d.x, d.y), s.sim); case .relic: useRelic(); case nil: break }
     }
+    /// Ecranul se schimbă: un deget rămas apăsat nu mai are ce comanda.
+    private func letGo() { pad.cancel(); scene?.finger = nil; scene?.controls.stick = .zero }
     /// Sistemul a întrerupt gestul: eroul se oprește, nicio comandă.
     func touchLost() { guard pad.reader.down else { return }; pad.cancel(); scene?.finger = nil; scene?.controls.stick = .zero }
     /// Atingerea, butonul mare, al doilea deget și atingerea dublă a degetelor ajung toate aici.
@@ -291,9 +305,10 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
     private func enter(_ mode: SimMode, _ m: MissionConfig, _ text: String, boss: String? = nil, _ make: @escaping @Sendable (Loadout) -> GameSim) {
         loadToken += 1; let token = loadToken
         let l = view.loadout, owned = Set(view.relics), combos = view.combos, secrets = view.secrets
-        loadingText = text; screen = .loading; result = nil; leaving = false; pick = 0; lesson = nil; crownShown = false
+        loadingText = text; screen = .loading; result = nil; leaving = false; pick = 0; lesson = nil; crownShown = false; letGo()
+        let pool = mode == .lesson ? nil : outing?.brief().pool
         Task.detached(priority: .userInitiated) {
-            let t = Date(), art = ArenaArt(m, l, mode: mode, boss: boss), took = Date().timeIntervalSince(t)
+            let t = Date(), art = ArenaArt(m, l, mode: mode, boss: boss, pool: pool), took = Date().timeIntervalSince(t)
             await MainActor.run {
                 guard token == self.loadToken else { return }
                 let s = make(l); s.ownedRelics = owned.union(s.ownedRelics); s.knownCombos = combos; s.knownSecrets = secrets
@@ -311,7 +326,7 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
     }
     private var resting: GameSim?
     private func show(_ sc: ArenaScene) {
-        sc.game = self; sc.driver = driver; scene = sc; sc.pace = WatchPace(grade: health.pace.grade, saving: options.saver); fps = sc.pace.step.fps; began = Date(); charge = Self.battery
+        sc.game = self; sc.driver = driver; still = false; scene = sc; sc.pace = health.pace.next(options.look); sc.pace.hold = demo != nil; pick = liked.flatMap { x in relicSlots.firstIndex { sc.sim.loadout.relics[$0] == x } } ?? 0; letGo(); _ = ArenaSheets.shared.takeLate(); fps = sc.pace.step.fps; began = Date(); charge = Self.battery
         hud = ArenaHUD(waves: sc.sim.brief.boss != nil ? 1 : sc.sim.brief.waves.count)
         lesson = sc.sim.lesson.map { LessonHUD(step: $0.step, resting: true) }
         applyOptions(); screen = .arena; settle()
@@ -330,6 +345,7 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
             switch e {
             case .warn: play(.danger)       // înainte de lovitură
             case .heroHit: play(.hurt)
+            case .notReady: if lesson == nil { play(.tick) } // comanda a fost auzită, dar nu se poate încă
             case .bossPhase: play(.boss)
             case .heroDied: play(.lose)
             case .missionComplete: play(.win)
@@ -388,10 +404,11 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
     }
     private func measure() {
         guard let s = scene, !s.frozen else { return }
-        health.pace = s.pace; health.bytes = s.art.bytes + ArenaSheets.shared.bytes; let t = Date().timeIntervalSince(began) / 60; health.minutes += t
+        health.pace = s.pace; health.bytes = s.art.bytes + ArenaSheets.shared.bytes; health.late = ArenaSheets.shared.takeLate(); let t = Date().timeIntervalSince(began) / 60; health.minutes += t
+        NSLog("VATRA ritm: %d fps, cel mai lent %d ms, imagini %d MB, cadre citite pe loc %d", Int(s.pace.fps.rounded()), Int(s.pace.worst * 1000), health.bytes >> 20, health.late)
         if let a = charge, let b = Self.battery { health.battery = (health.battery ?? 0) + max(0, a - b) }
     }
-    private func close(_ to: Screen) { measure(); loadToken += 1; scene?.isPaused = true; scene = nil; leaving = false; countdown = 0; screen = to }
+    private func close(_ to: Screen) { measure(); letGo(); loadToken += 1; scene?.isPaused = true; scene = nil; leaving = false; countdown = 0; screen = to }
     /// XP-ul și monedele se strâng, ca să nu trimitem un eveniment pentru fiecare dușman.
     private func bank() -> [SyncAction] {
         var a: [SyncAction] = []
@@ -415,8 +432,8 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
             return
         }
         let won = s.outcome == .victory || cleared > 0, e = s.earned; var more: [SyncAction] = [.arena(won: won, kills: s.kills)], xp = e.xp, coins = e.coins
-        if o.mode == .zi, s.outcome == .victory, !dailyDone {
-            let d = GameData.shared.outings; more += [.reward(.xp(d.dailyXP)), .reward(.coins(d.dailyCoins))]; xp += d.dailyXP; coins += d.dailyCoins; coach.dailyWon(Outing.today())
+        if o.mode == .zi, s.outcome == .victory, case let day = o.day ?? Outing.today(), coach.daily != day {
+            let d = GameData.shared.outings; more += [.reward(.xp(d.dailyXP)), .reward(.coins(d.dailyCoins))]; xp += d.dailyXP; coins += d.dailyCoins; coach.dailyWon(day)
         }
         if !left { coach.ended(won: won) }
         outing = nil; record(more)
@@ -452,8 +469,10 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
     func shutDown() { close(.menu); player?.stop(); player = nil }
 
     // MARK: Capturi
-    private func startDemo(_ n: String) {
+    private func startDemo(_ name: String) {
         coach.finishLesson()
+        // „cal-…”: aceeași captură, în modul Calitate
+        let n = name.hasPrefix("cal-") ? String(name.dropFirst(4)) : name; if n != name { options.look = .quality; options.showFPS = true }
         func stop(_ s: GameSim, _ limit: Int = 4800, _ f: (GameSim) -> Bool) -> ArenaScene {
             var b = ThumbBot(seed: 2)
             for _ in 0..<limit { s.step(1.0 / 60, b.input(s, 1.0 / 60)); if f(s) { break } }
@@ -467,17 +486,20 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, load = 0.0, minutes = 0.
             let m = n == "etaj" ? MissionConfig.depth(10, seed: 4) : MissionConfig(zone: zone, difficulty: "scanteie", threat: 2, seed: n == "arena" ? 4 : 9)
             var o = Outing(n == "etaj" ? .adanc : duel ? .duel : .arena, zone: zone, difficulty: "scanteie", threat: 2, seed: m.seed); o.floor = 10
             let s = o.sim(view.loadout)
-            let sc = stop(s) { s in s.enemies.count >= (duel || n == "etaj" ? 1 : 3) && s.time > (duel ? 6 : 0) && s.hero.swinging && s.hero.swingT > 0.1 && s.telegraphs.contains { !$0.peaceful && !$0.hitsEnemies } }
+            // pericolul vine de sub deget: cazul cel mai greu de citit
+            func below(_ s: GameSim) -> Bool { s.enemies.count >= 2 && s.telegraphs.contains { t in let d = Iso.project(t.pos - s.hero.pos).y; return !t.peaceful && !t.hitsEnemies && t.t > 0.3 && d < -0.6 && d > -3 } }
+            let sc = stop(s) { s in n == "deget" ? below(s) : s.enemies.count >= (duel || n == "etaj" ? 1 : 3) && s.time > (duel ? 6 : 0) && s.hero.swinging && s.hero.swingT > 0.1 && s.telegraphs.contains { !$0.peaceful && !$0.hitsEnemies } }
             hud.wave = sc.sim.wave; hud.hp = sc.sim.hero.hp / sc.sim.stats.maxHP
-            switch n { case "coroana": pick = 1; crownShown = true; case "pauza": leaving = true; case "sfat": hud.tip = WatchTip.danger.text; case "buton": options.bigButton = true; case "deget": fingerSpot = true; default: break }
+            switch n { case "coroana": pick = 1; crownShown = true; case "pauza": leaving = true; case "sfat": hud.tip = WatchTip.danger.text; case "buton": options.bigButton = true; case "deget": fingerSpot = true; sc.finger = CGPoint(x: 125, y: 193); default: break }
         case "lectie1", "lectie2", "lectie3", "lectie4", "lectie5":
             let k = LessonStep(rawValue: Int(n.dropFirst(6))! - 1)!
             let sc = stop(GameSim(mode: .lesson, mission: MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 7), loadout: view.loadout, tuning: .watch(), lesson: k)) { s in
                 switch k { case .roll: s.telegraphs.contains { $0.t > 0.6 }; case .fight: s.enemies.filter(\.alive).count > 2 && s.telegraphs.contains { !$0.harmless }; default: s.time > 1.5 }
             }
+            if k == .strike { sc.finger = CGPoint(x: 104, y: 190) }
             lesson = LessonHUD(step: sc.sim.lesson!.step)
         case "echipament": menuPage = 2
-        case "optiuni", "optiuni2": menuPage = n == "optiuni" ? 4 : 5
+        case "optiuni", "optiuni2", "optiuni3": menuPage = n == "optiuni" ? 4 : n == "optiuni2" ? 5 : 6
         case "erou": menuPage = 1
         case "provocare": menuPage = 3
         case "obiect": page = .item(.melee)

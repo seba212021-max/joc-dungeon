@@ -8,6 +8,8 @@ final class CrownTicks { let turns = PassthroughSubject<Int, Never>() }
 /// Ascultă coroana cât e pe ecran.
 struct CrownCatcher: View {
     @EnvironmentObject var game: WatchGame
+    /// Pasul tactil al sistemului. În meniuri jocul îl dă singur, la fiecare pagină, altfel s-ar simți de două ori.
+    var buzz = true
     let step: (Int) -> Void
     #if os(watchOS)
     @State private var raw = 0.0
@@ -15,7 +17,7 @@ struct CrownCatcher: View {
     @FocusState private var focus: Bool
     var body: some View {
         Color.clear.focusable().focused($focus)
-            .digitalCrownRotation($raw, from: -500, through: 500, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
+            .digitalCrownRotation($raw, from: -500, through: 500, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: buzz)
             .onChange(of: raw) { _, v in let n = Int(v.rounded()), d = n - last; guard d != 0 else { return }; last = n; if abs(d) < 400 { step(d) } }
             .onAppear { focus = true }.accessibilityHidden(true)
     }
@@ -59,7 +61,7 @@ enum HandMove: Int, CaseIterable {
         case .flick: "Mișcă scurt și repede"
         case .tap: "Atinge scurt, oriunde"
         case .crown: "Rotește: alegi altă relicvă"
-        case .pinch: "Atinge de două ori degetele"
+        case .pinch: "Lipește degetele de două ori"
         case .second: "Atinge cu alt deget"
         }
     }

@@ -7,6 +7,8 @@ public enum WatchLight {
     /// O lumină din lume: loc pe podea, înălțime, rază, culoare liniară.
     public struct Lamp: Sendable { public var p: Vec2, h: Float, r: Float, c: F3; public init(_ p: Vec2, h: Float = 1, radius: Float, _ c: F3) { self.p = p; self.h = h; r = radius; self.c = c } }
     public static let lamps = 6
+    /// În modul Calitate: mai multe lămpi, dintre care primele aruncă umbre, și corpurile care le opresc lumina.
+    public static let rich = 8, casters = 4, bodies = 6
     /// Atmosfera unei zone.
     public struct Mood: Sendable { public var ambient: F3, hero: F3, mist: F3, amount: Float, glint: F3, lava: Bool }
     public static func mood(_ zone: String) -> Mood {
@@ -54,7 +56,8 @@ public enum WatchLight {
     }
 
     /// Culoarea finală a unui pixel din fundal, în Swift. `x, y` = pixelul din imagine.
-    static func ground(_ st: Stage, _ x: Int, _ y: Int, _ mood: Mood, _ l: [Lamp], hero: Vec2, t: Float) -> F3 {
+    static func ground(_ st: Stage, _ x: Int, _ y: Int, _ mood: Mood, _ l: [Lamp], hero: Vec2, t: Float, rich: Rich? = nil) -> F3 {
+        if let rich { return richGround(st, x, y, mood, l, hero: hero, t: t, rich) }
         let W = st.color.width, H = st.color.height, k = Stage.scale
         func at(_ b: Bitmap, _ x: Int, _ y: Int) -> F3 { let i = (min(H - 1, max(0, y)) * W + min(W - 1, max(0, x))) * 4; return F3(Float(b.data[i]), Float(b.data[i + 1]), Float(b.data[i + 2])) / 255 }
         let q = Iso.unproject(Double((Float(x) + 0.5 - Float(W) / 2) / k), Double((Float(H) / 2 - Float(y) - 0.5) / k)), g = SIMD2(Float(q.x + st.info.x), Float(q.y + st.info.y))
@@ -72,9 +75,9 @@ public enum WatchLight {
         return F3(max(0, o.x).squareRoot(), max(0, o.y).squareRoot(), max(0, o.z).squareRoot())
     }
 
-    private static func f(_ x: Float) -> String { String(format: "%.5f", x) }
+    static func f(_ x: Float) -> String { String(format: "%.5f", x) }
     /// Totul e scris pe loc, în `main`: SpriteKit nu garantează că funcțiile ajutătoare văd texturile și uniformele.
-    private static func nz(_ p: String, _ ch: String = "r") -> String { tap("u_noise", "(\(p)) / 16.0", ch) }
+    static func nz(_ p: String, _ ch: String = "r") -> String { tap("u_noise", "(\(p)) / 16.0", ch) }
     private static func lamp(_ k: Int) -> String { """
             d = u_l\(k).xy - g; k = max(0.0, 1.0 - length(d) / u_l\(k).w);
             v = normalize(vec3((d.x - d.y) * 0.7071, (d.x + d.y) * \(f(Iso.up.x)) + u_l\(k).z * \(f(Iso.up.y)), (d.x + d.y) * \(f(Iso.dir.x)) + u_l\(k).z * \(f(Iso.dir.y))));
@@ -125,7 +128,7 @@ public enum WatchLight {
         gl_FragColor = vec4(sqrt(max(o, vec3(0.0))) * own.a, own.a);
     }
     """ }
-    /// Personajele: lumină, sclipirea loviturii, nuanța stărilor, dizolvarea. `a_light` = rgb + sclipire; `a_tint` = rgb + cantitate; `a_fade` = dizolvare, opacitate.
+    /// Personajele: lumină, sclipirea loviturii, nuanța stărilor, dizolvarea. `a_light` = rgb + sclipire; `a_tint` = rgb + cantitate; `a_melt` = dizolvare, opacitate, mărimea imaginii.
     public static let bodySource = """
     void main() {
         vec4 s = texture2D(u_texture, v_tex_coord);
@@ -135,9 +138,9 @@ public enum WatchLight {
         float y = dot(c, vec3(0.3, 0.6, 0.1));
         c = mix(c, a_tint.rgb * (0.25 + 1.3 * y), a_tint.a);
         c = mix(c, vec3(1.0, 0.95, 0.86), a_light.a);
-        float a = s.a * a_fade.y;
-        if (a_fade.x > 0.0) {
-            float d = \(tap("u_noise", "floor(v_tex_coord * u_page / 4.0) * vec2(0.137, 0.273)", "r")) * 0.9 + 0.05 - a_fade.x;
+        float a = s.a * a_melt.y;
+        if (a_melt.x > 0.0) {
+            float d = \(tap("u_noise", "floor(v_tex_coord * a_melt.zw / 4.0) * vec2(0.137, 0.273)", "r")) * 0.9 + 0.05 - a_melt.x;
             if (d < 0.0) { gl_FragColor = vec4(0.0); return; }
             if (d < 0.12) { c += vec3(1.5, 0.62, 0.16) * (1.0 - d / 0.12); }
         }
@@ -174,14 +177,15 @@ public enum WatchLight {
     /// Toate sursele, pentru verificarea din Linux.
     public static var sources: [(String, String)] {
         var l = [("corp", bodySource), ("maree", floodSource)]
-        for v in [false, true] { l.append((v ? "fundal-lava" : "fundal-apa", groundSource(lamps: lamps, mist: true, lava: v))); l.append((v ? "fundal-lava-mic" : "fundal-apa-mic", groundSource(lamps: 2, mist: false, lava: v))) }
+        for v in [false, true] { l.append((v ? "fundal-lava" : "fundal-apa", groundSource(lamps: lamps, mist: true, lava: v))); l.append((v ? "fundal-lava-mic" : "fundal-apa-mic", groundSource(lamps: 2, mist: false, lava: v))); l.append((v ? "fundal-lava-bogat" : "fundal-apa-bogat", richSource(lava: v))) }
+        l.append(("corp-bogat", richBody))
         for w in WFX.allCases { l.append(("fx-\(w.rawValue)", w.source(glows: true))); l.append(("fx-\(w.rawValue)-plin", w.source(glows: false))) }
         return l
     }
 
     /// Aceeași formulă pentru un pixel de personaj, în previzualizări.
-    static func body(_ c0: F3, light l: F3, flash: Float = 0, tint: F4 = .zero, dissolve: Float = 0, at p: SIMD2<Float> = .zero) -> F3? {
-        var c = c0 * c0 * l; let y = dot(c, F3(0.3, 0.6, 0.1))
+    static func body(_ c0: F3, light l: F3, flash: Float = 0, tint: F4 = .zero, dissolve: Float = 0, at p: SIMD2<Float> = .zero, edge: ((F3) -> F3)? = nil) -> F3? {
+        var c = c0 * c0 * l; if let edge { c = edge(c) }; let y = dot(c, F3(0.3, 0.6, 0.1))
         c = mix(c, F3(tint.x, tint.y, tint.z) * (0.25 + 1.3 * y), tint.w); c = mix(c, F3(1, 0.95, 0.86), flash)
         if dissolve > 0 {
             let u = Shade.fract((p.x / 4).rounded(.down) * 0.137), v = Shade.fract((p.y / 4).rounded(.down) * 0.273), d = tap(u, v, 0) * 0.9 + 0.05 - dissolve

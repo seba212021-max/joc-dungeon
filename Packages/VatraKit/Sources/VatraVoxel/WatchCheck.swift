@@ -28,6 +28,13 @@ public enum WatchCheck {
             var v: [String: [Float]] = ["u_clock": [t], "a_map": [1, 1, 0, 0], "u_size": [Float(W) / Stage.scale, Float(H) / Stage.scale], "u_center": [Float(st.info.x), Float(st.info.y)], "u_ambient": flat(m.ambient), "u_glint": flat(m.glint), "u_mist": flat(m.mist) + [m.amount]]
             for (k, q) in l.enumerated() { v["u_l\(k)"] = [Float(q.p.x), Float(q.p.y), q.h, q.r]; v["u_c\(k)"] = flat(q.c) }
             cases.append(Case(name: sh, shader: sh, w: W, h: H, tex: ["u_texture": "scena-\(z).png", "u_scene": "scena-\(z).png", "u_relief": "relief-\(z).png", "u_noise": "zgomot.png"], val: v, expect: "asteptat-\(z).png"))
+            // același loc, în modul Calitate
+            for k in WatchLight.lamps..<WatchLight.rich { l.append(.init(s.hero.pos + Vec2.fromAngle(Double(k)) * 2, h: 0.8, radius: 2.2, F3(0.4, 0.5, 0.3))) }
+            let R = WatchLight.Rich(walls: WatchLight.walls(st.info), room: WatchLight.room(st.info), wet: WatchLight.wet(z), bodies: (0..<WatchLight.bodies).map { let p = s.hero.pos + Vec2.fromAngle(Double($0) * 1.1) * 1.4; return F4(Float(p.x), Float(p.y), 0.35, 1.1) })
+            for y in 0..<H { for x in 0..<W { let o = WatchLight.ground(st, x, y, m, l, hero: s.hero.pos, t: t, rich: R), i = (y * W + x) * 4; for e in 0..<3 { b.data[i + e] = byte(o[e]) } } }
+            save("asteptat-bogat-" + z, b); save("inalt-" + z, st.deep); save("ziduri-" + z, R.walls)
+            for (k, q) in l.enumerated() { v["u_l\(k)"] = [Float(q.p.x), Float(q.p.y), q.h, q.r]; v["u_c\(k)"] = flat(q.c) }; for (k, q) in R.bodies.enumerated() { v["u_b\(k)"] = flat(q) }; v["u_room"] = [R.room.x, R.room.y]; v["u_wet"] = [R.wet]
+            cases.append(Case(name: sh + "-bogat", shader: sh + "-bogat", w: W, h: H, tex: ["u_texture": "scena-\(z).png", "u_scene": "scena-\(z).png", "u_relief": "relief-\(z).png", "u_deep": "inalt-\(z).png", "u_walls": "ziduri-\(z).png", "u_noise": "zgomot.png"], val: v, expect: "asteptat-bogat-\(z).png"))
             if z == "cisterne" {
                 let q = WatchLight.tide(s.dungeon, st.info), n = 4, w = q.width * n, h = q.height * n, c = Theme.of(z).liquid; var o = Bitmap(w, h); save("maree", q)
                 for y in 0..<h { for x in 0..<w {
@@ -40,7 +47,15 @@ public enum WatchCheck {
         // un personaj lovit, înghețat pe jumătate și pe cale să se dizolve
         let c = Sprites.enemy("muced", dir: 1, pose: .idle(0)).body.image, L = F3(1.1, 0.8, 0.6), T = F4(0.4, 0.85, 1, 0.4); var o = Bitmap(c.width, c.height); save("corp", c)
         for y in 0..<c.height { for x in 0..<c.width { let i = (y * c.width + x) * 4, a = Float(c.data[i + 3]) / 255; if a > 0, let q = WatchLight.body(F3(Float(c.data[i]), Float(c.data[i + 1]), Float(c.data[i + 2])) / 255, light: L, flash: 0.2, tint: T, dissolve: 0.4, at: SIMD2(Float(x), Float(c.height - 1 - y))) { for e in 0..<3 { o.data[i + e] = byte(q[e] * a) } }; o.data[i + 3] = 255 } }
-        save("asteptat-corp", o); cases.append(Case(name: "corp", shader: "corp", w: c.width, h: c.height, tex: ["u_texture": "corp.png", "u_noise": "zgomot.png"], val: ["a_light": flat(L) + [0.2], "a_tint": flat(T), "a_fade": [0.4, 1], "u_page": [Float(c.width), Float(c.height)]], expect: "asteptat-corp.png"))
+        save("asteptat-corp", o); cases.append(Case(name: "corp", shader: "corp", w: c.width, h: c.height, tex: ["u_texture": "corp.png", "u_noise": "zgomot.png"], val: ["a_light": flat(L) + [0.2], "a_tint": flat(T), "a_melt": [0.4, 1, Float(c.width), Float(c.height)]], expect: "asteptat-corp.png"))
+        // cu marginea luminată din modul Calitate
+        let rim = F4(0.8, 0.6, 0.9, 0), glow = F3(1, 0.6, 0.25), size = SIMD2(Float(c.width), Float(c.height))
+        func alpha(_ w: SIMD2<Float>) -> Float { let x = min(c.width - 1, max(0, Int((w.x * size.x).rounded(.down)))), y = min(c.height - 1, max(0, Int(((1 - w.y) * size.y).rounded(.down)))); return Float(c.data[(y * c.width + x) * 4 + 3]) / 255 }
+        for y in 0..<c.height { for x in 0..<c.width {
+            let i = (y * c.width + x) * 4, a = Float(c.data[i + 3]) / 255, uv = SIMD2((Float(x) + 0.5) / size.x, 1 - (Float(y) + 0.5) / size.y); for e in 0..<4 { o.data[i + e] = e == 3 ? 255 : 0 }; if a < 0.004 { continue }
+            if let q = WatchLight.body(F3(Float(c.data[i]), Float(c.data[i + 1]), Float(c.data[i + 2])) / 255, light: L, edge: { WatchLight.edge($0, uv: uv, size: size, rim: rim, glow: glow, a: a, alpha: alpha) }) { for e in 0..<3 { o.data[i + e] = byte(q[e] * a) } }
+        } }
+        save("asteptat-corp-bogat", o); cases.append(Case(name: "corp-bogat", shader: "corp-bogat", w: c.width, h: c.height, tex: ["u_texture": "corp.png", "u_noise": "zgomot.png"], val: ["a_light": flat(L) + [0], "a_tint": [0, 0, 0, 0], "a_melt": [0, 1, size.x, size.y], "a_rim": flat(rim), "a_glow": flat(glow)], expect: "asteptat-corp-bogat.png"))
         try! JSONEncoder().encode(cases).write(to: dir.appendingPathComponent("cazuri.json"))
     }
 }

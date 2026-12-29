@@ -34,7 +34,7 @@ struct Pager<C: View>: View {
         let k = min(index, count - 1)
         content().padding(.bottom, -8).padding(.leading, 7).padding(.trailing, 12).frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white)
             .id(k).transition(.asymmetric(insertion: .move(edge: down ? .bottom : .top).combined(with: .opacity), removal: .opacity))
-            .background(CrownCatcher { turn($0) })
+            .background(CrownCatcher(buzz: false) { turn($0) })
             .overlay(alignment: .trailing) { VStack(spacing: 5) { ForEach(0..<count, id: \.self) { n in Rectangle().fill(n == k ? Color.gold : .white.opacity(0.35)).frame(width: n == k ? 6 : 4, height: n == k ? 6 : 4).rotationEffect(.degrees(45)) } }.padding(.trailing, 2).accessibilityHidden(true) }
             .contentShape(Rectangle())
             .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { v in let y = v.translation.height; if abs(y) > abs(v.translation.width) * 1.3 { go(y < 0 ? 1 : -1) } })
@@ -63,6 +63,8 @@ extension View {
 // MARK: Luptă
 private struct FightPage: View {
     @EnvironmentObject var game: WatchGame
+    /// Prima atingere pe X întreabă, a doua renunță.
+    @State private var sure = false
     var body: some View {
         GeometryReader { g in
             let h = g.size.height, big = max(48, min(64, h * 0.3))
@@ -70,11 +72,11 @@ private struct FightPage: View {
                 if let o = game.outing {
                     Spacer(minLength: 0)
                     ModeIcon(mode: o.mode, zone: o.mission.zone, size: min(64, h * 0.28)); Text(o.mode.name).font(.carved(17)).foregroundStyle(Color.gold).lineLimit(1).minimumScaleFactor(0.71)
-                    Text(place(o)).font(.chunky(13)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.93)
+                    Text(sure ? "Renunți? Prada rămâne" : place(o)).font(.chunky(13)).foregroundStyle(sure ? Color.gold : .white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.93)
                     Spacer(minLength: 0)
                     HStack(spacing: 5) {
-                        Button { game.forget() } label: { Symbol("inchide", 20).frame(width: 46, height: big) }.buttonStyle(WatchButton()).accessibilityLabel("Renunță la ieșire")
-                        Button { game.startArena() } label: { Text("Continuă").font(.chunky(19, .black)).lineLimit(1).minimumScaleFactor(0.7).wide(big) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
+                        Button { if sure { sure = false; game.forget() } else { sure = true; game.play(.tick) } } label: { Symbol(sure ? "bifa" : "inchide", 20).frame(width: 46, height: big) }.buttonStyle(WatchButton()).accessibilityLabel(sure ? "Da, renunță" : "Renunță la ieșire")
+                        Button { if sure { sure = false } else { game.startArena() } } label: { Text(sure ? "Rămân" : "Continuă").font(.chunky(19, .black)).lineLimit(1).minimumScaleFactor(0.7).wide(big) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
                     }
                 } else {
                     let open = game.view.isUnlocked(game.mode), left = game.view.winsLeft(game.mode)
@@ -123,7 +125,7 @@ private struct HeroPage: View {
                         Text("Nivel \(s.level)").font(.carved(18)).foregroundStyle(Color.gold)
                         HStack(spacing: 3) { Symbol("sabie", 18); Text("\(Int(s.loadout.power.rounded()))").font(.chunky(15)) }.accessibilityElement(children: .ignore).accessibilityLabel("Putere \(Int(s.loadout.power.rounded()))")
                         CoinLabel(s.coins, size: 15)
-                    }.lineLimit(1).minimumScaleFactor(0.7)
+                    }.lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
                 }
                 if let t = rebirth(s) { HStack(spacing: 5) { Symbol("cenusa", 17); Text(t).font(.chunky(13)).lineLimit(2).minimumScaleFactor(0.93) }.foregroundStyle(Color.gold) }
@@ -255,7 +257,7 @@ struct Browser<I: View, T: View, B: View>: View {
                 VStack(spacing: 1) { text() }.frame(maxHeight: .infinity)
                 HStack(spacing: 5) { buttons() }
             }
-        }.padding(.bottom, -8).foregroundStyle(.white).padding(.horizontal, 7).background(CrownCatcher { turn($0) }).background(WatchBackdrop())
+        }.padding(.bottom, -8).foregroundStyle(.white).padding(.horizontal, 7).background(CrownCatcher(buzz: false) { turn($0) }).background(WatchBackdrop())
     }
     private func turn(_ d: Int) { guard count > 1 else { return }; k = ((k + d) % count + count) % count; game.play(.tick) }
     @ViewBuilder private func arrow(_ s: String, _ d: Int, _ h: CGFloat, _ l: String) -> some View { if count > 1 { Button { turn(d) } label: { Symbol(s, 21).frame(width: 44, height: h).contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel(l) } else { Color.clear.frame(width: 44) } }
@@ -274,7 +276,12 @@ private struct ChallengePage: View {
                     Spacer(minLength: 0); ModeIcon(mode: game.mode, zone: game.zone, size: 52)
                     Text(game.mode == .adanc ? (s.depthRecord == 0 ? "Fără record încă" : "Record: etajul \(s.depthRecord)") : daily).font(.chunky(14)).multilineTextAlignment(.center).lineLimit(4).minimumScaleFactor(0.86); Spacer(minLength: 0)
                 } else {
-                    ArrowRow(what: "zona", height: row, enabled: game.openZones.count > 1, step: { game.nextZone($0) }) { Text(GameData.shared.zone(game.zone).name).font(.chunky(14)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.86) }
+                    ArrowRow(what: "zona", height: row, enabled: game.openZones.count > 1, step: { game.nextZone($0) }) {
+                        VStack(spacing: 1) {
+                            Text(GameData.shared.zone(game.zone).name).font(.chunky(14)).multilineTextAlignment(.center).lineLimit(game.openZones.count > 1 ? 2 : 1).minimumScaleFactor(0.86)
+                            if game.openZones.count < 2 { Text("Altele: pe telefon").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
+                        }
+                    }
                     ArrowRow(what: "dificultatea", height: row, enabled: game.openDifficulties.count > 1, step: { game.nextDifficulty($0) }) { Text(GameData.shared.difficulty(game.difficulty).name).font(.chunky(15)).lineLimit(1).minimumScaleFactor(0.8) }
                     ArrowRow(what: "amenințarea", height: row, enabled: true, step: { game.threat = min(6, max(1, game.threat + $0)); game.play(.tick) }) {
                         VStack(spacing: 2) { HStack(spacing: 1) { ForEach(1...6, id: \.self) { k in Symbol("craniu", 13).saturation(k <= game.threat ? 1 : 0).opacity(k <= game.threat ? 1 : 0.3) } }; Text("Amenințare \(game.threat)").font(.chunky(12, .semibold)).lineLimit(1) }
@@ -287,7 +294,7 @@ private struct ChallengePage: View {
 }
 
 // MARK: Opțiuni
-enum OptionRow: Int, CaseIterable { case gestures, lesson, hand, sensitivity, big, pilot, second, sound, saver, health }
+enum OptionRow: Int, CaseIterable { case look, fps, gestures, lesson, hand, sensitivity, big, pilot, second, sound, health }
 private struct OptionsPage: View {
     @EnvironmentObject var game: WatchGame
     let rows: [OptionRow]
@@ -302,14 +309,15 @@ private struct OptionsPage: View {
         case .pilot: toggle("timp", "Pilot automat", \.autopilot, "Merge singur")
         case .second: toggle("mana", "Al doilea deget", \.secondFinger, "Dă relicva")
         case .sound: toggle("sunet", "Sunete", \.sound)
-        case .saver: toggle("fulger", "Economie", \.saver, "30 de cadre")
+        case .look: choice("fulger", "Grafică", game.options.look.name, game.options.look == .performance ? "60 FPS" : "30 FPS") { game.options.look = game.options.look.next }
+        case .fps: toggle("ceas", "Arată FPS", \.showFPS)
         case .health: action("rotita", "Diagnostic") { game.page = .health }
         }
     }
     private func label(_ s: String, _ t: String, _ sub: String?) -> some View { HStack(spacing: 6) { Symbol(s, 20); VStack(alignment: .leading, spacing: 0) { Text(t).font(.chunky(15)).minimumScaleFactor(0.8); if let sub { Text(sub).font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.75)) } }.lineLimit(1); Spacer(minLength: 2) } }
     private func row<L: View>(_ f: @escaping () -> Void, @ViewBuilder _ l: () -> L) -> some View { let c = HStack(spacing: 4) { l() }.padding(.horizontal, 9).wide(46).background(ArtFrame(.stone)).contentShape(Rectangle()); return Button { f(); game.play(.tick) } label: { c }.buttonStyle(CellButton()) }
     private func action(_ s: String, _ t: String, _ f: @escaping () -> Void) -> some View { row(f) { label(s, t, nil); Symbol("dreapta", 15).opacity(0.7) } }
-    private func choice(_ s: String, _ t: String, _ v: String, _ f: @escaping () -> Void) -> some View { row(f) { label(s, t, nil); Text(v).font(.chunky(14)).foregroundStyle(Color.gold).lineLimit(1).fixedSize() } }
+    private func choice(_ s: String, _ t: String, _ v: String, _ sub: String? = nil, _ f: @escaping () -> Void) -> some View { row(f) { label(s, t, sub); Text(v).font(.chunky(14)).foregroundStyle(Color.gold).lineLimit(1).fixedSize() } }
     private func toggle(_ s: String, _ t: String, _ k: WritableKeyPath<WatchOptions, Bool>, _ sub: String? = nil) -> some View {
         let on = game.options[keyPath: k]
         return row({ game.options[keyPath: k].toggle() }) {

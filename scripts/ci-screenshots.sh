@@ -11,7 +11,8 @@ r.sort(); print(r[-1][1])" "$1"; }
 T0=$(date +%s); say() { echo "[$(( $(date +%s) - T0 ))s] $*"; }
 lim() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
 sim() { lim "${LIM:-60}" xcrun simctl "$@"; }
-shot() { local k; for k in 1 2 3; do LIM=60 sim io "$1" screenshot "$2" >/dev/null 2>&1 && { flat "$2"; return 0; }; sleep 3; done; say "captura $(basename "$2") a eșuat"; }
+# o imagine aproape goală înseamnă că aplicația nu a apucat să deseneze: se mai așteaptă
+shot() { local k; for k in 1 2 3 4; do LIM=60 sim io "$1" screenshot "$2" >/dev/null 2>&1 && { [ "$k" = 4 ] || [ "$(stat -f %z "$2")" -gt 70000 ]; } && { flat "$2"; return 0; }; sleep 4; done; say "captura $(basename "$2") a eșuat"; }
 # telefonul se fotografiază în picioare: se întoarce pe loc, ca imaginile să fie bune și dacă pasul se oprește la jumătate
 flat() {
   case "$(basename "$1")" in ceas*) return 0;; esac
@@ -84,10 +85,11 @@ watch() { # watch <dispozitiv> <prefixul capturilor>
   go "$W" încălzire $id -demo arena || true; sleep 15 # prima luptă desenează eroul și îl ține pe disc
   # lupta-<zona> și boss-<zona>: fiecare zonă și fiecare boss; ceasul mic are doar meniurile, tutorialul și o luptă
   for d in 1-meniu:meniu 2-arena:arena 3-echipament:echipament 4-rezultat:rezultat 7-optiuni:optiuni 10-etaj:etaj 12-lectie-mers:lectie1 13-lectie-atac:lectie2 14-lectie-rostogolire:lectie3 15-lectie-relicva:lectie4 16-lectie-lupta:lectie5 17-gesturi:gesturi 18-pauza:pauza 19-coroana:coroana 20-sfat:sfat 21-buton:buton 22-amintire:amintire 23-diagnostic:diagnostic \
-           24-erou:erou 25-provocare:provocare 26-optiuni2:optiuni2 27-obiect:obiect 28-relicva:relicva 29-intarire:intarire 30-continua:continua 31-drumuri:drumuri 32-expeditie:expeditie 33-duel:duel 34-zi:zi 35-adanc:adanc 36-infrangere:infrangere 37-deget:deget \
+           24-erou:erou 25-provocare:provocare 26-optiuni2:optiuni2 38-optiuni3:optiuni3 27-obiect:obiect 28-relicva:relicva 29-intarire:intarire 30-continua:continua 31-drumuri:drumuri 32-expeditie:expeditie 33-duel:duel 34-zi:zi 35-adanc:adanc 36-infrangere:infrangere 37-deget:deget \
+           80-calitate-galerii:cal-lupta-galerii 81-calitate-cisterne:cal-lupta-cisterne 82-calitate-forja:cal-lupta-forja 83-calitate-bolta:cal-lupta-bolta 84-calitate-ghetar:cal-lupta-ghetar 85-calitate-boss:cal-boss-bolta \
            40-lupta-galerii:lupta-galerii 41-lupta-cisterne:lupta-cisterne 42-lupta-ocna:lupta-ocna 43-lupta-forja:lupta-forja 44-lupta-bolta:lupta-bolta 45-lupta-ghetar:lupta-ghetar 46-lupta-stup:lupta-stup 47-lupta-arhiva:lupta-arhiva 48-lupta-orologiu:lupta-orologiu 49-lupta-inima:lupta-inima 50-lupta-gradina:lupta-gradina \
            60-boss-galerii:boss-galerii 61-boss-cisterne:boss-cisterne 62-boss-ocna:boss-ocna 63-boss-forja:boss-forja 64-boss-bolta:boss-bolta 65-boss-ghetar:boss-ghetar 66-boss-stup:boss-stup 67-boss-arhiva:boss-arhiva 68-boss-orologiu:boss-orologiu 69-boss-inima:boss-inima 70-boss-gradina:boss-gradina; do
-    [ "$pre" = ceas42 ] && ! grep -qE "^(1|2|3|4|7|12|13|14|15|16|24|25|26|27|28|29|31|33)-" <<<"$d" && continue
+    [ "$pre" = ceas42 ] && ! grep -qE "^(1|2|3|4|7|12|13|14|15|16|24|25|26|27|28|29|31|33|38)-" <<<"$d" && continue
     [ -n "${SCURT:-}" ] && ! grep -qE "$SCURT" <<<"ceas-${d%%:*}" && continue
     go "$W" "${d%%:*}" $id -demo "${d#*:}" || continue; sleep 7
     shot "$W" "$OUT/$pre-${d%%:*}.png"; say "$pre: ${d%%:*}"

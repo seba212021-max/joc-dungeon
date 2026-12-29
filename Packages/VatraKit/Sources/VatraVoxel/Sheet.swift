@@ -3,7 +3,8 @@ import VatraCore
 
 /// Foaie cu toate cadrele unui personaj: imaginile strânse una lângă alta și locul fiecăreia.
 public struct Sheet: Sendable {
-    public struct Frame: Codable, Sendable { public var p: Int, x: Int, y: Int, w: Int, h: Int, ox: Float, oy: Float }
+    /// `at`, `n`: unde stă în fișier imaginea comprimată a cadrului; lipsesc cât timp cadrul e într-o pagină.
+    public struct Frame: Codable, Sendable { public var p: Int, x: Int, y: Int, w: Int, h: Int, ox: Float, oy: Float; public var at: Int? = nil, n: Int? = nil }
     public struct Info: Codable, Sendable { public var body: [Int: Frame] = [:], shadow: [Int: Frame] = [:], sizes: [[Int]] = [] }
     public var pages: [Bitmap] = [], info = Info()
     public static let side = 1024
@@ -11,7 +12,7 @@ public struct Sheet: Sendable {
 
     public init(_ cels: [(key: Int, body: Cel, shadow: Cel)]) {
         // rafturi: întâi imaginile înalte
-        var all: [(Int, Bool, Cel)] = cels.flatMap { [($0.key, false, $0.body), ($0.key, true, $0.shadow)] }
+        var all: [(Int, Bool, Cel)] = cels.flatMap { [($0.key, false, $0.body.trimmed()), ($0.key, true, $0.shadow.trimmed())] }
         all.sort { ($0.2.image.height, $0.0, $0.1 ? 1 : 0) > ($1.2.image.height, $1.0, $1.1 ? 1 : 0) }
         var x = 0, y = 0, row = 0, page = 0, at: [(Int, Int, Int)] = []
         for (_, _, c) in all { if x + c.image.width > Self.side { x = 0; y += row + 2; row = 0 }; if y + c.image.height > Self.side { page += 1; x = 0; y = 0; row = 0 }; at.append((page, x, y)); x += c.image.width + 2; row = max(row, c.image.height) }

@@ -91,7 +91,12 @@
 | **Pauza e o atingere în colțul din stânga sus** | În dreapta sus e ora sistemului; restul ecranului rămâne liber pentru gesturi |
 | **Al doilea deget e oprit din start** | Apple nu spune ce ceasuri îl raportează; pagina „Gesturi” arată pe loc dacă ceasul tău îl vede |
 | **Ceasul cere 60 de cadre din start**; scad întâi efectele, abia la urmă cadrele | Atât arată ecranul lui Series 10; ținta de 30 din prima cerere a fost ridicată de utilizator |
-| **Imaginile ceasului se desenează la build**, într-un job de CI cu memorie de la o rulare la alta | Pe ceas ar dura zeci de secunde; așa intrarea în luptă rămâne scurtă. Aplicațiile cresc cu câteva zeci de MB |
+| **Imaginile ceasului se desenează la build**, într-un job de CI cu memorie de la o rulare la alta | Pe ceas ar dura zeci de secunde; așa intrarea în luptă rămâne scurtă. Mărimea lor: vezi rândul despre WebP |
+| **Fiecare cadru e un WebP separat, la rezoluția nativă și la calitate mare**; memoria are o limită care urmează ce mai dă sistemul (28–110 MB) | Utilizatorul are loc pe ceas, deci spațiul nu se drămuiește; paginile întregi, necomprimate, cereau însă sute de MB de memorie în luptele cu boși |
+| Pe ceas se alege între **Performanță** (60) și **Calitate** (30); Calitate schimbă felul luminii, nu doar cantitatea | La 30 de cadre fiecare are timp dublu: umbre vii, reflexii, margini luminate. Cu doar câteva lămpi în plus diferența abia se vedea |
+| Calitate are lumină ambientală mai mică și torța eroului mai caldă | Cu lumina ambientală de la Performanță, umbrele se spălau și cele două moduri păreau la fel |
+| Provocarea zilei alege prima zonă a zilei pe care o poate duce eroul | Amenințarea era calculată pentru altă zonă și uneori ieșea imposibilă |
+| Bălțile de pe Ultra oglindesc întuneric, torțe și vrăji, nu cerul | Un cer uniform spăla piatra; așa se vede dintr-o privire că podeaua e udă |
 | Trei arene pe zonă, nu una la fiecare luptă | Fiecare are fundalul ei pregătit; dușmanii și valurile rămân la întâmplare |
 | **Ultra la 120 folosește mai puține probe** decât la 60, dar urcă singur la toate dacă placa video are loc | Un cadru are jumătate din timp; efectele rămân aceleași, ca imaginea să nu se schimbe la comutare |
 | Telefoanele de clasa iPhone 15 Pro sau mai noi pornesc pe Ultra, 60 | Cine avea Ridicată primește Ultra; restul setărilor se păstrează |

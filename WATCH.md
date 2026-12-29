@@ -35,7 +35,7 @@ Un singur deget, trei gesturi, oriunde pe ecran. Pragurile stau în `gestures.js
 - Fără buton pe ecran; „Buton mare” e o opțiune.
 - **Pauza**: o atingere în colțul din stânga sus, unde se vede semnul ei. Tragerea și glisarea merg și de acolo.
 - O dungă mică sub erou arată cât mai e până la următoarea rostogolire.
-- Opțiuni: mâna (stânga sau dreapta), sensibilitate, buton mare, pilot automat, al doilea deget.
+- Opțiuni: mâna (stânga sau dreapta), sensibilitate, buton mare, pilot automat, al doilea deget, grafică (Performanță, Calitate, Economie), Arată FPS.
 - **Pilot automat**: eroul se mișcă singur; tu alegi rostogolirile și relicvele. Dacă tragi cu degetul, conduci tu.
 
 ## 3. Tutorial
@@ -75,13 +75,13 @@ Se deschid pe rând: Arena → Expediția → Duelul → Provocarea zilei → Ad
 | Expediție | 3–5 min | 3–4 camere mici și boss; între camere alegi din 2 căi, cu o atingere |
 | Duel | 1–3 min | bossul fiecărei zone deschise, cu atacuri adaptate |
 | Adâncul fără Sfârșit | etaje de ~40 s | boss la fiecare 10 |
-| Provocarea zilei | 1–2 min | generată pe ceas din dată, cu un risc; ratată, nu pierzi nimic și o poți încerca iar |
+| Provocarea zilei | 1–2 min | generată pe ceas din dată, cu un risc, pe măsura eroului; rămâne a zilei în care ai început-o; ratată, nu pierzi nimic și o poți încerca iar |
 
 Când lași mâna jos, lupta se oprește și se salvează. La revenire continuă din același loc, după o numărătoare de 2 secunde. Dacă aplicația a fost închisă între timp, meniul arată „Continuă”: aceeași cameră, același val, aceeași viață și aceeași pradă.
 
 Când se deschid (`outings.json`): după un număr de victorii pe ceas sau de zone terminate pe telefon. Meniul arată și următorul mod încuiat, cu victoriile rămase.
 
-Ușile expediției: **Pândă** (luptă scurtă), **Elită** (un obiect sigur), **Comoară** (multe monede), **Vatră** (te vindecă). Ultima ușă e mereu bossul.
+Ușile expediției: **Pândă** (luptă scurtă), **Elită** (un obiect sigur), **Comoară** (multe monede), **Vatră** (te vindecă). Ușa arată semnul camerei și câștigul, în două-trei cuvinte. Ultima ușă e mereu bossul.
 
 ## 6b. Meniuri
 Șase pagini întregi, răsfoite cu coroana sau cu o glisare pe verticală: **Luptă** (modul și butonul mare), **Erou**, **Echipament**, **Provocare** (zona, dificultatea, amenințarea), **Opțiuni** (două pagini). Un pas de coroană din greșeală nu schimbă pagina; e nevoie de doi. De la deschidere la luptă: o atingere.
@@ -123,10 +123,11 @@ Un deget simulat: reacție de 350 ms, direcții greșite cu până la 20 de grad
 | Adâncul, 3 etaje | 44 din 44 | 44 | 33 | 126 s |
 
 ## 7. Grafica și bugetul (Series 10)
-Un pixel de imagine cade pe un pixel de ecran: 416×496, nativ. Jocul cere 60 de cadre pe secundă, cât arată ecranul.
+Un pixel de imagine cade pe un pixel de ecran: 416×496, nativ. Jocul cere 60 de cadre pe secundă, cât arată ecranul, sau 30 în modul Calitate.
 
 - **Lumea** e desenată la build cu motorul voxel al telefonului: trei arene pe zonă, fiecare cu culoare, relief și decor decupat, prin spatele căruia trece eroul. Pe ceas, un shader îi dă lumină din șase lămpi (eroul, focul, magia, loviturile), apă și lavă care curg, ceață.
 - **Personajele** au 8 direcții și cadre de pregătire, impact, revenire, lovire și moarte. Dușmanii și boșii, pe fiecare fază, vin gata desenați. Eroul depinde de echipament: se desenează pe ceas o singură dată și rămâne pe disc.
+- **Memoria**: fișierele rămân pe disc, comprimate la rezoluția nativă (`scripts/pack-atlas.py`). În memorie intră doar cadrele folosite, cu limită; cele nefolosite de mult pleacă primele. Ecranul de încărcare aduce dinainte obiectele, eroul, mersul și atacurile dușmanilor; un cadru rar se citește de pe disc când apare, iar restul mișcării lui se pregătește în fundal.
 - **Regizorul** (`WatchDirector`) hotărăște ce se vede în fiecare cadru. Același cod desenează și previzualizările de pe Linux: `vatra-tool ceas <dosar> <zone> [arena]`.
 
 | Ce | Țintă |
@@ -134,11 +135,24 @@ Un pixel de imagine cade pe un pixel de ecran: 416×496, nativ. Jocul cere 60 de
 | Cadre | 60 pe secundă; dacă ceasul nu ține pasul, scad întâi efectele, apoi cadrele la 30 |
 | Intrarea în luptă | sub 2 s |
 | Memorie | sub 150 MB în total, din care imagini sub 80 MB |
+| Imagini în aplicație | sub 400 MB, la calitate aproape de original; CI-ul se oprește dacă trec |
 | Noduri pe scenă | sub 260, refolosite; nicio formă vectorială și niciun text create în luptă |
-| Prima apariție a unui inamic | nicio randare de imagine în timpul luptei |
+| Prima apariție a unui inamic | nimic desenat în luptă; doar citit de pe disc |
 | Ecran estompat, fundal | zero cadre |
 
-Trepte: Maximă (6 lămpi, tot) → Înaltă (3 lămpi, mai puține particule) → Medie (2 lămpi, fără ceață) → 30 de cadre. Avertizările nu se schimbă niciodată. „Economie”, în Opțiuni, ține 30 de cadre cu toate efectele. Simulatorul nu poate confirma fps, baterie sau căldură; Opțiuni → Diagnostic le arată pe ceasul real.
+Jucătorul alege în Opțiuni → „Grafică”; avertizările de pericol sunt aceleași în toate modurile:
+
+| Mod | Cadre | Ce se vede | Dacă ceasul nu ține pasul |
+|---|---|---|---|
+| **Performanță** (implicit) | 60 | șase lămpi, relief, apă și lavă vii, ceață | trei lămpi → două, fără ceață → 30 de cadre |
+| **Calitate** | 30 | tot ce poate ceasul: opt lămpi, dintre care patru aruncă umbre în mișcare (ziduri, stâlpi, dușmani, erou), podea udă care oglindește camera și personajele, lumină pe marginile personajelor, halouri și raze prin praf, de două ori mai multe particule | luminile de la Performanță, tot la 30 → trei lămpi |
+| **Economie** | 30 | puține efecte, pentru baterie | nu are unde coborî |
+
+După 30 de secunde line încearcă iar treapta de sus, tot mai rar dacă nu ține. „Arată FPS” pune cadrele reale pe secundă, măsurate la fiecare jumătate de secundă, jos în mijlocul luptei. Modul Calitate stă în `WatchRich.swift`, o dată în Swift și o dată în GLSL; `scripts/check-watch-shaders.sh` le compară pixel cu pixel.
+
+Memoria cadrelor (`CelCache`) nu are o limită fixă: ia două cincimi din cât mai dă sistemul (`os_proc_available_memory`), între 28 și 110 MB, iar la un semn de lipsă se strânge pe loc. `vatra-tool proba-ceas <imagini> [MB] [încetinire]` joacă toate zonele cu botul și spune memoria, citirile de pe disc și timpul de procesor pe cadru.
+
+Simulatorul nu poate confirma fps, baterie sau căldură; „Arată FPS” și Opțiuni → Diagnostic le arată pe ceasul real.
 
 ## 8. Criterii de acceptare
 
@@ -193,6 +207,7 @@ Trepte: Maximă (6 lămpi, tot) → Înaltă (3 lămpi, mai puține particule) �
 - [ ] P1 (2) Imagini pregătite la build sau pe disc; memorie limitată; nimic randat în luptă.
 - [ ] P2 (2) Calitate adaptivă; zero cadre când ecranul e estompat.
 - [ ] P3 (2) Ecran de diagnostic.
+- [ ] P4 (2) „Performanță” (60) și „Calitate” (30) arată vizibil diferit în aceeași scenă; „Arată FPS” în luptă; proba de memorie și procesor pe toate zonele.
 
 ### Progres
 - [x] S1 (1) Moartea, abandonul și închiderea bruscă nu scad nimic.

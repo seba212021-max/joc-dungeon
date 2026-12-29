@@ -4,7 +4,7 @@ import VatraCore
 /// Un cadru de ceas desenat în Linux din lista regizorului, cu formulele shaderelor: pentru reglaj și pentru verificarea la mărimea reală.
 public final class WatchPreview {
     public let sim: GameSim, director: WatchDirector, stage: Stage
-    private var sheets: [String: Sheet] = [:], tide: Bitmap?
+    private var sheets: [String: Sheet] = [:], tide: Bitmap?, walls: Bitmap?
     public init(_ s: GameSim, stage: Stage? = nil) { sim = s; let st = stage ?? Stage.bake(s); self.stage = st; director = WatchDirector(sim: s, info: st.info) }
 
     /// Joacă până când se vede o luptă adevărată: un atac în curs, un semn de pericol și dușmani aproape.
@@ -29,7 +29,9 @@ public final class WatchPreview {
         var o = Bitmap(W, H)
         // punctul din fundal de sub colțul din stânga sus al ecranului
         let ox = Int(((cam.x - Float(mid.x)) * k).rounded()) + i.width / 2 - W / 2, oy = i.height / 2 - Int(((cam.y - Float(mid.y)) * k).rounded()) - H / 2
-        func ground(_ X: Int, _ Y: Int) -> F3 { WatchLight.ground(stage, X, Y, d.mood, d.lamps, hero: sim.hero.pos, t: t) }
+        if d.tier < 0, walls == nil { walls = WatchLight.walls(i) }
+        let rich = d.tier < 0 ? WatchLight.Rich(walls: walls!, room: WatchLight.room(i), wet: WatchLight.wet(sim.mission.zone), bodies: d.solids) : nil
+        func ground(_ X: Int, _ Y: Int) -> F3 { WatchLight.ground(stage, X, Y, d.mood, d.lamps, hero: sim.hero.pos, t: t, rich: rich) }
         nonisolated(unsafe) var px = o.data; let lock = NSLock()
         DispatchQueue.concurrentPerform(iterations: H) { y in var row = [UInt8](repeating: 255, count: W * 4); for x in 0..<W { let c = ground(x + ox, y + oy); for q in 0..<3 { row[x * 4 + q] = byte(c[q]) } }; lock.lock(); px.replaceSubrange((y * W * 4)..<((y + 1) * W * 4), with: row); lock.unlock() }
         o.data = px
@@ -48,11 +50,14 @@ public final class WatchPreview {
                 let p = i.pieces[m.key]; for y in 0..<p.h { for x in 0..<p.w { let X = p.bx + x - ox, Y = p.by + y - oy; if X < 0 || Y < 0 || X >= W || Y >= H || stage.cutouts.data[((p.y + y) * stage.cutouts.width + p.x + x) * 4 + 3] == 0 { continue }; over((Y * W + X) * 4, ground(p.bx + x, p.by + y), 1) } }
             case .shadow, .body:
                 let s = sheet(m.sheet), dark = m.kind == .shadow; guard let f = (dark ? s.info.shadow : s.info.body)[m.key] else { continue }
-                let z: Float = dark ? 2 : 1, b = s.pages[f.p], cx = f.ox * z * m.sx / k, cy = f.oy * z * m.sy / k, l = F3(m.light.x, m.light.y, m.light.z)
-                quad(m.x + cx, m.y + cy, Float(f.w) * z * m.sx / k / 2, Float(f.h) * z * m.sy / k / 2, m.turn) { u, v, j in
+                let flip = m.sy < 0, z: Float = dark ? 2 : 1, b = s.pages[f.p], cx = f.ox * z * m.sx / k, cy = f.oy * z * m.sy / k, l = F3(m.light.x, m.light.y, m.light.z)
+                quad(m.x + cx, m.y + cy, Float(f.w) * z * m.sx / k / 2, Float(f.h) * z * abs(m.sy) / k / 2, m.turn) { u, v0, j in
+                    let v = flip ? 1 - v0 : v0
                     let x = f.x + min(f.w - 1, Int(u * Float(f.w))), y = f.y + min(f.h - 1, Int((1 - v) * Float(f.h))), q = (y * b.width + x) * 4, a = Float(b.data[q + 3]) / 255 * m.alpha; if a <= 0 { return }
                     if dark { over(j, .zero, a); return }
-                    if let c = WatchLight.body(F3(Float(b.data[q]), Float(b.data[q + 1]), Float(b.data[q + 2])) / 255, light: l, flash: m.light.w, tint: m.tint, dissolve: m.dissolve, at: SIMD2(Float(x), Float(y))) { over(j, c, a) }
+                    if let c = WatchLight.body(F3(Float(b.data[q]), Float(b.data[q + 1]), Float(b.data[q + 2])) / 255, light: l, flash: m.light.w, tint: m.tint, dissolve: m.dissolve, at: SIMD2(Float(x - f.x), Float(y - f.y)), edge: m.rim.z <= 0 ? nil : { c in
+                        WatchLight.edge(c, uv: SIMD2(u, v), size: SIMD2(Float(f.w), Float(f.h)), rim: m.rim, glow: m.glow, a: Float(b.data[q + 3]) / 255) { w in if w.x < 0 || w.y < 0 || w.x >= 1 || w.y >= 1 { return 0 }; return Float(b.data[((f.y + min(f.h - 1, Int((1 - w.y) * Float(f.h)))) * b.width + f.x + min(f.w - 1, Int(w.x * Float(f.w)))) * 4 + 3]) / 255 }
+                    }) { over(j, c, a) }
                 }
             case .blend, .glow: quad(m.x + m.s.z, m.y + m.s.w, m.s.x, m.s.y, m.turn) { u, v, j in let c = WFX.color(m.fx, u, v, m.c, m.k, m.s, t); if c.w > 0 { over(j, F3(c.x, c.y, c.z), c.w, add: m.kind == .glow) } }
             case .flood:

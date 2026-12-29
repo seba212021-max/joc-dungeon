@@ -47,4 +47,4 @@ Previzualizare: `relicva-<id>:zona`, `echip-<obiect>-<obiect>:zona` = luptă cu 
 - [ ] C5. Finisaj și audit cu subagent
 - [ ] C6. Telefonul: calitatea Ultra, 60 sau 120 de cadre (criteriile N din SPEC.md)
 
-Capturile „înainte” sunt pe ramura `capturi-ceas-inainte`. Scene noi pe ceas: `lectie1`…`lectie5`, `gesturi`, `aminti`, `pauza`, `coroana`, `sfat`, `buton`, `deget` (pata de mărimea degetului), `lupta-<zonă>`, `boss-<zonă>`, `etaj`, câte una pentru fiecare pagină și mod (lista e în `scripts/ci-screenshots.sh`); pe iPhone, `ceas-<scenă>` deschide aceeași scenă în ceasul de probă.
+Capturile „înainte” sunt pe ramura `capturi-ceas-inainte`. Scene noi pe ceas: `lectie1`…`lectie5`, `gesturi`, `amintire`, `pauza`, `coroana`, `sfat`, `buton`, `deget` (pata de mărimea degetului), `lupta-<zonă>`, `boss-<zonă>`, `etaj`, câte una pentru fiecare pagină și mod (lista e în `scripts/ci-screenshots.sh`); pe iPhone, `ceas-<scenă>` deschide aceeași scenă în ceasul de probă.

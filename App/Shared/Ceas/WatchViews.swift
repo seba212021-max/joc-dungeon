@@ -4,7 +4,10 @@ import VatraVoxel
 
 struct WatchRoot: View {
     @EnvironmentObject var game: WatchGame
-    var body: some View {
+    @Environment(\.isLuminanceReduced) private var dim
+    /// Ecranul estompat se urmărește de aici, ca lupta să nu rămână adormită dacă se schimbă ecranul între timp.
+    var body: some View { pages.onChange(of: dim, initial: true) { _, d in game.dimmed = d } }
+    @ViewBuilder private var pages: some View {
         switch game.screen {
         case .menu:
             switch game.page {

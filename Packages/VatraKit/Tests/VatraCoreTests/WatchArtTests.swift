@@ -12,14 +12,27 @@ final class WatchArtTests: XCTestCase {
     func testHeroSheetHasEveryFrame() {
         let s = Sheet.hero(BotRun.gear(power: 4))
         for d in 0..<8 { for p in SpritePose.hero { if case .die = p, d % 2 == 1 { continue }; guard let f = s.info.body[Sheet.key(d, p)] else { XCTFail("lipsește \(p) \(d)"); continue }; XCTAssertTrue(f.w > 20 && f.h > 20 && f.x + f.w <= s.info.sizes[f.p][0] && f.y + f.h <= s.info.sizes[f.p][1], "\(p) \(d)") } }
-        XCTAssertLessThan(s.pages.reduce(0) { $0 + $1.data.count }, 40 << 20)
+        XCTAssertLessThan(s.pages.reduce(0) { $0 + $1.data.count }, 24 << 20)
     }
-    /// Ce se scrie pe disc se citește la fel; un fișier stricat este refuzat, nu folosit.
-    func testPacksRoundTrip() throws {
-        let s = Sheet.enemy("muced"), a = try XCTUnwrap(Sheet(packed: s.packed(exact: true))), b = try XCTUnwrap(Sheet(packed: s.packed()))
-        XCTAssertEqual(a.pages.map(\.data), s.pages.map(\.data)); XCTAssertEqual(a.info.body.count, s.info.body.count); XCTAssertEqual(b.info.sizes, s.info.sizes)
-        for (x, y) in zip(b.pages, s.pages) { var far = 0; for i in stride(from: 3, to: x.data.count, by: 4) where abs(Int(x.data[i]) - Int(y.data[i])) > 24 { far += 1 }; XCTAssertLessThan(far * 100, x.data.count / 4) }
-        let d = s.packed(); XCTAssertNil(Sheet(packed: d.prefix(d.count / 2))); XCTAssertNil(Sheet(packed: Data("VATRA".utf8))); XCTAssertNil(Stage(packed: Data()))
+    /// Un cadru citit de pe disc e același cu cel desenat; un fișier stricat este refuzat, nu folosit.
+    func testSheetsAreReadFrameByFrame() throws {
+        let s = Sheet.enemy("muced"), d = s.packed(), f = try XCTUnwrap(SheetFile(d)); XCTAssertEqual(f.info.body.count, s.info.body.count)
+        for (k, dark) in [(Sheet.key(1, .walk(3)), false), (Sheet.key(6, .strike(1)), false), (Sheet.key(2, .idle(0)), true)] {
+            let r = try XCTUnwrap(dark ? s.info.shadow[k] : s.info.body[k]), b = try XCTUnwrap(f.image(r)); XCTAssertEqual(b.width, r.w); var same = true
+            for y in 0..<r.h { for x in 0..<r.w { let i = (y * r.w + x) * 4, j = ((r.y + y) * s.pages[r.p].width + r.x + x) * 4; if b.data[i + 3] != s.pages[r.p].data[j + 3] { same = false } } }
+            XCTAssertTrue(same)
+        }
+        XCTAssertNil(SheetFile(d.prefix(d.count / 2))); XCTAssertNil(SheetFile(Data("VATRA".utf8))); XCTAssertNil(Stage(packed: Data()))
+    }
+    /// Marginile goale pleacă, dar personajul rămâne pe loc.
+    func testTrimmingKeepsThePlace() {
+        var b = Bitmap(20, 11); b.data[(3 * 20 + 15) * 4 + 3] = 255
+        let c = Cel(image: b, x: 5, y: -2).trimmed(); XCTAssertEqual([c.image.width, c.image.height], [3, 3]); XCTAssertEqual(c.image.data[(1 * 3 + 1) * 4 + 3], 255)
+        XCTAssertEqual(c.x + (1.5 - 1.5), 5 + (15.5 - 10)); XCTAssertEqual(c.y, -2 - (3.5 - 5.5))
+    }
+    /// Umbra stă sub picioare, nu lângă personaj.
+    func testShadowsTouchTheFeet() {
+        for d in 0..<8 { let c = Sprites.enemy("muced", dir: d, pose: .idle(0)); let s = c.shadow.trimmed(); XCTAssertLessThan(abs(s.x) - Float(s.image.width) / 2, 2); XCTAssertLessThan(abs(s.y) - Float(s.image.height) / 2, 2) }
     }
     /// Arena depinde doar de zonă și de rest, deci trei scene pe zonă ajung pentru orice luptă.
     func testArenasComeFromThreeLayouts() {
@@ -59,7 +72,30 @@ final class WatchArtTests: XCTestCase {
         for _ in 0..<2000 { _ = p.frame(1.0 / 60) }; XCTAssertEqual(p.grade, 0); XCTAssertEqual(p.fps, 60, accuracy: 0.5)
         _ = p.frame(30); XCTAssertEqual(p.grade, 0); XCTAssertLessThan(p.worst, 0.1)
         var seen: [Int] = [60]; for _ in 0..<2000 { if p.frame(1.0 / 33) { seen.append(p.step.fps) } }; XCTAssertEqual(seen, [60, 60, 60, 30])
-        XCTAssertEqual(WatchPace.steps.dropLast().map(\.tier), [0, 1, 2])
-        var s = WatchPace(saving: true); for _ in 0..<2000 { _ = s.frame(1.0 / 15) }; XCTAssertEqual(s.step, WatchPace.saver)
+        // încearcă iar treapta de sus, dar tot mai rar dacă nu ține
+        var ups: [Int] = []; for k in 0..<60_000 { let g = p.grade; if p.frame(p.grade < 3 ? 1.0 / 33 : 1.0 / 30), p.grade < g { ups.append(k) } }
+        XCTAssertGreaterThan(ups.count, 1); XCTAssertLessThan(ups.count, 12); XCTAssertEqual(p.next(.performance).grade, p.grade)
+        XCTAssertEqual(WatchPace.steps(.performance).dropLast().map(\.tier), [0, 1, 2])
+        var s = WatchPace(.saver); for _ in 0..<2000 { _ = s.frame(1.0 / 15) }; XCTAssertEqual(s.step.name, "Economie")
+        // Calitate stă la 30 și coboară doar efectele
+        var q = WatchPace(.quality); XCTAssertEqual(q.step.tier, -1); for _ in 0..<2000 { _ = q.frame(1.0 / 30) }; XCTAssertEqual(q.step.tier, -1); XCTAssertEqual(q.now, 30)
+        for _ in 0..<400 { _ = q.frame(1.0 / 20) }; XCTAssertGreaterThan(q.step.tier, -1); XCTAssertEqual(q.step.fps, 30); XCTAssertEqual(q.next(.performance).step.tier, 0)
+    }
+    /// Memoria cadrelor: nu trece de limită, nu aruncă ce se vede acum și se strânge când sistemul cere.
+    func testCelCacheStaysInBudget() {
+        var c = CelCache<Int, Int>(limit: 1000)
+        for k in 0..<400 { c.put(k, k, size: 10); _ = c.get(0); c.tick() }
+        XCTAssertLessThanOrEqual(c.bytes, 1000); XCTAssertNotNil(c.get(0), "folosit la fiecare cadru"); XCTAssertNil(c.get(50))
+        c.shrink(to: 200); XCTAssertNotNil(c.get(0)); XCTAssertNotNil(c.get(399), "tocmai folosit"); XCTAssertLessThanOrEqual(c.bytes, 320)
+        c.put(0, 1, size: 30); let b = c.bytes; c.put(0, 2, size: 30); XCTAssertEqual(c.bytes, b, "înlocuirea nu adună")
+        XCTAssertEqual(CelCache<Int, Int>.limit(available: 0), 28 << 20); XCTAssertEqual(CelCache<Int, Int>.limit(available: 1 << 30), 110 << 20)
+    }
+    /// Umbrele din modul Calitate: un zid dintre lampă și punct oprește lumina, podeaua liberă nu.
+    func testRichShadowsAndPace() {
+        var i = Stage.Info(width: 80, height: 80, x: 4, y: 4); i.across = 8; i.tops = (0..<64).map { $0 % 8 == 4 ? 2 : 0 }
+        let r = WatchLight.Rich(walls: WatchLight.walls(i), room: WatchLight.room(i), wet: 0, bodies: [F4(1.5, 6.5, 0.4, 1.1)]), lamp = F3(2, 1.3, 4)
+        XCTAssertGreaterThan(WatchLight.blocked(F3(6.5, 0.1, 4), lamp, 10, r), 0.9); XCTAssertLessThan(WatchLight.blocked(F3(3, 0.1, 4), lamp, 10, r), 0.05)
+        XCTAssertGreaterThan(WatchLight.blocked(F3(1.3, 0.1, 7.3), lamp, 10, r), 0.5, "umbra unui corp")
+        var p = WatchPace(.quality); p.hold = true; for _ in 0..<900 { XCTAssertFalse(p.frame(0.2)) }; XCTAssertEqual(p.step.tier, -1)
     }
 }

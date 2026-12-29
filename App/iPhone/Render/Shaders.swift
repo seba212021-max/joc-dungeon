@@ -194,7 +194,7 @@ fragment Painted f_main(VOut in [[stage_in]], constant Uni &u [[buffer(0)]], con
             float2 up = l.xy / max(l.z, 0.35) * (x.more.y * d / 5.0), w = uv; float h = d;
             for (int i = 0; i < 5; i++) { w = clamp(w + up, float2(0.002), float2(0.998)); h -= d / 5.0; if (1.0 - surfaces.sample(ts, w, in.layer, level(0.0)).w < h - 0.06) { dug = 0.35; break; } }
         }
-        dug *= 1.0 - 0.45 * d;
+        dug *= 1.0 - 0.75 * d;
     }
     float4 m = colors.sample(ts, uv, in.layer), s = surfaces.sample(ts, uv, in.layer);
     float ao = in.ao, lift = 1.0;
@@ -361,7 +361,7 @@ fragment Space f_space(Quad in [[stage_in]], texture2d<float> geo [[texture(0)]]
         float3 b = at(uv + float2(0.0, px.y * 2.0), geo.sample(ns, uv + float2(0.0, px.y * 2.0)).w + D, u, x) - p, b2 = p - at(uv - float2(0.0, px.y * 2.0), geo.sample(ns, uv - float2(0.0, px.y * 2.0)).w + D, u, x);
         if (dot(a2, a2) < dot(a, a)) a = a2; if (dot(b2, b2) < dot(b, b)) b = b2;
         float3 n = normalize(cross(b, a)); if (dot(n, u.eye.xyz - p) < 0.0) n = -n;
-        const float R = 0.6; float2 reach = float2(R / (2.0 * length(x.rayX.xyz)), R / (2.0 * length(x.rayY.xyz))) / z;
+        const float R = 0.75; float2 reach = float2(R / (2.0 * length(x.rayX.xyz)), R / (2.0 * length(x.rayY.xyz))) / z;
         for (int i = 0; i < probes; i++) {
             float an = dither * 6.2832 + float(i) * 2.39996, r = sqrt((float(i) + 0.5) / float(probes)); float2 w = uv + float2(cos(an), sin(an)) * r * reach;
             float3 d = at(w, geo.sample(ns, w).w + D, u, x) - p; float dd = dot(d, d), f = max(0.0, 1.0 - dd / (R * R)); shade += f * f * max(0.0, (dot(d, n) - 0.025) / (sqrt(dd) + 0.02));
@@ -384,13 +384,18 @@ fragment Space f_space(Quad in [[stage_in]], texture2d<float> geo [[texture(0)]]
     float4 mirror = float4(0.0);
     if (g.z > 0.02) {
         float3 v = normalize(p - u.eye.xyz), n = normalize(float3(g.x, sqrt(max(0.05, 1.0 - dot(g.xy, g.xy))), g.y)), r = reflect(v, n), fw = cross(x.rayX.xyz, x.rayY.xyz); fw /= dot(x.ray0.xyz, fw);
-        float amount = g.z * (0.30 + 0.70 * pow(1.0 - max(0.0, dot(n, -v)), 2.0)); float3 c = u.sky.xyz * 0.5 + u.mist.xyz * 0.25;
-        float len = 0.06 + 0.10 * dither;
+        float amount = g.z * (0.30 + 0.70 * pow(1.0 - max(0.0, dot(n, -v)), 2.0)); float3 c = u.sky.xyz * 0.16 + u.mist.xyz * 0.08;
+        float len = 0.06 + 0.10 * dither; bool hit = false;
         for (int i = 0; i < 26; i++) {
             float3 q = p + r * len; float4 h = u.vp * float4(q, 1.0); float2 w = float2(h.x / h.w * 0.5 + 0.5, 0.5 - h.y / h.w * 0.5); if (w.x < 0.0 || w.y < 0.0 || w.x > 1.0 || w.y > 1.0) break;
             float seen = geo.sample(ns, w).w + D, d = dot(q - u.eye.xyz, fw) - seen;
-            if (d > 0.02 && d < 0.35 + len * 0.12) { float2 e = saturate(min(w, 1.0 - w) * 12.0); c = mix(c, min(scene.sample(ls, w).xyz, float3(4.0)), e.x * e.y); break; }
+            if (d > 0.02 && d < 0.35 + len * 0.12) { float2 e = saturate(min(w, 1.0 - w) * 12.0); hit = true; c = mix(c, min(scene.sample(ls, w).xyz, float3(4.0)), e.x * e.y); amount = min(0.92, amount * 1.45); break; }
             len += 0.07 + len * 0.10; if (len > 7.0) break;
+        }
+        if (!hit) { // apa întoarce doar întunericul bolții și flăcările din jur
+            float3 glow = float3(0.0); int count = min(int(u.sunColor.w), 12);
+            for (int k = 0; k < count; k++) { float3 l = lights[k].p.xyz - p; float along = dot(l, r), reach = lights[k].p.w * 1.4; if (along <= 0.0 || along > reach) continue; float3 off = l - r * along; float f = 1.0 - along / reach; glow += lights[k].c.xyz * (f * (1.3 * exp(-dot(off, off) * 9.0) + 0.22 * exp(-dot(off, off) * 1.4))); }
+            float bright = max(glow.x, max(glow.y, glow.z)); c += min(glow, float3(3.0)); amount = saturate(amount * (0.75 + bright));
         }
         mirror = float4(c, amount);
     }

@@ -8,7 +8,7 @@ public enum WatchTip: String, Codable, CaseIterable, Sendable {
         case .danger: "Semnul roșu lovește. Ieși din el"
         case .perfect: "Rostogolire perfectă: relicva se încarcă"
         case .crown: "Rotește coroana: altă relicvă"
-        case .pinch: "Atinge două degete: relicva"
+        case .pinch: "Lipește degetele de două ori: relicva"
         case .doors: "Alege drumul: atinge o ușă"
         }
     }

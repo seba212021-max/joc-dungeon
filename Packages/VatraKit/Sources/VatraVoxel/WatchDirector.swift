@@ -9,6 +9,8 @@ public struct WatchItem: Sendable {
     public var sheet = "", key = 0
     public var sx: Float = 1, sy: Float = 1, turn: Float = 0
     public var light = F4(1, 1, 1, 0), tint = F4.zero, dissolve: Float = 0, alpha: Float = 1
+    /// Modul Calitate: de unde vine lumina cea mai puternică (pe ecran) și culoarea ei.
+    public var rim = F4.zero, glow = F3.zero
     public var fx = WFX.glow, c = F4.zero, k = F4.zero, s = F4.zero
 }
 
@@ -16,9 +18,13 @@ public struct WatchItem: Sendable {
 /// deci același cadru se poate desena și în Linux, pentru verificare.
 public final class WatchDirector {
     public static let hero = "erou"
-    /// 0 = tot; 1 = mai puține particule și lumini; 2 = fără ceață și lumini mici. Avertizările nu se schimbă niciodată.
+    /// -1 = modul Calitate, tot ce poate ceasul; 0 = tot ce încape la 60 de cadre; 1 = mai puține particule și lumini; 2 = fără ceață și lumini mici. Avertizările nu se schimbă niciodată.
     public var tier = 0
     public private(set) var items: [WatchItem] = [], lamps: [WatchLight.Lamp] = []
+    /// Cine aruncă umbră în modul Calitate: loc, rază, înălțime.
+    public private(set) var solids: [F4] = []
+    private var rich: Bool { tier < 0 }
+    private func limit(_ all: Int, _ a: Int, _ b: Int, _ c: Int) -> Int { [all, a, b, c][min(3, max(0, tier + 1))] }
     public private(set) var camera = SIMD2<Double>(0, 0), time: Float = 0, clock = 0.0
     public let sim: GameSim, info: Stage.Info, mood: WatchLight.Mood, theme: Theme
     /// Ecranul, în unități de lume, și degetul față de mijlocul lui.
@@ -39,13 +45,13 @@ public final class WatchDirector {
 
     public init(sim: GameSim, info: Stage.Info) {
         self.sim = sim; self.info = info; mood = WatchLight.mood(sim.mission.zone); theme = Theme.of(sim.mission.zone)
-        for _ in 0..<16 { motes.append(F4(r(0, 1), r(0, 1), r(0.5, 1), r(0, 6.28))) }
+        for _ in 0..<34 { motes.append(F4(r(0, 1), r(0, 1), r(0.5, 1), r(0, 6.28))) }
     }
     private func r(_ a: Float, _ b: Float) -> Float { Float(rng.range(Double(a), Double(b))) }
-    private var room: Int { [96, 48, 22][min(2, tier)] }
+    private var room: Int { limit(170, 96, 48, 22) }
 
     // MARK: Evenimente
-    private func mark(_ m: Mark) { if marks.count < [54, 34, 20][min(2, tier)] { marks.append(m) } }
+    private func mark(_ m: Mark) { if marks.count < limit(80, 54, 34, 20) { marks.append(m) } }
     private func ring(_ p: Vec2, _ c: F3, _ r: Float, dur: Float = 0.4, a: Float = 0.9, delay: Float = 0) { mark(Mark(f: .ring, p: p, r0: r * 0.2, r1: r, dur: dur, c: c, a: a, k: F4(0.3, 4, 0, 0), delay: delay, hold: 0.25)) }
     private func flash(_ p: Vec2, _ c: F3, _ r: Float, _ dur: Float = 0.35, _ power: Float = 1.4) { if flashes.count < 6 { flashes.append(Flash(p: p, c: c, r: r, dur: dur, power: power)) } }
     private func burst(_ p: Vec2, _ h: Float, _ c: F3, _ n: Int, speed: Float = 2.2, up: Float = 2.4, size: Int = 1, life: Float = 0.55, glow: Bool = false, dir: Float? = nil) {
@@ -197,12 +203,23 @@ public final class WatchDirector {
         let key = Sheet.key(dir, pose), l = WatchLight.body(p, mood, lamps, hero: hero, most: most, pure: pure)
         if shade > 0.02 { var s = WatchItem(kind: .shadow, z: 12, x: Float(q.x), y: Float(q.y), sheet: sheet, key: key); s.sx = sx; s.sy = sx; s.alpha = 0.5 * shade * alpha * (1 - dissolve); items.append(s) }
         var i = WatchItem(kind: .body, z: z ?? depth(p), x: Float(q.x), y: Float(q.y + lift * Double(Iso.up.y)), sheet: sheet, key: key)
-        i.sx = sx; i.sy = sy; i.light = F4(l.x, l.y, l.z, flash); i.tint = tint; i.dissolve = dissolve; i.alpha = alpha; items.append(i)
+        i.sx = sx; i.sy = sy; i.light = F4(l.x, l.y, l.z, flash); i.tint = tint; i.dissolve = dissolve; i.alpha = alpha
+        if rich {
+            // lampa care contează cel mai mult aici; lumina din creștetul eroului nu îi conturează marginea
+            var best: Float = 0.06
+            for k in lamps {
+                let d = plane(k.p, Double(k.h)) - plane(p, 0.6), m = Float((d.x * d.x + d.y * d.y).squareRoot()), near = max(0, 1 - Float(k.p.distance(p)) / k.r), s = near * max(k.c.x, k.c.y, k.c.z); if m < 0.45 || s <= best { continue }
+                best = s; i.rim = F4(Float(d.x) / m, Float(d.y) / m, min(1, 0.35 + s), 0); i.glow = k.c * min(1.3, 0.5 + near)
+            }
+            let g = SIMD2(Float(p.x), Float(p.y)), w = lift > 0 ? 0 : WatchLight.puddle(g, WatchLight.wet(sim.mission.zone)) * (1 - dissolve) // oglindirea din baltă
+            if w > 0.05 { var m = i; m.z = 11; m.sy = -sy; m.alpha = 0.34 * w * alpha; m.y = Float(q.y); m.rim = .zero; items.append(m) }
+        }
+        items.append(i)
     }
 
     private func light() {
         let h = sim.hero, f = 1 + 0.035 * sin(time * 9.1) + 0.025 * sin(time * 14.7); lamps.removeAll(keepingCapacity: true)
-        lamps.append(WatchLight.Lamp(h.pos, h: 1.3, radius: 5.2, mood.hero * (h.alive ? f : max(0.25, 1 - Float(h.deadT) * 0.6))))
+        lamps.append(WatchLight.Lamp(h.pos, h: 1.3, radius: 5.2, (rich ? mood.hero * F3(1.3, 0.96, 0.62) : mood.hero) * (h.alive ? f : max(0.25, 1 - Float(h.deadT) * 0.6))))
         var l: [(Float, WatchLight.Lamp)] = []
         for q in flashes { let k = 1 - q.t / q.dur; l.append((3 * q.power, .init(q.p, h: 1, radius: q.r, q.c * (q.power * k * k)))) }
         for t in sim.telegraphs where !t.peaceful && !t.hitsEnemies { let k = Float(min(1, t.t / max(0.05, t.duration))); l.append((2 + k, .init(t.pos, h: 0.5, radius: 2.4, F3(0.95, 0.14, 0.07) * (0.35 + 0.6 * k)))) }
@@ -216,7 +233,10 @@ public final class WatchDirector {
             let p = Vec2(q.x, q.y), d = plane(p) - camera, m = Float(max(abs(d.x) / (view.x / 2 + 1.8), abs(d.y) / (view.y / 2 + 1.8))); if m >= 1 { continue }
             let g = 1 + 0.12 * sin(time * 7.3 + Float(k) * 2.1) * sin(time * 3.1 + Float(k)); l.append((1 - m, .init(p, h: Float(q.h), radius: min(3.4, Float(q.radius)), F3(Float(q.r), Float(q.g), Float(q.b)) * (0.42 * g * min(1, (1 - m) * 2.5)))))
         }
-        l.sort { $0.0 > $1.0 }; lamps += l.prefix([WatchLight.lamps, 3, 2][min(2, tier)] - 1).map(\.1)
+        l.sort { $0.0 > $1.0 }; lamps += l.prefix(limit(WatchLight.rich, WatchLight.lamps, 3, 2) - 1).map(\.1)
+        solids.removeAll(keepingCapacity: true); guard rich else { return }
+        if h.alive { solids.append(F4(Float(h.pos.x), Float(h.pos.y), 0.3, 1.1)) }
+        for e in sim.enemies.filter(\.alive).sorted(by: { $0.pos.distance(h.pos) < $1.pos.distance(h.pos) }).prefix(WatchLight.bodies - 1) { solids.append(F4(Float(e.pos.x), Float(e.pos.y), max(0.28, Float(e.def.radius * e.scale)), e.boss == nil ? 1.1 : 2.2)) }
     }
 
     private func build(_ dt: Double) {
@@ -395,13 +415,21 @@ public final class WatchDirector {
     /// Praful viu al zonei, ceața din prim-plan, săgețile de la margine.
     private func overlay() {
         let rise: Float = sim.mission.zone == "forja" ? 0.55 : sim.mission.zone == "ghetar" ? -0.5 : 0.14, c = mix(theme.accent, F3(1, 1, 1), 0.35)
-        if tier < 2 { for (k, m) in motes.enumerated() where tier == 0 || k % 2 == 0 {
+        if tier < 2 { for (k, m) in motes.enumerated() where rich || k < 16 && (tier == 0 || k % 2 == 0) {
             // plutesc mai aproape decât scena, deci alunecă mai repede decât ea
             let w = Float(view.x) + 0.6, h = Float(view.y) + 0.6, far = 0.35 + 0.5 * m.z, x = Shade.fract(m.x + (0.12 * sin(time * 0.6 + m.w) - Float(camera.x) * far) / w), y = Shade.fract(m.y + (time * rise * m.z - Float(camera.y) * far) / h), s = 0.05 + 0.07 * m.z
             fx(.glow, SIMD2(camera.x + Double((x - 0.5) * w), camera.y + Double((y - 0.5) * h)), 320, c, (0.35 + 0.35 * sin(time * 1.7 + m.w * 3)) * m.z, .zero, F4(s, s, 0, 0))
         } }
+        if rich { // raze care cad oblic prin praf; stau pe locul lor în lume
+            let i0 = Int((camera.x / 4.2).rounded(.down)), j0 = Int((camera.y / 5.6).rounded(.down)), sun = mix(theme.sun, theme.accent, 0.35), top = max(0.01, max(sun.x, sun.y, sun.z))
+            for i in (i0 - 1)...(i0 + 1) { for j in (j0 - 1)...(j0 + 1) {
+                let s = hash(i, j, 41); if s < 0.38 { continue }
+                let q = SIMD2((Double(i) + 0.5 + Double(hash(i, j, 42) - 0.5) * 0.7) * 4.2, (Double(j) + 0.5 + Double(hash(i, j, 43) - 0.5) * 0.5) * 5.6), a: Float = 0.34 + 0.08 * sin(time * 0.5 + s * 20)
+                fx(.shaft, q, 319, sun / top, a, F4(s * 9, 0, 0, 0), F4(0.45 + 0.5 * s, 3.1, 0, 0), turn: .pi - 0.42)
+            } }
+        }
         let hp = Float(max(0, sim.hero.hp / max(1, sim.stats.maxHP))), low = hp < 0.3 ? (0.32 + 0.14 * sin(time * 5)) * (1 - hp / 0.3 * 0.5) : 0
-        fx(.veil, camera, 350, mix(mood.mist, F3(repeating: 0.5), 0.15), tier == 0 ? 0.42 : 0, F4(min(0.9, max(low, heroHit * 0.55)), 0, Float(camera.x) * 0.45, Float(camera.y) * 0.45), F4(Float(view.x) / 2 + 0.05, Float(view.y) / 2 + 0.05, 0, 0), add: false)
+        fx(.veil, camera, 350, mix(mood.mist, F3(repeating: 0.5), 0.15), tier <= 0 ? 0.42 : 0, F4(min(0.9, max(low, heroHit * 0.55)), 0, Float(camera.x) * 0.45, Float(camera.y) * 0.45), F4(Float(view.x) / 2 + 0.05, Float(view.y) / 2 + 0.05, 0, 0), add: false)
         var n = 0
         func point(_ p: SIMD2<Double>, _ c: F3, _ big: Bool) {
             let d = p - camera, w = view.x / 2, h = view.y / 2; guard n < 5, abs(d.x) > w - 0.12 || abs(d.y) > h - 0.18 else { return }; n += 1

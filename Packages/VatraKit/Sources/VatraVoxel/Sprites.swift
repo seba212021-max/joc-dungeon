@@ -42,6 +42,10 @@ public enum SpritePose: Hashable, Sendable {
         case .attack(let c, let f): 18 + c * 6 + f; case .roll(let k): 36 + k; case .shoot(let k): 42 + k; case .cast(let k): 44 + k; case .die(let k): 48 + k
         }
     }
+    /// Cadrele aceleiași mișcări, după numărul unuia dintre ele.
+    public static func group(_ c: Int) -> [Int] {
+        switch c { case 0..<4: Array(0..<4); case 4..<12: Array(4..<12); case 12..<18: [12, 13, 15, 16]; case 18..<36: Array((18 + (c - 18) / 6 * 6)..<(24 + (c - 18) / 6 * 6)); case 36..<42: Array(36..<42); case 42..<44: [42, 43]; case 44..<48: [44, 45, 46]; default: [48, 49, 50] }
+    }
     func pose(_ g: Gait) -> Pose {
         var p = Pose(); p.time = 0.3
         // o buclă de respirație pentru fiecare fel de trup
@@ -75,7 +79,19 @@ public enum SpritePose: Hashable, Sendable {
 }
 
 /// O imagine decupată și locul ei: mijlocul față de punctul de pe podea de sub personaj, în pixeli, cu y în sus.
-public struct Cel: Sendable { public var image: Bitmap, x: Float, y: Float }
+public struct Cel: Sendable {
+    public var image: Bitmap, x: Float, y: Float
+    /// Fără marginile goale: locul pe ecran rămâne același, memoria scade mult.
+    func trimmed() -> Cel {
+        let w = image.width, h = image.height; var x0 = w, x1 = -1, y0 = h, y1 = -1
+        for j in 0..<h { for i in 0..<w where image.data[(j * w + i) * 4 + 3] > 0 { x0 = min(x0, i); x1 = max(x1, i); y0 = min(y0, j); y1 = max(y1, j) } }
+        guard x1 >= x0 else { return Cel(image: Bitmap(1, 1), x: x, y: y) }
+        x0 = max(0, x0 - 1); y0 = max(0, y0 - 1); x1 = min(w - 1, x1 + 1); y1 = min(h - 1, y1 + 1)
+        var o = Bitmap(x1 - x0 + 1, y1 - y0 + 1); if o.width == w, o.height == h { return self }
+        for j in 0..<o.height { let s = ((y0 + j) * w + x0) * 4, d = j * o.width * 4; o.data.replaceSubrange(d..<(d + o.width * 4), with: image.data[s..<(s + o.width * 4)]) }
+        return Cel(image: o, x: x + Float(x0) + Float(o.width - w) / 2, y: y - Float(y0) - Float(o.height - h) / 2)
+    }
+}
 
 /// Sprite-uri randate din modelele voxel, pentru SpriteKit.
 public enum Sprites {
@@ -142,7 +158,7 @@ public enum Sprites {
         let (SW, SH, sc, svp) = fit(sl, sh, k / 2, 2), a = SoftwareRenderer.cast(l, ids, svp, sun: sun, width: SW, height: SH)
         var s = Bitmap(SW, SH)
         for y in 0..<SH { for x in 0..<SW { var q: Float = 0; for j in -1...1 { for i in -1...1 where x + i >= 0 && y + j >= 0 && x + i < SW && y + j < SH { q += a[(y + j) * SW + x + i] } }; s.data[(y * SW + x) * 4 + 3] = UInt8(q / 9 * 255) } }
-        return (Cel(image: body, x: dot(c, Iso.right) * k, y: dot(c, Iso.up) * k), Cel(image: s, x: dot(sc, Iso.right) * k, y: dot(sc, Iso.up) * k))
+        return (Cel(image: body, x: dot(c, Iso.right) * k, y: dot(c, Iso.up) * k), Cel(image: s, x: dot(sc, Iso.right) * k / 2, y: dot(sc, Iso.up) * k / 2)) // umbra e la jumătate, deci și locul ei
     }
     static func shrink(_ b: Bitmap, _ ss: Int) -> Bitmap {
         var o = Bitmap(b.width / ss, b.height / ss)

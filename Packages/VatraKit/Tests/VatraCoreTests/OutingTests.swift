@@ -72,6 +72,21 @@ final class OutingTests: XCTestCase {
         for m in WatchMode.allCases { s.arenaWins = d.outings.gates[m.rawValue]!.wins; XCTAssertEqual(WatchMode.allCases.filter { s.isUnlocked($0) }.last, m) }
         s.arenaWins = 0; s.everCleared = Set(d.zones.prefix(3).map(\.id)); XCTAssertTrue(WatchMode.allCases.allSatisfy { s.isUnlocked($0) })
     }
+    /// Provocarea zilei nu cere mai mult decât poate eroul și ține minte ziua ei.
+    func testDailyFitsTheHero() {
+        var far = SaveGame(); for z in d.zones.prefix(4) { far.missionCompleted(MissionConfig(zone: z.id, difficulty: "scanteie", threat: 1, seed: 1), seed: 1) }
+        for save in [SaveGame(), far] {
+            let open = GameData.shared.zones.map(\.id).filter { save.isUnlocked(zone: $0, difficulty: "scanteie") }
+            for n in 1...28 { let o = Outing.daily(20261200 + n, for: save, zones: open); XCTAssertEqual(o.day, 20261200 + n); XCTAssertTrue(open.contains(o.zone)); XCTAssertTrue(save.isUnlocked(zone: o.zone, difficulty: o.difficulty)); XCTAssertLessThanOrEqual(o.mission.power(), max(save.loadout.power + 1, MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 1).power())) }
+        }
+    }
+    /// Bossul doborât chiar înainte de închidere nu învie.
+    func testFallenBossStaysDown() throws {
+        var o = Outing(.duel, zone: "galerii", difficulty: "scanteie", threat: 1, seed: 3); let s = o.sim(BotRun.gear(power: 4)); var b = ThumbBot(seed: 1)
+        for _ in 0..<600 where s.bossID == nil || !s.enemies.contains(where: { $0.boss != nil }) { s.step(1.0 / 60, b.input(s, 1.0 / 60)) }
+        let k = try XCTUnwrap(s.enemies.firstIndex { $0.id == s.bossID }); s.enemies[k].hp = 0; s.enemies.remove(at: k); o.mark(s)
+        XCTAssertLessThan(o.bossLeft, 0.01)
+    }
     func testDailyIsTheSameAllDay() {
         let z = d.zones.map(\.id), a = Outing.daily(20261229, zones: z, difficulty: "scanteie", threat: 2, rebirth: 0); XCTAssertEqual(a, Outing.daily(20261229, zones: z, difficulty: "scanteie", threat: 2, rebirth: 0))
         XCTAssertGreaterThan(Set((1...28).map { Outing.daily(20261200 + $0, zones: z, difficulty: "scanteie", threat: 2, rebirth: 0).zone }).count, 5); XCTAssertEqual(a.risks.count, 1); XCTAssertNotNil(d.risk(a.risks[0]))

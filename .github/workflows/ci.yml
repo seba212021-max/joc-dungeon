@@ -33,11 +33,13 @@ jobs:
         id: gata
         with:
           path: atlas
-          key: atlas-${{ hashFiles('Packages/VatraKit/Sources/VatraVoxel/**', 'Packages/VatraKit/Sources/VatraCore/**', 'Packages/VatraKit/Sources/vatra-tool/**') }}
+          key: atlas-${{ hashFiles('Packages/VatraKit/Sources/VatraVoxel/**', 'Packages/VatraKit/Sources/VatraCore/**', 'Packages/VatraKit/Sources/vatra-tool/**', 'scripts/pack-atlas.py') }}
       - name: Desenează imaginile ceasului
         if: steps.gata.outputs.cache-hit != 'true'
         run: |
-          swift run --package-path Packages/VatraKit -c release vatra-tool atlas "$PWD/atlas"
+          (apt-get update && apt-get install -y python3-pil) >/dev/null 2>&1
+          swift run --package-path Packages/VatraKit -c release vatra-tool atlas "$PWD/brut"
+          python3 scripts/pack-atlas.py brut atlas && rm -rf brut
       - run: ls atlas | wc -l; du -sh atlas; ls -lS atlas | head -5
       - uses: actions/upload-artifact@v4
         with: { name: atlas, path: atlas, compression-level: 0, retention-days: 3 }
