@@ -1,0 +1,129 @@
+import SpriteKit
+#if os(watchOS)
+import WatchKit
+#endif
+import SwiftUI
+import VatraCore
+import VatraVoxel
+
+/// Lupta: tot ecranul e suprafață de atins. Pe el stau doar viața, valul și o iconiță mică a relicvei.
+struct ArenaView: View {
+    @EnvironmentObject var game: WatchGame
+    @Environment(\.isLuminanceReduced) private var dim
+    var body: some View {
+        let h = game.hud, l = game.lesson, left = game.options.leftHand
+        GeometryReader { g in
+            let w = g.size.width
+            ZStack(alignment: .topLeading) {
+                Color.black
+                if game.crownPicks, !game.leaving { CrownCatcher { game.turnCrown($0) } }
+                if let s = game.scene { SpriteView(scene: s, preferredFramesPerSecond: 30).id(ObjectIdentifier(s)) }
+                top(h, l, w).padding(.leading, w * 0.075).padding(.top, w * 0.055)
+                if let id = game.relicID, l.map({ $0.step.rawValue >= LessonStep.relic.rawValue && !$0.resting }) ?? true, !game.options.bigButton || l != nil { corner(RelicBadge(id: id, hud: h, size: 34, call: l?.step == .relic), left ? .bottomTrailing : .bottomLeading, w * 0.06) }
+                if let m = h.message { CarvedTitle(m, 26).multilineTextAlignment(.center).minimumScaleFactor(0.6).padding(.horizontal, 10).frame(maxWidth: .infinity).padding(.top, g.size.height * 0.22) }
+                if let t = h.tip { plate(t, w).padding(.top, g.size.height * 0.17) }
+                if let l { LessonCard(lesson: l, frozen: game.scene?.frozen == true).id(l.step) }
+                TouchSurface(second: game.options.secondFinger, send: game.touch) { game.touchLost() }.accessibilityHidden(true)
+                if game.options.bigButton, l == nil, let id = game.relicID { corner(big(id, h), left ? .bottomLeading : .bottomTrailing, 5) }
+                if game.crownShown, let id = game.relicID { CrownPick(id: id).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: crownLeft ? .leading : .trailing).padding(.bottom, g.size.height * 0.3).allowsHitTesting(false) }
+                if game.countdown > 0 { CarvedTitle("\(game.countdown)", 64).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.35)) }
+                if game.leaving { PauseCard(lesson: l != nil) }
+            }
+        }
+        .ignoresSafeArea()
+        .onChange(of: dim) { _, d in game.dimmed = d }
+        .animation(.easeOut(duration: 0.15), value: game.crownShown)
+    }
+    private var crownLeft: Bool {
+        #if os(watchOS)
+        WKInterfaceDevice.current().crownOrientation == .left
+        #else
+        false
+        #endif
+    }
+    private func corner<V: View>(_ v: V, _ a: Alignment, _ pad: CGFloat) -> some View { v.padding(pad).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: a) }
+    @ViewBuilder private func top(_ h: ArenaHUD, _ l: LessonHUD?, _ w: CGFloat) -> some View {
+        if l != nil {
+            // o atingere în colț deschide pauza, unde tutorialul se poate sări
+            Text("Sari").font(.chunky(14)).foregroundStyle(.white.opacity(0.9)).padding(.horizontal, 9).frame(height: 26).background(ArtFrame(.stone))
+        } else {
+            HStack(spacing: 6) {
+                Symbol("pauza", 15).frame(width: 26, height: 26).background(ArtFrame(.stone)).accessibilityElement().accessibilityLabel("Pauză").accessibilityAddTraits(.isButton).accessibilityAction { game.pause() }
+                VStack(alignment: .leading, spacing: 3) {
+                    Meter(value: h.hp, accent: h.shield ? .sky : h.hp < 0.3 ? .blood : .leaf, height: 12)
+                    HStack(spacing: 3) { ForEach(0..<h.waves, id: \.self) { k in Rectangle().fill(k < h.wave ? Color.ember : .black.opacity(0.55)).frame(height: 4).overlay(Rectangle().stroke(.white.opacity(0.35), lineWidth: 0.5)) } }
+                }.frame(width: w * 0.34)
+            }
+        }
+    }
+    private func plate(_ t: String, _ w: CGFloat) -> some View { Text(t).font(.chunky(15)).foregroundStyle(.white).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).padding(.horizontal, 10).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 10).fill(.black.opacity(0.72))).frame(width: w * 0.88).frame(maxWidth: .infinity) }
+    private func big(_ id: String, _ h: ArenaHUD) -> some View {
+        Button { game.useRelic() } label: { RelicBadge(id: id, hud: h, size: 66, call: false, face: true).frame(width: 72, height: 72).contentShape(Circle()) }.buttonStyle(.plain).accessibilityLabel("Relicva")
+    }
+}
+
+/// Relicva aleasă: iconița și inelul de încărcare. Pe ceas e și controlul pornit de atingerea dublă a degetelor; atingerea pe ecran merge oriunde.
+struct RelicBadge: View {
+    @EnvironmentObject var game: WatchGame
+    let id: String, hud: ArenaHUD, size: CGFloat
+    var call = false, face = false
+    var body: some View {
+        if face { image } else {
+            let b = Button { game.useRelic() } label: { image }.buttonStyle(.plain).accessibilityLabel("Relicva")
+            #if os(watchOS)
+            if #available(watchOS 11.0, *) { b.clipShape(Circle()).handGestureShortcut(.primaryAction) } else { b }
+            #else
+            b
+            #endif
+        }
+    }
+    private var image: some View {
+        ZStack {
+            Circle().fill(.black.opacity(0.6)); Circle().stroke(Color.ink, lineWidth: 5)
+            Circle().trim(from: 0, to: hud.cooldown > 0.01 ? 1 - hud.cooldown : 1).stroke(hud.ready ? Color.gold : .white.opacity(0.45), style: .init(lineWidth: size > 50 ? 4 : 2.5)).rotationEffect(.degrees(-90)).padding(1.5)
+            Image(uiImage: IconCache.relic(id)).resizable().scaledToFit().padding(size * 0.14).saturation(hud.ready ? 1 : 0.25).opacity(hud.ready ? 1 : 0.6)
+        }.frame(width: size, height: size).bump(hud.ready, 1.3).scaleEffect(call ? 1.25 : 1, anchor: .bottomLeading)
+    }
+}
+/// Relicva aleasă cu coroana, arătată o clipă lângă ea.
+private struct CrownPick: View {
+    let id: String
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(GameData.shared.relic(id)?.name ?? "").font(.chunky(13)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.8).frame(maxWidth: 82, alignment: .trailing)
+            Image(uiImage: IconCache.relic(id)).resizable().scaledToFit().frame(width: 42, height: 42)
+        }.padding(5).background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.75))).padding(3).transition(.opacity)
+    }
+}
+/// O lecție: textul scurt sus, mâna jos, bifa la reușită.
+struct LessonCard: View {
+    let lesson: LessonHUD
+    var frozen = false
+    private var hand: HandMove? { switch lesson.step { case .move: .drag; case .strike: .lift; case .roll: .flick; case .relic: .tap; case .fight, .done: nil } }
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                if lesson.won {
+                    Symbol("bifa", 72).shadow(color: .black, radius: 4).position(x: g.size.width / 2, y: g.size.height * 0.4).transition(.scale(scale: 0.4).combined(with: .opacity))
+                } else if !lesson.resting, !lesson.step.text.isEmpty {
+                    Text(lesson.step.text).font(.chunky(18)).foregroundStyle(.white).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75).padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.72))).frame(width: g.size.width * 0.9).position(x: g.size.width / 2, y: g.size.height * 0.235)
+                    if lesson.hand, let hand { HandHint(move: hand, slow: lesson.slow, frozen: frozen).position(x: g.size.width / 2, y: g.size.height * 0.76).transition(.opacity) }
+                }
+                HStack(spacing: 5) { ForEach(0..<5, id: \.self) { k in Rectangle().fill(k < lesson.step.rawValue || lesson.won && k == lesson.step.rawValue ? Color.ember : .black.opacity(0.6)).frame(width: 7, height: 7).overlay(Rectangle().stroke(Color.gold, lineWidth: 1)).rotationEffect(.degrees(45)) } }.position(x: g.size.width / 2, y: g.size.height - 12)
+            }
+        }.animation(.spring(duration: 0.3), value: lesson).accessibilityElement(children: .combine)
+    }
+}
+/// Pauza: aceleași două butoane mari și în luptă, și în tutorial.
+struct PauseCard: View {
+    @EnvironmentObject var game: WatchGame
+    let lesson: Bool
+    var body: some View {
+        VStack(spacing: 8) {
+            CarvedTitle("Pauză", 24)
+            Button { game.resume() } label: { Text("Continuă").font(.chunky(18)).frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
+            Button { game.abandon() } label: { Text(lesson ? "Sari peste tutorial" : "Ieși cu prada").font(.chunky(16)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 46) }.buttonStyle(WatchButton())
+        }.foregroundStyle(.white).padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.78))
+    }
+}

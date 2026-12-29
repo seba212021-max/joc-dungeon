@@ -1,0 +1,3 @@
+{ "deadZone": 8, "radius": 34, "quickTime": 0.28, "flickDistance": 14, "tapTime": 0.4, "tapDrift": 12,
+  "window": 0.09, "jerkDistance": 48, "calmDistance": 18, "liftDistance": 24, "jerkRest": 0.35,
+  "rollBuffer": 0.45, "relicBuffer": 0.6, "sensitivity": [0.75, 1.0, 1.35], "help": 1.5 }

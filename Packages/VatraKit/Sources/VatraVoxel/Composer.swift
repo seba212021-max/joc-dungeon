@@ -117,7 +117,7 @@ public final class SceneComposer {
             case .shockwave(let p, let rad, let el): ringMark(p, elementColor(el), Float(rad), dur: 0.4); if el == .physical { impact(el, p, Float(rad) * 0.8, strong: true) }; burst(w3(p, 0.15), theme.floor, 10, speed: Float(rad) * 1.6, size: 0.09, life: 0.5, up: 2.2, e: 0)
             case .roll(let p): burst(w3(p, 0.1), theme.floor * 1.1, 9, speed: 1.6, size: 0.1, life: 0.45, up: 1.2, e: 0, gravity: 3)
             case .potion: healing(s.hero.pos, 1.1); for _ in 0..<14 { mote(w3(s.hero.pos, 0.2) + F3(r(-0.4, 0.4), 0, r(-0.4, 0.4)), F3(1, 0.35, 0.45), size: 0.08, life: 1, up: 1.7) }
-            case .noArrows, .notReady, .warn, .telegraph, .interact, .tutorial, .heroDied, .missionComplete, .missionFailed: break
+            case .perfect, .lesson, .lessonWin, .lessonHint, .noArrows, .notReady, .warn, .telegraph, .interact, .tutorial, .heroDied, .missionComplete, .missionFailed: break
             case .relic(let id, let p, let rad): relicFX(id, p, Float(rad), s)
             case .pickup(let k, let p): let c: F3 = switch k { case .coin: F3(1, 0.8, 0.25); case .item(let i): rarityColor(i.rarity); case .heart: F3(1, 0.3, 0.4); case .relic: F3(0.4, 1, 0.9); default: F3(0.8, 0.9, 1) }; burst(w3(p, 0.6), c, 6, speed: 1.4, size: 0.06, life: 0.4, up: 1.8, e: 1, gravity: 2)
             case .chestOpened(let p, let rar): chestMoment(p, rar)

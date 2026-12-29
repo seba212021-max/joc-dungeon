@@ -42,6 +42,8 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     @Published private(set) var banner: (title: String, subtitle: String)?
     @Published private(set) var result: MissionResult?
     @Published private(set) var loading: (title: String, subtitle: String, tip: String, zone: String?) = ("", "", "", nil)
+    /// Ceasul de probă: aplicația de ceas, cu o copie a progresului.
+    @Published private(set) var lab: WatchGame?
     @Published var rendererError: String?
     @Published private(set) var hasSnapshot = false
     private var reborn = false, called = false
@@ -80,7 +82,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         for n in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
             NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.sleep() } }
         }
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.sound.start(); self?.updateMusic() } }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { guard let self else { return }; if let l = self.lab { l.wake() } else { self.sound.start(); self.updateMusic() } } }
         sound.start(); updateMusic()
     }
 
@@ -93,8 +95,9 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
     // MARK: Cadru
     var paused: Bool { screen != .playing || (panel != nil && sim.mode != .camp) }
     func tick(_ real: Double) {
-        let playing = screen == .playing && panel == nil
+        let playing = screen == .playing && panel == nil && lab == nil
         controls?.show(playing)
+        if lab != nil { held = Input(); if dirty { saveT -= real; if saveT <= 0 { flush() } }; return }
         if UIApplication.shared.isIdleTimerDisabled != (playing && !frozen) { UIApplication.shared.isIdleTimerDisabled = playing && !frozen }
         let dt = min(real, 1.0 / 20)
         if composer.showcase != nil { composer.updateShowcase(dt) }
@@ -203,7 +206,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
             }
         case .tutorial: h.tutorial = s.tutorial.text
         case .camp: if s.dummyTime > 0.5 { h.dps = Int(s.dummyDamage / max(1, s.dummyTime)) }
-        case .arena: break
+        case .arena, .lesson: break
         }
         if let n = s.nearby { h.prompt = switch n.kind { case .blacksmith: "Fierar"; case .merchant: "Negustor"; case .map: "Hartă"; case .hearth: "Vatra"; case .stela: "Citește"; case .exit: s.mission.kind == .adancul ? "Coboară la etajul \(s.mission.floor + 1)" : "Ieși la suprafață"; default: nil } }
         controls?.prompt = h.prompt
@@ -223,6 +226,12 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         sound.play(.tap); haptics.tap()
         if save.tutorialDone { enterCamp() } else { startTutorial() }
     }
+    func openWatchLab(fresh: Bool = false, demo: String? = nil) {
+        lab?.shutDown()
+        if fresh { UserDefaults(suiteName: WatchGame.labStore)?.removePersistentDomain(forName: WatchGame.labStore) }
+        sound.stop(); lab = WatchGame(sandbox: save, demo: demo); UIApplication.shared.isIdleTimerDisabled = true
+    }
+    func closeWatchLab() { lab?.shutDown(); lab = nil; UIApplication.shared.isIdleTimerDisabled = false; sound.start(); updateMusic() }
     func startTutorial() { go(.tutorial, MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 7), "Primii pași", "Mai puțin de un minut") }
     func skipTutorial() { panel = nil; edit { $0.tutorialDone = true }; enterCamp() }
     func startMission(_ m: MissionConfig) {
@@ -365,6 +374,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         } else if let w = written { link.push(w) } // confirmare repetată pentru evenimente deja aplicate
     }
     private func sleep() {
+        lab?.sleep()
         if screen == .playing && sim.mode != .camp && panel == nil && demo == nil { panel = .pause }
         let app = UIApplication.shared, task = app.beginBackgroundTask()
         flush(); disk.sync {}; sound.stop()
@@ -395,6 +405,7 @@ struct MissionResult { var victory: Bool, mission: MissionConfig, xp: Int, coins
         case "adanc": demoMap = .adancul; panel = .map
         case "rezultat-adanc": result = MissionResult(victory: false, mission: MissionConfig.depth(24, seed: 1), xp: 2140, coins: 960, items: Array(save.inventory.suffix(6)), relics: [], kills: 171, time: 1310, levels: 2, floor: 23, record: true); screen = .result
         case "setari": panel = .settings
+        case let n where n.hasPrefix("ceas-"): openWatchLab(demo: String(n.dropFirst(5)))
         case "codex", "codex-secrete": panel = .codex
         case "stela": if let p = s.props.first(where: { $0.kind == .stela && $0.tag < 100 }) { read(p) }
         case "arbore": panel = .tree

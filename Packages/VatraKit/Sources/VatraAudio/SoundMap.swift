@@ -41,7 +41,9 @@ public enum SoundMap {
         case .missionComplete: (.victory, 1, nil)
         case .missionFailed: (.defeat, 1, nil)
         case .wave: (.wave, 1, nil)
-        case .tutorial: (.rune, 0.6, nil)
+        case .tutorial, .lessonWin: (.rune, 0.8, nil)
+        case .perfect: (.relicHoly, 0.8, nil)
+        case .lesson, .lessonHint: nil
         case .tide(let up): (up ? SFX.relicIce : SFX.relicWind, 0.5, nil)
         case .pulse(let p): (.shock, 1, p)
         case .trap(let p): (.block, 0.5, p)

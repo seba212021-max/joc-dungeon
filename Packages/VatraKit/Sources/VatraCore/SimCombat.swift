@@ -85,7 +85,7 @@ extension GameSim {
         reward(.xp(Int((x.def.xp * share * em * diff.xp * (1 + data.threat.xpPerThreat * th) * tuning.xp * extra.xp * (1 + (stats.all[.xp] ?? 0))).rounded(.up))))
         gainEssence(x.def.essence * share * em)
         let coins = x.def.coins * share * em * diff.coins * (1 + data.threat.coinsPerThreat * th) * tuning.coins * extra.coins * (1 + (stats.all[.coins] ?? 0))
-        if mode != .tutorial, coins >= 1 { dropCoins(x.pos, coins) }
+        if mode != .tutorial, mode != .lesson, coins >= 1 { dropCoins(x.pos, coins) }
         if let v = stats.meleeFX[.explode] { let r = data.rules.combat.explodeRadius; emit(.explosion(pos: x.pos, radius: r, element: .fire)); for k in enemies.indices where k != e && enemies[k].targetable && enemies[k].pos.distance(x.pos) < r + enemies[k].radius { hurt(k, stats.meleeDamage * v, .relic, element: .fire, knock: (enemies[k].pos - x.pos).normalized * 2) } }
         for n in x.natures { guard let b = n.blast else { continue }; telegraph(.circle(b), at: x.pos, windup: 0.9 * tuning.windup, damage: x.damage, owner: nil, element: .fire) }
         if x.def.behavior == .splitter && !x.mini {
@@ -144,6 +144,7 @@ extension GameSim {
     }
     func gainEssence(_ v: Double) { hero.essence = min(data.progression.hero.essenceMax, hero.essence + v * (1 + (stats.all[.essence] ?? 0))) }
     func reward(_ r: Reward) {
+        if mode == .lesson { return } // în tutorialul de pe ceas nu se câștigă și nu se pierde nimic
         switch r {
         case .xp(let v): if v <= 0 { return }; earned.xp += v
         case .coins(let v): earned.coins += v
@@ -181,7 +182,7 @@ extension GameSim {
             if case .arrows = pickups[i].kind { wanted = wanted && hero.arrows < stats.maxArrows }
             if case .heart = pickups[i].kind { wanted = wanted && hero.hp < stats.maxHP }
             // la final de misiune totul vine la erou, ca să nu se piardă nimic
-            let reach = outcomePending ? 40.0 : isLoot ? 1.1 : 2.6
+            let reach = outcomePending ? 40.0 : max(tuning.lootReach, isLoot ? 1.1 : 2.6)
             if wanted && dist < reach { pickups[i].magnet = true }
             if pickups[i].magnet && wanted {
                 pickups[i].pos += d.normalized * min(dist, 13 * dt)
@@ -219,6 +220,7 @@ extension GameSim {
         hero.relicCD[k] = cd; hero.relicMax[k] = cd; hero.essence -= r.essence
         emit(.relic(id: r.id, pos: hero.pos, radius: r.radius))
         if tutorial == .relic { tutorialT = 1 }
+        if lesson?.step == .relic { lesson!.used = true; lesson!.t = 0 }
         cast(r, 1, slot: k)
     }
     /// Efectul unei relicve. `boost` = puterea în plus dată de Zarurile de Os.

@@ -104,8 +104,8 @@ final class DepthTests: XCTestCase {
         let lock = NSLock(); nonisolated(unsafe) var bossWins = 0
         let bad = parallel(110) { k in
             let deep = k >= 50, m = deep ? MissionConfig.depth(k - 49, seed: UInt64(k)) : MissionConfig(zone: self.d.zones[k % 10].id, difficulty: self.d.difficulties[k / 10].id, threat: 2, seed: UInt64(k), kind: .drum)
-            let s = GameSim(mode: .arena, mission: m, loadout: BotRun.gear(power: m.power() + 3, seed: UInt64(k)), tuning: .watch()); var b = Bot(seed: UInt64(k), skill: 0.6), most = 0
-            while s.outcome == .running, s.time < 420 { var i = b.input(s, 1.0 / 30); i.attack = false; i.shoot = false; s.step(1.0 / 30, i); most = max(most, s.enemies.filter(\.alive).count); s.events.removeAll() }
+            let s = GameSim(mode: .arena, mission: m, loadout: BotRun.gear(power: m.power() + 3, seed: UInt64(k)), tuning: .watch()); var b = ThumbBot(seed: UInt64(k), skill: 0.75), most = 0
+            while s.outcome == .running, s.time < 420 { s.step(1.0 / 60, b.input(s, 1.0 / 60)); most = max(most, s.enemies.filter(\.alive).count); s.events.removeAll() }
             if most > self.d.watch.maxEnemies { return "\(m): \(most) dușmani" }
             if s.outcome == .running { return "\(m): nu se termină" }
             if m.isBossFloor, s.outcome == .victory { lock.lock(); bossWins += 1; lock.unlock() }

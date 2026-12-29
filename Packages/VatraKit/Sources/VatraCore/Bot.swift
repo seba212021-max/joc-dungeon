@@ -8,15 +8,21 @@ public struct Bot {
     var dodged: Set<Int> = [], seen: Set<Int> = [], missed: Set<Int> = []
     /// Dacă bate pasul pe loc (două dorințe opuse), o vreme merge drept la obiectiv.
     var anchor = Vec2.zero, anchorT = 0.0, commit = 0.0
-    public init(seed: UInt64 = 1, skill: Double = 0.75) { rng = SeededRNG(seed: seed); self.skill = skill }
+    /// Cât îi trebuie până observă un pericol nou; se ferește de unul chiar acum?
+    public var reaction = 0.0
+    public private(set) var fleeing = false
+    var noticed: [Int: Double] = [:]
+    public init(seed: UInt64 = 1, skill: Double = 0.75, reaction: Double = 0) { rng = SeededRNG(seed: seed); self.skill = skill; self.reaction = reaction }
+    private mutating func sees(_ id: Int, _ now: Double) -> Bool { if reaction <= 0 { return true }; if let t = noticed[id] { return now - t >= reaction }; noticed[id] = now; return false }
 
     public mutating func input(_ s: GameSim, _ dt: Double) -> Input {
-        var i = Input()
+        var i = Input(); fleeing = false
         guard s.hero.alive else { return i }
         let h = s.hero
         if h.hp < s.stats.maxHP * 0.45 { i.potion = h.potionCD <= 0 }
         // 1. pericol
-        let threats = s.telegraphs.filter { !$0.harmless && $0.contains(h.pos, radius: 0.5) }
+        var fresh = Set<Int>(); if reaction > 0 { for t in s.telegraphs where sees(t.id, s.time) { fresh.insert(t.id) }; for p in s.projectiles where p.hostile && sees(p.id, s.time) { fresh.insert(p.id) } }
+        let threats = s.telegraphs.filter { !$0.harmless && $0.contains(h.pos, radius: 0.5) && (reaction <= 0 || fresh.contains($0.id)) }
         for t in threats where t.duration - t.t < 0.45 && !dodged.contains(t.id) {
             dodged.insert(t.id)
             if rng.chance(skill) { i.roll = h.rollCD <= 0 }
@@ -30,7 +36,7 @@ public struct Bot {
             }
         }
         for z in s.zones where z.hostile && z.pos.distance(h.pos) < z.radius + 0.3 { escape += (h.pos - z.pos).normalized }
-        for p in s.projectiles where p.hostile && p.pos.distance(h.pos) < 2.2 && p.vel.dot(h.pos - p.pos) > 0 && !missed.contains(p.id) {
+        for p in s.projectiles where p.hostile && p.pos.distance(h.pos) < 2.2 && p.vel.dot(h.pos - p.pos) > 0 && !missed.contains(p.id) && (reaction <= 0 || fresh.contains(p.id)) {
             if !seen.contains(p.id) { seen.insert(p.id); if !rng.chance(0.1 + 0.8 * skill) { missed.insert(p.id); continue } }
             let u = p.vel.normalized.perpendicular; escape += u * ((h.pos - p.pos).dot(u) >= 0 ? 0.7 : -0.7); if p.pos.distance(h.pos) < 0.9 && rng.chance(skill * 0.15) { i.roll = true } }
         for b in s.beams { let d = h.pos - b.pos, rel = angleDelta(b.angle, d.angle); if rel * b.rate > -0.2 && abs(rel) < 0.9 { escape += Vec2.fromAngle(b.angle + (b.rate > 0 ? 1.4 : -1.4)) } }
@@ -61,6 +67,7 @@ public struct Bot {
                 if i.shoot && foes.count > 2 && d < 4 { i.move = -(e.pos - h.pos).normalized }
             }
         } else if let g = objective(s) { i.move = route(s, g) }
+        fleeing = escape.length > 0.1
         if escape.length > 0.1 {
             var e = escape.normalized
             if !s.dungeon.walkable(h.pos + e * 0.8) { let l = e.perpendicular; e = s.dungeon.walkable(h.pos + l * 0.8) ? l : -l }

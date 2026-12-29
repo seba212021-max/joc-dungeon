@@ -7,11 +7,36 @@ extension GameSim {
         var i = i
         i.attack = false; i.shoot = false
         if hero.hp < stats.maxHP * data.watch.autoPotion && hero.potionCD <= 0 { i.potion = true } // un singur buton: poțiunea se bea singură
-        guard let t = aimTarget(nil, range: 9, cone: 9) else { return i }
-        let d = enemies[t].pos.distance(hero.pos) - enemies[t].radius
-        if d < (loadout.melee.definition(data).range ?? 1.7) { i.attack = true }
-        else if d > data.watch.autoShootMin && hero.arrows > 0 && i.move.length < 0.95 { i.shoot = true }
+        // cât ții degetul și mergi, eroul nu lovește: ori te miști, ori ataci
+        guard i.move.length < 0.05, i.moveTarget == nil, !i.roll, hero.alive, strikesAlone, let t = autoTarget(9) else { return i }
+        let to = enemies[t].pos - hero.pos, d = to.length - enemies[t].radius
+        if d < (loadout.melee.definition(data).range ?? 1.7) * 0.95 {
+            if !hero.swinging { hero.facing = to.angle }
+            i.attack = true
+        } else if d < tuning.stepIn, dungeon.bodyClear(hero.pos, enemies[t].pos, radius: 0.34), !dangerous(hero.pos + to.normalized * 0.7) {
+            i.move = to.normalized // pasul care lipsește până la țintă
+        } else if hero.arrows > 0 {
+            if hero.shootCD <= 0 { hero.facing = to.angle }
+            i.shoot = true
+        }
         return i
+    }
+    /// Ținta potrivită: aproape, rănită, sau cea care îi ajută pe ceilalți; nu sare de la una la alta.
+    func autoTarget(_ range: Double) -> Int? {
+        let w = data.watch; var best: Int?, score = Double.infinity
+        for e in enemies.indices where enemies[e].targetable && enemies[e].invulnerable <= 0 && enemies[e].state != .asleep {
+            let x = enemies[e], l = x.pos.distance(hero.pos) - x.radius
+            guard l < range, dungeon.clear(hero.pos, x.pos, shots: true) else { continue }
+            var s = l - w.aimHurt * (1 - x.hp / x.maxHP)
+            switch x.def.behavior { case .shaman, .summoner, .cocoon, .warder: s -= w.aimHelper; default: break }
+            if x.id == focusID { s -= w.aimKeep }
+            if s < score { score = s; best = e }
+        }
+        focusID = best.map { enemies[$0].id }; return best
+    }
+    /// E anunțată o lovitură în locul acesta?
+    func dangerous(_ p: Vec2) -> Bool {
+        telegraphs.contains { !$0.harmless && !$0.peaceful && !$0.hitsEnemies && $0.contains(p, radius: 0.35) } || zones.contains { $0.hostile && $0.pos.distance(p) < $0.radius + 0.2 }
     }
     public var arenaProgress: Double { min(1, Double(wave) / Double(max(1, data.watch.waves.count))) }
     public var arenaTimeLeft: Double { max(0, data.watch.maxDuration - time) }

@@ -161,10 +161,9 @@ final class SimTests: XCTestCase {
         let bad = parallel(40) { k in
             let m = MissionConfig(zone: self.d.zones[k % 10].id, difficulty: "scanteie", threat: k % 6 + 1, seed: UInt64(k))
             let s = GameSim(mode: .arena, mission: m, loadout: BotRun.gear(power: m.power(), seed: UInt64(k)), tuning: .watch())
-            var b = Bot(seed: UInt64(k), skill: 0.4), most = 0
+            var b = ThumbBot(seed: UInt64(k), skill: 0.6), most = 0 // un singur deget; atacul e automat
             while s.outcome == .running && s.time < 300 {
-                var i = b.input(s, 1.0 / 30); i.attack = false; i.shoot = false // pe ceas atacul e automat
-                s.step(1.0 / 30, i); most = max(most, s.enemies.filter { $0.alive }.count); s.events.removeAll()
+                s.step(1.0 / 60, b.input(s, 1.0 / 60)); most = max(most, s.enemies.filter { $0.alive }.count); s.events.removeAll()
             }
             if most > self.d.watch.maxEnemies { return "\(k): \(most) inamici" }
             if s.outcome == .running || s.time > self.d.watch.maxDuration + 3 { return "\(k): durată \(s.time)" }

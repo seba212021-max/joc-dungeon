@@ -17,17 +17,20 @@ public struct Input: Sendable {
 public struct SimTuning: Sendable {
     public var enemySpeed = 1.0, enemyDamage = 1.0, windup = 1.0, enemyCooldown = 1.0, projectileSpeed = 1.0, enemyHP = 1.0, heroSpeed = 1.0
     public var auto = false, xp = 1.0, coins = 1.0, hapticLead = 0.25
+    /// Doar pe ceas: câți dușmani pregătesc deodată un atac (0 = oricâți), de unde vine prada, cât pășește singur eroul spre țintă, fereastra rostogolirii perfecte.
+    public var maxWindups = 0, lootReach = 0.0, stepIn = 0.0, perfectWindow = 0.0
     public init() {}
     public static func watch(_ w: WatchDef = GameData.shared.watch) -> SimTuning {
         var t = SimTuning()
         t.enemySpeed = w.enemySpeed; t.enemyDamage = w.enemyDamage; t.windup = w.windup; t.enemyCooldown = w.enemyCooldown
         t.projectileSpeed = w.projectileSpeed; t.enemyHP = w.enemyHP; t.heroSpeed = w.heroSpeed
         t.auto = true; t.xp = w.xp; t.coins = w.coins; t.hapticLead = w.hapticLead
+        t.maxWindups = w.maxWindups; t.lootReach = w.lootReach; t.stepIn = w.stepIn; t.perfectWindow = w.perfectWindow
         return t
     }
 }
 
-public enum SimMode: Sendable, Equatable { case mission, camp, tutorial, arena }
+public enum SimMode: Sendable, Equatable { case mission, camp, tutorial, arena, lesson }
 public enum HitSource: Sendable { case melee, ranged, relic, dot }
 public enum Element: String, Codable, Sendable { case physical, fire, poison, frost, lightning, light, shadow }
 
@@ -60,6 +63,7 @@ public enum SimEvent: Sendable {
     case interact(ObjectKind), wave(Int), tutorial(TutorialStep)
     case tide(rising: Bool), pulse(pos: Vec2), trap(pos: Vec2), hatch(pos: Vec2), shielded(pos: Vec2)
     case secret(id: String, pos: Vec2), stone(pos: Vec2, ok: Bool)
+    case perfect(pos: Vec2), lesson(LessonStep), lessonWin(LessonStep, pos: Vec2), lessonHint(LessonStep)
     case allyHit(pos: Vec2, amount: Double), allyDied(pos: Vec2), goal(Int, Int), nextBoss(Double)
 }
 

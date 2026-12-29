@@ -3,15 +3,14 @@ import VatraCore
 
 /// Proba automată din CI pentru ceas: arene jucate singure și legătura cu telefonul. Pornește doar cu `-auto <nume>` și scrie în `proba.txt`.
 @MainActor final class WatchAuto {
-    static let speed = 8
     private unowned let game: WatchGame
-    private var bot = Bot(seed: 3, skill: 0.85)
+    private var bot = ThumbBot(seed: 3, skill: 0.85)
     private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("proba.txt")
     init(_ g: WatchGame) { game = g }
     static func start(_ name: String, _ g: WatchGame) -> WatchAuto? {
         guard ["tur", "legatura", "offline"].contains(name) else { return nil }
         try? Data().write(to: file)
-        let a = WatchAuto(g)
+        let a = WatchAuto(g); g.driver = { [weak a] s, dt in MainActor.assumeIsolated { a?.bot.input(s, dt) ?? Input() } }
         Task { @MainActor in
             await a.wait(2); a.state("pornire")
             if name != "tur" { Task { @MainActor in var last = ""; while true { let l = g.link.status; if l != last { last = l; a.log("sesiune: \(l)") }; await a.wait(3) } } }
@@ -21,7 +20,6 @@ import VatraCore
         }
         return a
     }
-    func input(_ s: GameSim, _ dt: Double) -> Input { bot.input(s, dt) }
     private func log(_ t: String) {
         NSLog("VATRA proba: %@", t)
         guard let h = try? FileHandle(forWritingTo: Self.file) else { return }
@@ -44,11 +42,22 @@ import VatraCore
     }
     /// Toate zonele de pe ceas, câteva etaje din Adânc, echipare și cufăr.
     private func tour() async {
+        await lessons(); log("margini \(game.insets)")
         game.useForTest(DemoSave.make("renastere")); state("salvare avansată"); var lost = 0
         for z in game.openZones { game.zone = z; game.chosen = "scanteie"; game.threat = 1; if await !arena() { lost += 1 } }
         game.deep = true; if await !arena(floors: 6) { lost += 1 }; game.deep = false
         if lost > 5 { log("EROARE \(lost) arene pierdute") }
         shop(); state("după arene")
+    }
+    /// Tutorialul: întrerupt la mijloc, reluat de la aceeași lecție, dus până la capăt; apoi sărit.
+    private func lessons() async {
+        let before = game.view.digest; game.startLesson()
+        guard await until(120, { self.game.screen == .arena }) else { log("EROARE tutorialul nu a pornit"); return }
+        if await !until(120, { self.game.coach.step == .roll }) { log("EROARE tutorialul s-a oprit la \(game.coach.step)") }
+        game.startLesson(game.coach.step); if await until(120, { self.game.scene?.sim.lesson?.step == .roll }) { log("tutorial reluat de la lecția 3") } else { log("EROARE tutorialul nu a reluat lecția 3") }
+        if await until(200, { self.game.coach.learned && self.game.screen == .menu }) { log("tutorial terminat") } else { log("EROARE tutorial neterminat: \(game.coach.step)") }
+        game.startLesson(); _ = await until(60) { self.game.screen == .arena }; game.pause(); game.abandon()
+        if game.screen != .menu || game.view.digest != before { log("EROARE după sărirea tutorialului progresul s-a schimbat") }
     }
     private func shop() {
         let c = game.view.coins, n = game.view.inventory.count

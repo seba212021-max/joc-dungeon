@@ -11,6 +11,9 @@ public final class GameSim {
     public internal(set) var time = 0.0, lives: Int, kills = 0, outcome = Outcome.running, hearthsLit = 0
     public internal(set) var bossID: Int?, bossActive = false, nearby: Prop?, hearthGuarded = false
     public internal(set) var tutorial = TutorialStep.move, wave = 0
+    /// Tutorialul de pe ceas.
+    public internal(set) var lesson: Lesson?
+    var focusID: Int?
     public internal(set) var rewards: [Reward] = [], earned = (xp: 0, coins: 0, items: [Item](), relics: [String]())
     public var events: [SimEvent] = []
     public var ownedRelics: Set<String> = [], knownCombos: Set<String> = [], knownSecrets: Set<String> = []
@@ -35,7 +38,7 @@ public final class GameSim {
     let growth: Double // scara inamicilor la puterea misiunii
     let diff: DifficultyDef
 
-    public init(mode: SimMode, mission: MissionConfig, loadout: Loadout, tuning: SimTuning = SimTuning(), campChest: Bool = false, dungeon: Dungeon? = nil, data: GameData = .shared) {
+    public init(mode: SimMode, mission: MissionConfig, loadout: Loadout, tuning: SimTuning = SimTuning(), campChest: Bool = false, dungeon: Dungeon? = nil, lesson: LessonStep = .move, data: GameData = .shared) {
         self.data = data; self.mode = mode; self.mission = mission; self.loadout = loadout; self.tuning = tuning
         stats = HeroStats(loadout, data); diff = data.difficulty(mission.difficulty)
         growth = Formula.powerScale(mission.power(data), data)
@@ -46,6 +49,7 @@ public final class GameSim {
         case .mission: self.dungeon = dungeon ?? Dungeon.generate(mission, data: data)
         case .camp: self.dungeon = Dungeon.fixed("tabara", zone: "tabara", data: data)
         case .tutorial: self.dungeon = Dungeon.fixed("tutorial", zone: "galerii", data: data)
+        case .lesson: self.dungeon = Dungeon.fixed("ceas-tutorial", zone: "galerii", data: data)
         case .arena: self.dungeon = Dungeon.fixed("arena\(1 + Int(mission.seed % 3))", zone: mission.zone, seed: mission.seed, data: data)
         }
         vents = self.dungeon.vents; hands = self.dungeon.hands
@@ -62,7 +66,7 @@ public final class GameSim {
             default: addProp(o)
             }
         }
-        setupMission()
+        if mode == .lesson { startLesson(lesson) } else { setupMission() }
     }
     /// Însemnat pentru vânătoare: mai rezistent și cu două firi.
     private func mark(_ k: Int) {
@@ -90,7 +94,7 @@ public final class GameSim {
         updateFlow(dt)
         if hero.alive { updateHero(dt, tuning.auto ? automatic(input) : input) } else { updateDead(dt) }
         // timpul încetinit atinge doar dușmanii și atacurile lor
-        let slow = hero.warpT > 0 ? dt * data.rules.combat.warp : dt
+        let slow = (hero.warpT > 0 ? dt * data.rules.combat.warp : dt) * lessonPace
         updateGuards()
         updateEnemies(slow)
         updateMechanic(slow); updatePulses(slow); updateTraps(slow); updateMission(dt)
@@ -106,6 +110,7 @@ public final class GameSim {
         switch mode {
         case .arena: updateArena(dt)
         case .tutorial: updateTutorial(dt)
+        case .lesson: updateLesson(dt)
         case .mission: if finishT > 0 { finishT -= dt }
         case .camp: break
         }
@@ -133,6 +138,7 @@ public final class GameSim {
                 hero.rollCD = stats.rollCooldown; hero.invulnerable = max(hero.invulnerable, h.rollInvulnerable); hero.swingT = -1; hero.dashHit = []
                 hero.facing = hero.rollDir.angle
                 emit(.roll(pos: hero.pos)); track.rolled = true
+                if justInTime() { perfect() }
                 if tutorial == .roll { tutorialT = 1 }
             } else { emit(.notReady) }
         }
@@ -276,8 +282,24 @@ public final class GameSim {
         emit(.shoot(pos: hero.pos, angle: a, hostile: false))
     }
 
+    /// Rostogolirea a pornit chiar înaintea loviturii?
+    private func justInTime() -> Bool {
+        let w = tuning.perfectWindow; guard w > 0 else { return false }
+        return telegraphs.contains { !$0.harmless && !$0.peaceful && !$0.hitsEnemies && $0.duration - $0.t < w && $0.contains(hero.pos, radius: 0.3) }
+            || projectiles.contains { p in let d = hero.pos - p.pos; return p.hostile && d.length < p.vel.length * w * 0.6 && p.vel.normalized.dot(d.normalized) > 0.92 }
+    }
+    /// Bonusul de pe ceas: dușmanii încetinesc o clipă, iar relicva se încarcă. Niciodată obligatoriu.
+    private func perfect() {
+        guard hero.warpCD <= 0 else { return }
+        let w = data.watch
+        hero.warpT = max(w.perfectSlow, stats.all[.timeWarp] ?? 0); hero.warpCD = hero.warpT + w.perfectRest
+        for k in 0..<3 { hero.relicCD[k] = max(0, hero.relicCD[k] - w.perfectCharge) }
+        gainEssence(w.perfectEssence)
+        emit(.perfect(pos: hero.pos))
+    }
     /// Rostogolire exact prin pericol: cu efectul potrivit, lumea încetinește.
     func nearMiss() {
+        if tuning.perfectWindow > 0, hero.alive, hero.rolling, hero.invulnerable > 0 { perfect(); return }
         if hero.alive, hero.rolling, hero.invulnerable > 0, hero.warpCD <= 0, let v = stats.all[.timeWarp] { hero.warpT = v; hero.warpCD = data.rules.combat.warpCooldown + v; emit(.warp(pos: hero.pos, time: v)) }
     }
     func damageHero(_ raw: Double, from: Vec2, source: Int? = nil) {
@@ -287,7 +309,7 @@ public final class GameSim {
         var dmg = Formula.mitigated(raw * tuning.enemyDamage, reduction: stats.reduction)
         if rules.contains(.sticla) { dmg *= data.rules.modes.glassTaken }
         dmg *= 1 + (stats.all[.taken] ?? 0)
-        if mode == .tutorial { dmg = min(dmg, max(0, hero.hp - stats.maxHP * data.rules.combat.tutorialMinHP)) }
+        if mode == .tutorial || mode == .lesson { dmg = min(dmg, max(0, hero.hp - stats.maxHP * data.rules.combat.tutorialMinHP)) }
         if hero.shield > 0 { let a = min(hero.shield, dmg); hero.shield -= a; dmg -= a; if dmg <= 0.01 { emit(.blocked(pos: hero.pos)); hero.invulnerable = 0.15; return } }
         hero.hp -= dmg; hero.lastHurt = 0; hero.hurtFlash = 1; track.untouched = false; hero.invulnerable = data.progression.hero.hurtInvulnerable
         emit(.heroHit(pos: hero.pos, amount: dmg))

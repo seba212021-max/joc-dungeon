@@ -12,9 +12,9 @@ final class ArenaArt: @unchecked Sendable {
     private var marks: [Mark: SKTexture] = [:]
     private let lock = NSLock(), loadout: Loadout
 
-    init(_ m: MissionConfig, _ l: Loadout, warm: Bool = true) {
+    init(_ m: MissionConfig, _ l: Loadout, mode: SimMode = .arena, warm: Bool = true) {
         loadout = l
-        let s = GameSim(mode: .arena, mission: m, loadout: l, tuning: .watch())
+        let s = GameSim(mode: mode, mission: m, loadout: l, tuning: .watch())
         let (b, c) = Sprites.arena(s.dungeon, pixelsPerUnit: Self.pixels)
         background = Self.texture(b); center = c
         size = CGSize(width: Double(b.width) / Double(Self.pixels) * Self.points, height: Double(b.height) / Double(Self.pixels) * Self.points)
@@ -23,10 +23,27 @@ final class ArenaArt: @unchecked Sendable {
         var keys: [Key] = []
         for d in 0..<8 {
             for p in [SpritePose.idle] + (0..<SpritePose.walkFrames).map({ .walk($0) }) + (0..<3).flatMap({ c in (0..<SpritePose.attackFrames).map { .attack(combo: c, frame: $0) } }) + (0..<4).map({ .roll($0) }) + [.shoot] { keys.append(Key(id: "", dir: d, pose: p)) }
-            for e in GameData.shared.zone(m.zone).enemies.keys { for p in [SpritePose.walk(0), .walk(1), .walk(2), .walk(3), .windup, .strike] { keys.append(Key(id: e, dir: d, pose: p)) } }
+            for e in mode == .lesson ? Array(Set(GameData.shared.lesson.waves.joined())) : Array(GameData.shared.zone(m.zone).enemies.keys) { for p in [SpritePose.walk(0), .walk(1), .walk(2), .walk(3), .windup, .strike] { keys.append(Key(id: e, dir: d, pose: p)) } }
         }
         DispatchQueue.concurrentPerform(iterations: keys.count) { _ = texture(keys[$0]) }
     }
+    /// Săgeata de la marginea ecranului, cu vârful spre dreapta.
+    static let arrow: SKTexture = {
+        var b = Bitmap(28, 28)
+        for y in 0..<28 { for x in 0..<28 {
+            let h = Double(abs(y * 2 - 27)) / 2, w = 26 - h * 1.75, i = (y * 28 + x) * 4 // triunghi cu miez alb și margine închisă
+            guard Double(x) >= 3, Double(x) <= w else { continue }
+            let edge = Double(x) < 6 || Double(x) > w - 3.5
+            for q in 0..<3 { b.data[i + q] = edge ? 20 : 255 }; b.data[i + 3] = 255
+        } }
+        return texture(b)
+    }()
+    /// Lumină moale, rotundă, pentru țintele tutorialului.
+    static let glow: SKTexture = {
+        var b = Bitmap(64, 64)
+        for y in 0..<64 { for x in 0..<64 { let d = hypot(Double(x) - 31.5, Double(y) - 31.5) / 32, a = max(0, 1 - d), i = (y * 64 + x) * 4; b.data[i] = 255; b.data[i + 1] = 214; b.data[i + 2] = 130; b.data[i + 3] = UInt8(a * a * 255) } }
+        return texture(b)
+    }()
     private static func texture(_ b: Bitmap) -> SKTexture {
         guard let c = b.cgImage else { return SKTexture() }
         let t = SKTexture(cgImage: c); t.filteringMode = .nearest; return t
@@ -61,13 +78,18 @@ private func color(_ f: F3, _ a: CGFloat = 1) -> SKColor { SKColor(red: CGFloat(
 final class ArenaScene: SKScene {
     let sim: GameSim, art: ArenaArt
     weak var game: WatchGame?
-    var asleep = false { didSet { isPaused = asleep; last = 0; stick = .zero } }
+    var asleep = false { didSet { isPaused = asleep; last = 0; if asleep { controls.stop(); finger = nil } } }
     var frozen = false
     /// Cine joacă în locul degetelor, în probele automate.
     var driver: ((GameSim, Double) -> Input)?
-    // comenzi venite din gesturi și din coroană
-    var stick = Vec2.zero, target: Vec2?, fire: Int??
-    private let world = SKNode(), eye = SKCameraNode(), marker = SKShapeNode()
+    /// Comenzile degetului, cu cele date prea devreme ținute în așteptare.
+    var controls = WatchControls()
+    /// Unde e degetul pe ecran; camera îl ocolește.
+    var finger: CGPoint?
+    private let world = SKNode(), eye = SKCameraNode()
+    private var lean = CGPoint.zero, arrows: [SKSpriteNode] = [], beacon: SKNode?
+    /// Cât mai e până la următoarea rostogolire, sub picioarele eroului.
+    private let breath = SKSpriteNode(color: SKColor(red: 1, green: 0.8, blue: 0.4, alpha: 0.9), size: CGSize(width: 20, height: 2.5))
     private var last = 0.0, walk = 0.0, hudT = 0.0, shake = 0.0, frames = 0
     private let hero = SKSpriteNode(), heroShadow = ArenaScene.shadow(0.42)
     private var bodies: [Int: (node: SKSpriteNode, shadow: SKNode, bar: SKSpriteNode, walk: Double)] = [:]
@@ -84,14 +106,14 @@ final class ArenaScene: SKScene {
         let bg = SKSpriteNode(texture: art.background, size: art.size); bg.position = at(art.center); bg.zPosition = -10; world.addChild(bg)
         hero.size = CGSize(width: Double(Sprites.heroSpan) * ArenaArt.points, height: Double(Sprites.heroSpan) * ArenaArt.points)
         world.addChild(heroShadow); world.addChild(hero)
-        marker.path = Self.ellipse(0.32); marker.strokeColor = SKColor(red: 1, green: 0.7, blue: 0.3, alpha: 0.9); marker.lineWidth = 1.5; marker.isHidden = true; marker.zPosition = 1; world.addChild(marker)
+        breath.anchorPoint = CGPoint(x: 0, y: 0.5); breath.zPosition = 90; breath.isHidden = true; world.addChild(breath)
+        for _ in 0..<5 { let a = SKSpriteNode(texture: ArenaArt.arrow, size: CGSize(width: 14, height: 14)); a.zPosition = 500; a.isHidden = true; a.colorBlendFactor = 1; eye.addChild(a); arrows.append(a) }
         eye.position = at(sim.hero.pos); draw(0)
     }
     required init?(coder: NSCoder) { fatalError() }
 
     // MARK: Proiecție
     private func at(_ p: Vec2, _ h: Double = 0) -> CGPoint { let q = Iso.project(p, h); return CGPoint(x: q.x * ArenaArt.points, y: q.y * ArenaArt.points) }
-    func ground(_ p: CGPoint, in s: CGSize) -> Vec2 { Iso.unproject((p.x - s.width / 2 + eye.position.x) / ArenaArt.points, (s.height / 2 - p.y + eye.position.y) / ArenaArt.points) }
     static func direction(_ dx: Double, _ dy: Double) -> Vec2 { let v = Iso.unproject(dx, -dy); return v.length > 0.001 ? v.normalized : .zero }
     private static func path(_ pts: [Vec2]) -> CGPath { let p = CGMutablePath(); for (k, v) in pts.enumerated() { let q = Iso.project(v), c = CGPoint(x: q.x * ArenaArt.points, y: q.y * ArenaArt.points); k == 0 ? p.move(to: c) : p.addLine(to: c) }; p.closeSubpath(); return p }
     private static func ellipse(_ r: Double) -> CGPath { path((0..<20).map { Vec2.fromAngle(Double($0) / 20 * 2 * .pi) * r }) }
@@ -107,15 +129,15 @@ final class ArenaScene: SKScene {
 
     // MARK: Cadru
     override func update(_ now: TimeInterval) {
-        if frozen { frames += 1; if frames < 4 { eye.position = hold(at(sim.hero.pos)); draw(0); MainActor.assumeIsolated { hud(1) } }; return }
+        if frozen { frames += 1; if frames < 4 { look(1); eye.position = aim(); draw(0); MainActor.assumeIsolated { hud(1) } }; return }
         guard !asleep else { return }
         let dt = last == 0 ? 1.0 / 30 : min(0.07, now - last); last = now
-        var i = Input()
-        i.move = stick
-        if stick.length < 0.05 { i.moveTarget = target; if let t = target, t.distance(sim.hero.pos) < 0.25 { target = nil } } else { target = nil }
-        if let f = fire { if let r = f { i.relic = r } else { i.roll = true }; fire = nil }
-        for k in 0..<2 { sim.step(dt / 2, i); if k == 0 { i.roll = false; i.relic = nil } }
-        if let driver { for _ in 0..<2 * WatchAuto.speed where sim.outcome == .running { sim.step(dt / 2, driver(sim, dt / 2)) } }
+        if let driver {
+            for _ in 0..<2 * WatchGame.testSpeed where sim.outcome == .running { sim.step(dt / 2, driver(sim, dt / 2)) }
+        } else {
+            controls.slot = MainActor.assumeIsolated { game?.slot }
+            for _ in 0..<2 { sim.step(dt / 2, controls.input(sim, dt / 2)) }
+        }
         let ev = sim.drainEvents()
         ev.forEach(effect)
         draw(dt)
@@ -124,13 +146,15 @@ final class ArenaScene: SKScene {
     @MainActor private func hud(_ dt: Double) {
         hudT -= dt; guard hudT <= 0, let g = game else { return }
         hudT = 0.1
-        let h = sim.hero, a = g.actions[min(g.actionIndex, g.actions.count - 1)]
+        let h = sim.hero
         var n = g.hud
-        n.hp = max(0, (h.hp / sim.stats.maxHP * 50).rounded() / 50); n.shield = h.shield > 0; n.wave = sim.wave; n.action = g.actionIndex
-        n.essence = (h.essence / sim.data.progression.hero.essenceMax * 20).rounded() / 20
-        if let k = a { n.cooldown = h.relicCD[k] / max(0.1, h.relicMax[k]); n.ready = sim.canUseRelic(k) } else { n.cooldown = h.rollCD / max(0.1, sim.stats.rollCooldown); n.ready = h.rollCD <= 0 }
+        n.hp = max(0, (h.hp / sim.stats.maxHP * 50).rounded() / 50); n.shield = h.shield > 0; n.wave = sim.wave
+        if let k = g.slot { n.cooldown = h.relicCD[k] / max(0.1, h.relicMax[k]); n.ready = sim.canUseRelic(k) && sim.allowsRelic }
         n.cooldown = (max(0, min(1, n.cooldown)) * 20).rounded() / 20
         if n != g.hud { g.hud = n }
+        guard let l = sim.lesson, g.lesson != nil else { return }
+        let d = sim.data.lesson, won = l.after && l.rest > 0.25, x = LessonHUD(step: won ? LessonStep(rawValue: l.step.rawValue - 1)! : l.step, hand: l.t < d.showFor && l.step != .fight && l.step != .done && !l.used, slow: l.helping(d), resting: l.rest > 0, won: won)
+        if x != g.lesson { g.lesson = x }
     }
     private func draw(_ dt: Double) {
         let h = sim.hero
@@ -215,11 +239,60 @@ final class ArenaScene: SKScene {
             beams[k].isHidden = false; beams[k].path = Self.shape(.rect(length: b.length, width: b.width), b.angle, 1); beams[k].position = at(b.pos)
         }
         for k in beams.indices where k >= sim.beams.count { beams[k].isHidden = true }
-        marker.isHidden = target == nil; if let g = target { marker.position = at(g) }
+        breath.isHidden = h.rollCD <= 0.05 || !h.alive
+        if !breath.isHidden { let p = at(h.pos, -0.35); breath.position = CGPoint(x: p.x - 10, y: p.y); breath.xScale = max(0.02, 1 - h.rollCD / max(0.1, sim.stats.rollCooldown)) }
+        beam(to: sim.lesson?.goal)
         // camera urmărește eroul
-        shake = max(0, shake - dt * 5)
-        let g = at(h.pos, 0.3), k = CGFloat(min(1, dt * 7)), j = CGFloat(shake) * 3
-        eye.position = hold(CGPoint(x: eye.position.x + (g.x - eye.position.x) * k + CGFloat.random(in: -1...1) * j, y: eye.position.y + (g.y - eye.position.y) * k + CGFloat.random(in: -1...1) * j))
+        shake = max(0, shake - dt * 5); look(min(1, dt * 3.5))
+        let g = aim(), k = CGFloat(min(1, dt * 7)), j = CGFloat(shake) * 3
+        eye.position = CGPoint(x: eye.position.x + (g.x - eye.position.x) * k + CGFloat.random(in: -1...1) * j, y: eye.position.y + (g.y - eye.position.y) * k + CGFloat.random(in: -1...1) * j)
+        point()
+    }
+
+    // MARK: Camera
+    /// Unde privește camera: eroul stă puțin mai sus de centru, iar cadrul se lasă spre pericol și departe de deget.
+    private func aim() -> CGPoint { let h = at(sim.hero.pos, 0.3); return hold(CGPoint(x: h.x + lean.x, y: h.y - size.height * 0.05 + lean.y)) }
+    private func look(_ k: Double) {
+        let h = at(sim.hero.pos, 0.3); var x = 0.0, y = 0.0, w = 0.0
+        for e in sim.enemies where e.alive && e.state != .asleep {
+            let p = at(e.pos), d = hypot(p.x - h.x, p.y - h.y), f = (e.state == .windup || e.state == .act ? 3.0 : 1.0) / (1 + d / 60)
+            x += (p.x - h.x) * f; y += (p.y - h.y) * f; w += f
+        }
+        if let g = sim.lesson?.goal { let p = at(g); x += p.x - h.x; y += p.y - h.y; w += 1 }
+        var to = w > 0 ? CGPoint(x: x / w * 0.34, y: y / w * 0.34) : .zero
+        let l = hypot(to.x, to.y), most = size.width * 0.16; if l > most { to.x *= most / l; to.y *= most / l }
+        // degetul din centru ar acoperi eroul: cadrul alunecă spre deget, deci eroul se îndepărtează de el
+        if let f = finger {
+            let hx = h.x + size.width / 2 - eye.position.x, hy = size.height / 2 - (h.y - eye.position.y), dx = f.x - hx, dy = f.y - hy, d = max(1, hypot(dx, dy)), near = max(0, 1 - d / (size.width * 0.5))
+            to.x += dx / d * near * size.width * 0.2; to.y -= dy / d * near * size.width * 0.2
+        }
+        lean.x += (to.x - lean.x) * k; lean.y += (to.y - lean.y) * k
+    }
+    /// Săgeți la margine pentru dușmanii și loviturile din afara ecranului.
+    private func point() {
+        var n = 0
+        func mark(_ p: CGPoint, _ c: SKColor, _ big: Bool) {
+            let dx = p.x - eye.position.x, dy = p.y - eye.position.y, w = size.width / 2, h = size.height / 2
+            guard n < arrows.count, abs(dx) > w - 4 || abs(dy) > h - 6 else { return }
+            // pe un oval, ca săgeata să nu ajungă sub colțurile rotunjite
+            let k = 1 / hypot(dx / (w - 10), dy / (h - 12)), a = arrows[n]; n += 1
+            a.isHidden = false; a.position = CGPoint(x: dx * k, y: dy * k); a.zRotation = atan2(dy, dx); a.color = c; a.setScale(big ? 1.35 : 0.9); a.alpha = big ? 1 : 0.7
+        }
+        for e in sim.enemies where e.alive && (e.state == .windup || e.state == .act) { mark(at(e.pos, 0.5), SKColor(red: 1, green: 0.3, blue: 0.2, alpha: 1), true) }
+        for p in sim.projectiles where p.hostile && p.vel.dot(sim.hero.pos - p.pos) > 0 { mark(at(p.pos, 0.6), SKColor(red: 1, green: 0.5, blue: 0.2, alpha: 1), true) }
+        for e in sim.enemies where e.alive && e.state != .windup && e.state != .act && e.state != .asleep { mark(at(e.pos, 0.5), SKColor(red: 0.85, green: 0.8, blue: 0.95, alpha: 1), false) }
+        if let g = sim.lesson?.goal { mark(at(g), SKColor(red: 1, green: 0.8, blue: 0.35, alpha: 1), true) }
+        for k in n..<arrows.count { arrows[k].isHidden = true }
+    }
+    /// Lumina spre care te cheamă prima lecție.
+    private func beam(to g: Vec2?) {
+        guard let g else { beacon?.isHidden = true; return }
+        if beacon == nil {
+            let n = SKNode(), f = SKSpriteNode(texture: ArenaArt.glow, size: CGSize(width: 58, height: 40)), c = SKSpriteNode(texture: ArenaArt.glow, size: CGSize(width: 26, height: 150))
+            c.position = CGPoint(x: 0, y: 36); f.blendMode = .add; c.blendMode = .add; n.addChild(f); n.addChild(c); n.zPosition = 4
+            n.run(.repeatForever(.sequence([.fadeAlpha(to: 0.6, duration: 0.55), .fadeAlpha(to: 1, duration: 0.55)]))); world.addChild(n); beacon = n
+        }
+        beacon!.isHidden = false; beacon!.position = at(g)
     }
 
     /// Camera nu iese din fundal: scena umple tot ecranul, până în colțuri.
@@ -284,6 +357,9 @@ final class ArenaScene: SKScene {
         case .relic(_, let p, let r): ring(p, max(1, r), SKColor(red: 0.85, green: 0.6, blue: 1, alpha: 1))
         case .lightning(let pts): line(pts, SKColor(red: 0.75, green: 0.85, blue: 1, alpha: 1))
         case .beam(let a, let b, let el): line([a, b], color(elementColor(el)))
+        case .perfect(let p): ring(p, 1.7, SKColor(red: 1, green: 0.85, blue: 0.4, alpha: 1)); ring(p, 0.9, .white); burst(p, SKColor(red: 1, green: 0.85, blue: 0.4, alpha: 1), 8, 34)
+        case .lessonWin(_, let p): ring(p, 2.4, SKColor(red: 1, green: 0.8, blue: 0.35, alpha: 1)); burst(p, SKColor(red: 1, green: 0.8, blue: 0.35, alpha: 1), 14, 46)
+        case .goal: ring(sim.hero.pos, 1.4, SKColor(red: 1, green: 0.8, blue: 0.35, alpha: 1))
         case .roll(let p): burst(p, SKColor(white: 0.75, alpha: 1), 4, 18, height: 0.1)
         case .potion: burst(sim.hero.pos, .green, 8)
         case .summon(let p), .blink(let p): ring(p, 0.8, .purple)

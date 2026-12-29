@@ -39,7 +39,7 @@ struct GameSurface: UIViewRepresentable {
             game.tick(max(0.001, dt)); game.auto?.frame()
             if game.auto?.quiet == true { view.preferredFramesPerSecond = 5 }
             if game.frozen { frames += 1; if frames == 20 { view.preferredFramesPerSecond = 1 } } // scenele pentru capturi stau pe loc
-            guard let renderer, view.drawableSize.height > 0 else { return }
+            guard let renderer, view.drawableSize.height > 0, game.lab == nil else { return } // sub ceasul de probă nu se desenează nimic
             let f = game.composer.frame(game.sim, aspect: Float(view.drawableSize.width / view.drawableSize.height))
             renderer.draw(f, composer: game.composer, in: view)
         }
@@ -52,7 +52,7 @@ struct RootView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             GameSurface(game: game).ignoresSafeArea()
-            content
+            if let w = game.lab { WatchLab(watch: w).id(ObjectIdentifier(w)) } else { content }
             if let e = game.rendererError { Text(e).font(.caption2.monospaced()).padding().background(.red).padding() }
         }
     }

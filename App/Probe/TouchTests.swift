@@ -45,4 +45,32 @@ import XCTest
         XCTAssert(app.buttons["Setări"].firstMatch.waitForExistence(timeout: 60), "nu s-a întors în tabără")
         tap("Setări"); tap("Închide"); snap("8-tabara")
     }
+
+    /// Ceasul de probă: tutorialul adevărat, dus până la capăt cu degetul, apoi o luptă, coroana și pauza.
+    func testWatchByTouch() {
+        app.launch()
+        tap("Setări", 60); tap("Testează versiunea de ceas")
+        let w = app.otherElements["ceas"].firstMatch; XCTAssert(w.waitForExistence(timeout: 30), "ceasul de probă nu s-a deschis")
+        func at(_ x: Double, _ y: Double) -> XCUICoordinate { w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        func pull(_ dx: Double, _ dy: Double, _ hold: Double) { let a = at(0.5, 0.6); a.press(forDuration: 0.12, thenDragTo: a.withOffset(CGVector(dx: dx * 40, dy: dy * 40)), withVelocity: .slow, thenHoldForDuration: hold) }
+        func flick() { let a = at(0.4, 0.6); a.press(forDuration: 0, thenDragTo: at(0.75, 0.55), withVelocity: .fast, thenHoldForDuration: 0) }
+        XCTAssert(text("Ține și trage").waitForExistence(timeout: 60), "tutorialul de ceas nu a pornit"); snap("ceas-1-mers")
+        // spre lumini: sunt la câțiva pași de mijlocul camerei, deci se încearcă pe rând direcțiile
+        let around = [(0.9, -0.5), (0.9, 0.5), (-0.9, -0.5), (-0.9, 0.5), (0.0, -1.0), (0.0, 1.0), (1.0, 0.0), (-1.0, 0.0)]
+        for k in 0..<48 where text("Ține și trage").exists { let d = around[k % 8]; pull(d.0, d.1, 0.7) }
+        XCTAssert(text("Ridică degetul").waitForExistence(timeout: 15), "tragerea nu duce eroul la lumini"); snap("ceas-2-atac")
+        for _ in 0..<12 where text("Ridică degetul").exists { pull(0.5, 0.2, 0.2); sleep(3) }
+        XCTAssert(text("Glisează").waitForExistence(timeout: 15), "eroul nu atacă singur"); snap("ceas-3-rostogolire")
+        for _ in 0..<20 where text("Glisează").exists { flick(); sleep(2) }
+        XCTAssert(text("Atinge ca să").waitForExistence(timeout: 15), "glisarea nu rostogolește"); snap("ceas-4-relicva")
+        for _ in 0..<10 where text("Atinge ca să").exists { at(0.6, 0.6).tap(); sleep(2) }
+        XCTAssertFalse(text("Atinge ca să").exists, "atingerea nu folosește relicva"); sleep(3); snap("ceas-5-lupta")
+        // lupta finală, apoi meniul se deschide singur
+        let fight = app.buttons["Luptă"].firstMatch
+        for k in 0..<30 where !fight.exists { if k % 3 == 2 { at(0.6, 0.6).tap() }; sleep(2) }
+        XCTAssert(fight.exists, "tutorialul de ceas nu s-a terminat"); snap("ceas-6-meniu"); fight.tap(); sleep(6)
+        pull(0.7, 0.4, 0.5); flick(); at(0.6, 0.6).tap(); snap("ceas-7-arena")
+        at(0.1, 0.09).tap(); tap("Continuă"); sleep(3); at(0.1, 0.09).tap(); tap("Ieși cu prada"); snap("ceas-8-rezultat")
+        tap("Meniu"); tap("Închide ceasul"); XCTAssert(app.buttons["Setări"].firstMatch.waitForExistence(timeout: 20) || app.buttons["Închide"].firstMatch.exists, "telefonul nu a revenit")
+    }
 }

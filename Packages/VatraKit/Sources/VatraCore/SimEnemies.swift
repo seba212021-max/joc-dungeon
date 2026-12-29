@@ -120,6 +120,7 @@ extension GameSim {
         let d = enemies[i].def, prey = self.prey(i), to = prey.pos - enemies[i].pos, ang = to.angle
         enemies[i].cooldown -= dt
         let los = dungeon.clear(enemies[i].pos, prey.pos, shots: true)
+        if enemies[i].cooldown <= 0, !mayStrike(i) { enemies[i].cooldown = 0.12 } // își așteaptă rândul
         switch enemies[i].state {
         case .spawning, .stunned, .recover:
             enemies[i].t -= dt; enemies[i].vel = .zero
@@ -128,7 +129,7 @@ extension GameSim {
             enemies[i].t -= dt
             let dir = pathDirection(enemies[i].pos, flying: false, to: prey)
             enemies[i].pos = slide(enemies[i].pos, dir * (enemies[i].speed * dt), 0.4, flying: false); enemies[i].vel = dir * enemies[i].speed
-            if enemies[i].t <= 0 && dist < 1.1 || enemies[i].t < -6 {
+            if enemies[i].t <= 0 && dist < 1.1 || enemies[i].t < -6, mayStrike(i) {
                 enemies[i].state = .windup; enemies[i].t = enemies[i].windup; enemies[i].vel = .zero; enemies[i].target = enemies[i].pos
                 telegraph(.circle(d.area ?? 1.4), at: enemies[i].pos, windup: enemies[i].windup, damage: enemies[i].damage, owner: enemies[i].id)
             }
@@ -158,6 +159,12 @@ extension GameSim {
             chase(i, d, dt, dist, to, ang, los)
         case .asleep: break
         }
+    }
+    /// Pe ceas, cel mult câțiva dușmani pregătesc un atac în același timp.
+    private func mayStrike(_ i: Int) -> Bool {
+        guard tuning.maxWindups > 0 else { return true }
+        var n = 0; for k in enemies.indices where k != i && enemies[k].alive && enemies[k].state == .windup && !enemies[k].def.behavior.still { n += 1 }
+        return n < tuning.maxWindups
     }
     func weakness(_ i: Int) -> Double { enemies[i].weakT > 0 ? 1 - enemies[i].weak : 1 }
 

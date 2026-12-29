@@ -59,6 +59,10 @@ phone() {
     go "$P" "$n" $id -demo "$d" -zona "$z" || continue; sleep 4
     shot "$P" "$OUT/iphone-$n.png"; say "iPhone: $n"
   done
+  # ceasul de probă de pe telefon
+  for s in 58-ceas-lectie:ceas-lectie3 59-ceas-lupta:ceas-arena 60-ceas-meniu:ceas-meniu; do
+    go "$P" "${s%%:*}" $id -demo "${s#*:}" || continue; sleep 7; shot "$P" "$OUT/iphone-${s%%:*}.png"; say "iPhone: ${s%%:*}"
+  done
   # pornire reală, fără regie: tutorialul trebuie să ruleze singur, fără să se închidă
   go "$P" tutorial $id -auto tutorial || return 1; sleep 9
   shot "$P" "$OUT/iphone-17-tutorial.png"
@@ -68,7 +72,8 @@ watch() { # watch <dispozitiv> <prefixul capturilor>
   local W=$1 pre=$2 id=ro.vatra.joc.watchkitapp; start "$W" "$pre"
   LIM=180 sim install "$W" "$DD/Build/Products/Release-watchsimulator/VatraWatch.app"; say "$pre: instalat"
   warm "$W" "$pre" $id meniu || return 1; sleep 5
-  for d in 1-meniu:meniu 2-arena:arena 3-echipament:echipament 4-rezultat:rezultat 5-arena-bolta:arena2 6-arena-forja:arena3 7-optiuni:optiuni 8-arena-ghetar:arena4 9-arena-orologiu:arena5 10-etaj:etaj 11-arena-gradina:arena6; do
+  for d in 1-meniu:meniu 2-arena:arena 3-echipament:echipament 4-rezultat:rezultat 5-arena-bolta:arena2 6-arena-forja:arena3 7-optiuni:optiuni 8-arena-ghetar:arena4 9-arena-orologiu:arena5 10-etaj:etaj 11-arena-gradina:arena6 \
+           12-lectie-mers:lectie1 13-lectie-atac:lectie2 14-lectie-rostogolire:lectie3 15-lectie-relicva:lectie4 16-lectie-lupta:lectie5 17-gesturi:gesturi 18-pauza:pauza 19-coroana:coroana 20-sfat:sfat 21-buton:buton 22-amintire:amintire; do
     go "$W" "${d%%:*}" $id -demo "${d#*:}" || continue; sleep 7
     shot "$W" "$OUT/$pre-${d%%:*}.png"; say "$pre: ${d%%:*}"
   done
@@ -79,5 +84,5 @@ R=0; phone || R=1; sim shutdown "$P" || true; watch "$W" ceas || R=1; sim shutdo
 # rapoartele de închidere, dacă există
 find ~/Library/Logs/DiagnosticReports -name 'Vatra*' 2>/dev/null | head -3 | while read -r f; do cp "$f" "$OUT/"; done
 N=$(ls "$OUT"/iphone-*.png "$OUT"/ceas*.png | wc -l | tr -d ' '); say "$N capturi"
-[ "$N" -eq 79 ] || { echo "Lipsesc capturi: $N din 79"; R=1; }
+[ "$N" -eq 104 ] || { echo "Lipsesc capturi: $N din 104"; R=1; }
 exit $R
