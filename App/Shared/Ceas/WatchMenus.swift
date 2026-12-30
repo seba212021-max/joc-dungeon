@@ -316,7 +316,7 @@ private struct OptionsPage: View {
         case .pilot: toggle("timp", "Autopilot", \.autopilot, "Walks alone")
         case .second: toggle("mana", "Second finger", \.secondFinger, "Uses the relic")
         case .sound: toggle("sunet", "Sounds", \.sound)
-        case .look: choice("putere", "Graphics", game.options.look.name, game.options.look == .performance ? "60 FPS" : "30 FPS") { game.options.look = game.options.look.next }
+        case .look: choice("putere", "Mode", game.options.look.name, game.options.look == .performance ? "60 FPS" : "30 FPS") { game.options.look = game.options.look.next }
         case .fps: toggle("ceas", "Show FPS", \.showFPS)
         case .health: action("rotita", "Diagnostics") { game.page = .health }
         }

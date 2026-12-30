@@ -125,7 +125,7 @@ struct SettingsView: View {
                     Text(game.settings.fps > 60 ? "The smoothest motion. On Ultra, effects are slightly simplified." : "The richest image. On Ultra, the phone works at its limit.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.8)
                     Toggle(isOn: $game.settings.reduceEffects) { label("Reduced effects", "Fewer particles and shakes") }.toggleStyle(RuneToggle()).padTarget { game.settings.reduceEffects.toggle() }
                     HStack(spacing: 14) {
-                        Toggle(isOn: $game.settings.numbers) { label("Damage numbers") }.toggleStyle(RuneToggle()).padTarget { game.settings.numbers.toggle() }
+                        Toggle(isOn: $game.settings.numbers) { label("Hit numbers") }.toggleStyle(RuneToggle()).padTarget { game.settings.numbers.toggle() }
                         Toggle(isOn: $game.settings.showFPS) { label("Show FPS") }.toggleStyle(RuneToggle()).padTarget { game.settings.showFPS.toggle() }
                     }
                     slider("Camera shake", $game.settings.shake)
@@ -278,7 +278,7 @@ struct MapView: View {
     private var depthStart: some View {
         let all = game.save.depthStarts
         return VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) { value("Record", game.save.depthRecord == 0 ? "none" : "floor \(game.save.depthRecord)", .gold); value("First boss", "floor \((start - 1) / 10 * 10 + 10)", .ember) }.framed(.inset, h: 9, v: 6)
+            HStack(spacing: 6) { value("Record", game.save.depthRecord == 0 ? "none" : "Floor \(game.save.depthRecord)", .gold); value("First boss", "Floor \((start - 1) / 10 * 10 + 10)", .ember) }.framed(.inset, h: 9, v: 6)
             Text("Start from floor \(start)").font(.chunky(13))
             HStack(spacing: 6) {
                 Button { start = all.last { $0 < start } ?? start } label: { Symbol("stanga", 24).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(.tab)).contentShape(Rectangle()) }.buttonStyle(CellButton()).disabled(start == all.first).opacity(start == all.first ? 0.4 : 1).accessibilityLabel("Higher")
