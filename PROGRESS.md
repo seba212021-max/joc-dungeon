@@ -40,17 +40,15 @@ Capturile „înainte” sunt din commitul 1d4a8bd. Previzualizare HUD: `vatra-t
 Previzualizare: `relicva-<id>:zona`, `echip-<obiect>-<obiect>:zona` = luptă cu acel echipament, `tabara:viata4` = tabăra în a patra viață, `viata:forja` = luptă în a cincea viață.
 
 ## Versiunea de ceas (criteriile din WATCH.md)
-**De unde se continuă** (lucrul e pe ramura `ceas`, neintrat în `main`):
-1. Lumina podelei e reparată și văzută în aplicația adevărată, în toate zonele, pe Performanță și Calitate (cauza: DECISIONS.md, rândul cu matricele lămpilor).
-2. Închiderea rară a aplicației de ceas are cauza găsită (DECISIONS.md, „Cel mult 220 de lucruri pe un cadru”) și e reparată: fără reparație aplicația s-a închis în al doilea tur, cu ea au trecut zece ture din zece (140 de lupte).
-2b. Proba cu atingeri a găsit și un blocaj în tutorialul de ceas: cine stătea pe loc în lupta finală putea rămâne cu un licurici prea departe. După 8 secunde fără progres eroul primește săgeți (`Lesson.swift`), iar un test păzește.
-3. Rămân: CI complet pe `ceas`, apoi `main`, build publicat și raportul final.
+Versiunea a intrat în `main` după o rulare completă verde pe ramura `ceas` (rularea 52635486502: teste, 143 de capturi pe 46 și 42 mm, proba jucată pe telefon și pe ceas, IPA). Reparațiile de la final și motivele lor: DECISIONS.md, rândurile cu matricele lămpilor și „Cel mult 220 de lucruri pe un cadru”.
+
+Rămâne de văzut doar pe un ceas adevărat: lista din WATCH.md.
 
 - [x] C1. WATCH.md, controale cu un deget, tutorial, ceasul de probă de pe iPhone. Build-ul 36 publicat; capturile privite la mărimea reală, pe 46 și 42 mm
 - [x] C2. Grafica unei zone la calitate finală, apoi optimizarea ei
 - [x] C3. Restul zonelor, modurile, boșii
 - [x] C4. Meniuri și vibrații
-- [ ] C5. Finisaj și audit cu subagent
+- [x] C5. Finisaj și audit cu subagent: toate cele 17 observații reparate, texte întregi și pe 42 mm
 - [x] C6. Telefonul: calitatea Ultra, 60 sau 120 de cadre (criteriile N din SPEC.md)
 - [x] C7. Performanță (60), Calitate (30), Economie și „Arată FPS” pe ceas; proba de memorie și procesor; comparația din aplicație trimisă. Scene de captură: `cal-<scenă>` = aceeași scenă în Calitate
 

@@ -228,3 +228,12 @@ Simulatorul nu poate confirma fps, baterie sau căldură; „Arată FPS” și O
 ### Simulatorul de pe iPhone
 - [x] I1 (1) Setări → „Testează versiunea de ceas”: același cod, cadru de 46 mm la mărime reală, coroană pe margine.
 - [x] I2 (1) Pornește cu o copie a progresului și nu îl modifică.
+
+## 9. Ce confirmă doar un ceas adevărat
+Simulatorul nu poate spune nimic sigur despre acestea; „Arată FPS” și Opțiuni → Diagnostic ajută la măsurat.
+- cadrele pe secundă (60 pe Performanță, 30 pe Calitate) și scăderea automată a calității;
+- bateria consumată și căldura;
+- limita reală de memorie și intrarea în luptă sub 2 secunde;
+- cum se simt vibrațiile și dacă obosesc;
+- coroana, atingerea dublă a degetelor, al doilea deget și glisările pornite de la marginea ecranului;
+- oprirea completă a desenării când ecranul e estompat.
