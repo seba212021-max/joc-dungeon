@@ -225,7 +225,10 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, late = 0, load = 0.0, mi
         scene?.controls.pilot = options.autopilot && scene?.sim.mode != .lesson ? scene?.controls.pilot ?? Bot(seed: 5, skill: 0.55) : nil
     }
     func touch(_ id: AnyHashable, _ phase: TouchPad.Phase, _ p: CGPoint, _ t: Double) {
-        guard let s = scene, !s.asleep, !s.frozen else { return }
+        guard let s = scene, !s.frozen else { return }
+        // pauza merge și în numărătoarea de la revenire, când lupta încă stă
+        if phase == .ended, !pad.reader.down, p.x < Self.corner.width, p.y < Self.corner.height { pause(); return }
+        guard !s.asleep else { return }
         pad.reader.helping = s.sim.lesson?.helping() ?? false
         let was = pad.reader.down, c = pad.handle(id, phase, Vec2(p.x, p.y), t), r = pad.reader
         s.finger = r.down ? p : nil
@@ -244,7 +247,7 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, late = 0, load = 0.0, mi
     func useRelic() { guard let s = scene, !s.asleep else { return }; s.controls.slot = slot; s.controls.askRelic(s.sim) }
 
     // MARK: Pauză
-    func pause() { guard screen == .arena, !leaving else { return }; leaving = true; settle(); play(.tick) }
+    func pause() { guard screen == .arena, !leaving else { return }; leaving = true; countToken += 1; countdown = 0; settle(); play(.tick) }
     /// Înapoi în luptă, după o numărătoare de două secunde.
     func resume() {
         leaving = false

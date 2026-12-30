@@ -75,9 +75,16 @@ import XCTest
         let fight = app.buttons["Luptă"].firstMatch
         for k in 0..<60 where !fight.exists { if k % 3 == 2 { at(0.6, 0.6).tap() }; sleep(2) }
         if !fight.exists { snap("ceas-5-ramas") }
-        XCTAssert(fight.exists, "tutorialul de ceas nu s-a terminat"); snap("ceas-6-meniu"); fight.tap(); sleep(6)
-        pull(0.7, 0.4, 0.5); flick(); at(0.6, 0.6).tap(); snap("ceas-7-arena")
-        at(0.1, 0.09).tap(); tap("Continuă"); sleep(3); at(0.1, 0.09).tap(); tap("Ieși cu prada"); snap("ceas-8-rezultat")
+        XCTAssert(fight.exists, "tutorialul de ceas nu s-a terminat"); snap("ceas-6-meniu"); fight.tap(); sleep(4)
+        // pauza întâi: prima arenă are doar cinci dușmani și se poate termina cât proba caută butoane
+        let out = app.buttons["Ieși cu prada"].firstMatch, menu = app.buttons["Meniu"].firstMatch
+        at(0.1, 0.09).tap(); XCTAssert(out.waitForExistence(timeout: 20), "pauza nu s-a deschis")
+        tap("Continuă"); at(0.1, 0.09).tap(); XCTAssert(out.waitForExistence(timeout: 20), "pauza nu merge imediat după revenire")
+        tap("Continuă"); sleep(3); pull(0.7, 0.4, 0.5); flick(); at(0.6, 0.6).tap(); snap("ceas-7-arena")
+        if !menu.exists { at(0.1, 0.09).tap() }
+        for _ in 0..<10 where !out.exists && !menu.exists { sleep(1) }
+        if out.exists { out.tap() }
+        XCTAssert(menu.waitForExistence(timeout: 20), "lupta nu s-a încheiat"); snap("ceas-8-rezultat")
         tap("Meniu"); tap("Închide ceasul"); XCTAssert(app.buttons["Setări"].firstMatch.waitForExistence(timeout: 20) || app.buttons["Închide"].firstMatch.exists, "telefonul nu a revenit")
     }
 }
