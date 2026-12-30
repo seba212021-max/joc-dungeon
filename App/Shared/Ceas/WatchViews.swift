@@ -31,7 +31,7 @@ struct WatchRoot: View {
 struct BackButton: View {
     @EnvironmentObject var game: WatchGame
     let to: WatchGame.Page?
-    var body: some View { Button { game.page = to } label: { Symbol("stanga", 20).frame(width: 50, height: 44).contentShape(Rectangle()) }.buttonStyle(CellButton()).padding(.leading, 12).padding(.top, 2).ignoresSafeArea().accessibilityLabel("Înapoi") }
+    var body: some View { Button { game.page = to } label: { Symbol("stanga", 20).frame(width: 50, height: 44).contentShape(Rectangle()) }.buttonStyle(CellButton()).padding(.leading, 12).padding(.top, 2).ignoresSafeArea().accessibilityLabel("Back") }
 }
 /// Fundalul comun: piatră închisă, cu lumina jarului de sus.
 struct WatchBackdrop: View { var body: some View { LinearGradient(colors: [Color(red: 0.24, green: 0.12, blue: 0.09), Color.ink, .black], startPoint: .top, endPoint: .bottom).ignoresSafeArea() } }
@@ -49,19 +49,19 @@ struct HealthView: View {
         let h = game.health, p = h.pace
         Pager(index: $k, count: 2) {
             VStack(spacing: 5) {
-                Text(k == 0 ? "Ultima luptă" : "Ceasul").font(.carved(16)).foregroundStyle(Color.gold).frame(height: 20)
+                Text(k == 0 ? "Last fight" : "The watch").font(.carved(16)).foregroundStyle(Color.gold).frame(height: 20)
                 if k == 0 {
-                    if p.frames == 0 { Text("Joacă o luptă, apoi revino aici.").font(.chunky(14)).multilineTextAlignment(.center).frame(maxHeight: .infinity) } else {
-                        row("Cadre pe secundă", String(format: "%.0f din %d", p.fps, p.step.fps))
-                        row("Cel mai lent cadru", "\(Int((p.worst * 1000).rounded())) ms")
-                        row("Cadre întârziate", String(format: "%.1f%%", 100 * Double(p.slow) / Double(p.frames)))
-                        row("Efecte", p.step.name)
+                    if p.frames == 0 { Text("Play a fight, then come back here.").font(.chunky(14)).multilineTextAlignment(.center).frame(maxHeight: .infinity) } else {
+                        row("Frames per second", String(format: "%.0f of %d", p.fps, p.step.fps))
+                        row("Slowest frame", "\(Int((p.worst * 1000).rounded())) ms")
+                        row("Late frames", String(format: "%.1f%%", 100 * Double(p.slow) / Double(p.frames)))
+                        row("Effects", p.step.name)
                     }
                 } else {
-                    row("Încărcare", h.load > 0 ? String(format: "%.1f s", h.load) : "nicio luptă")
-                    row("Imagini", "\(h.bytes / 1_048_576) MB")
-                    row("Memorie", Self.memory.map { "\($0) MB" } ?? "necunoscută")
-                    row("Baterie", h.battery.map { "\(Int(($0 * 100).rounded()))% în \(Int(h.minutes.rounded())) min" } ?? "doar pe ceas")
+                    row("Loading", h.load > 0 ? String(format: "%.1f s", h.load) : "no fight")
+                    row("Images", "\(h.bytes / 1_048_576) MB")
+                    row("Memory", Self.memory.map { "\($0) MB" } ?? "unknown")
+                    row("Battery", h.battery.map { "\(Int(($0 * 100).rounded()))% in \(Int(h.minutes.rounded())) min" } ?? "only on a watch")
                 }
                 Spacer(minLength: 0)
             }
@@ -85,13 +85,13 @@ struct ArenaResultView: View {
                 VStack(spacing: small ? 3 : 5) {
                     CarvedTitle(title(r), small ? 20 : 23, cold: !r.won && !r.left).lineLimit(1).minimumScaleFactor(0.7)
                     HStack(spacing: 12) { HStack(spacing: 3) { Symbol("putere", 18); Text("+\(r.xp)").font(.chunky(14)) }; CoinLabel(r.coins, size: 14); HStack(spacing: 3) { Symbol("craniu", 18); Text("\(r.kills)").font(.chunky(14)) } }
-                    if r.record { Text("Record nou").font(.chunky(14)).foregroundStyle(Color.gold) }
+                    if r.record { Text("New record").font(.chunky(14)).foregroundStyle(Color.gold) }
                     if !r.items.isEmpty || !r.relics.isEmpty { HStack(spacing: 5) { ForEach(r.relics.prefix(1), id: \.self) { RelicCell(id: $0, size: cell) }; ForEach(r.items.sorted { $0.rarity > $1.rarity }.prefix(r.relics.isEmpty ? 3 : 2)) { ItemCell(item: $0, size: cell, fresh: false) } } }
-                    else { Text(r.won ? "\(Ro.count(r.kills, "dușman", "dușmani")) în \(Int(r.time) / 60):\(String(format: "%02d", Int(r.time) % 60))" : "Tot ce ai strâns rămâne").font(.chunky(13, .medium)).foregroundStyle(.white.opacity(0.85)) }
+                    else { Text(r.won ? "\(Say.count(r.kills, "enemy", "enemies")) in \(Int(r.time) / 60):\(String(format: "%02d", Int(r.time) % 60))" : "You keep all you gathered").font(.chunky(13, .medium)).foregroundStyle(.white.opacity(0.85)) }
                     Spacer(minLength: 0)
                     HStack(spacing: 5) {
                         Button { game.startArena() } label: { Text(again(r)).font(.chunky(17)).lineLimit(1).minimumScaleFactor(0.71).wide(46) }.buttonStyle(WatchButton(kind: r.ease ? .stone : .primary, down: r.ease ? .stoneDown : .primaryDown))
-                        if r.ease { Button { game.startArena(easy: true) } label: { Text("Mai ușor").font(.chunky(17)).lineLimit(1).minimumScaleFactor(0.71).wide(46) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
+                        if r.ease { Button { game.startArena(easy: true) } label: { Text("Easier").font(.chunky(17)).lineLimit(1).minimumScaleFactor(0.71).wide(46) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown)) }
                         if tight, !r.ease { menu.frame(width: 62) } // pe ecranul mic nu încap două rânduri de butoane sub pradă
                     }
                     if !tight || r.ease { menu }
@@ -99,7 +99,7 @@ struct ArenaResultView: View {
             }
         }.background(WatchBackdrop())
     }
-    private var menu: some View { Button { game.screen = .menu } label: { Text("Meniu").font(.chunky(16)).lineLimit(1).minimumScaleFactor(0.8).wide(44) }.buttonStyle(WatchButton()) }
-    private func title(_ r: ArenaResult) -> String { r.floor > 0 ? "Etajul \(r.floor)" : r.won ? (r.mode == .expeditie ? "Expediție reușită" : r.mode == .zi ? "Provocare reușită" : "Victorie") : r.left ? "Ai ieșit" : "Ai căzut" }
-    private func again(_ r: ArenaResult) -> String { r.floor > 0 ? "Coboară iar" : r.won ? "Încă o dată" : r.ease ? "La fel" : "Încearcă iar" }
+    private var menu: some View { Button { game.screen = .menu } label: { Text("Menu").font(.chunky(16)).lineLimit(1).minimumScaleFactor(0.8).wide(44) }.buttonStyle(WatchButton()) }
+    private func title(_ r: ArenaResult) -> String { r.floor > 0 ? "Floor \(r.floor)" : r.won ? (r.mode == .expeditie ? "Expedition won" : r.mode == .zi ? "Challenge won" : "Victory") : r.left ? "You left" : "You fell" }
+    private func again(_ r: ArenaResult) -> String { r.floor > 0 ? "Descend again" : r.won ? "Once more" : r.ease ? "The same" : "Try again" }
 }

@@ -11,13 +11,13 @@ struct TitleView: View {
             VStack(spacing: 10) {
                 Spacer()
                 VoxelLogo().modifier(EmberGlow())
-                CarvedTitle("Jarul din Adânc", 24); RuneDivider()
+                CarvedTitle("Ember of the Deep", 24); RuneDivider()
                 Spacer()
-                Button { game.play() } label: { Text(game.save.tutorialDone ? "Continuă" : "Începe").font(.chunky(22, .black)).frame(minWidth: 180) }.buttonStyle(BlockButton())
-                if game.readOnly { Text("Progresul tău e făcut cu o versiune mai nouă a jocului. Instaleaz-o din nou: aici poți juca, dar nu se salvează nimic.").font(.chunky(13)).foregroundStyle(Color.gold).multilineTextAlignment(.center).frame(maxWidth: 460) }
+                Button { game.play() } label: { Text(game.save.tutorialDone ? "Continue" : "Start").font(.chunky(22, .black)).frame(minWidth: 180) }.buttonStyle(BlockButton())
+                if game.readOnly { Text("Your progress was made with a newer version of the game. Install it again: you can play here, but nothing will be saved.").font(.chunky(13)).foregroundStyle(Color.gold).multilineTextAlignment(.center).frame(maxWidth: 460) }
                 HStack(spacing: 12) {
-                    if game.save.tutorialDone { HStack(spacing: 5) { Symbol("stea", 18); Text("Nivel \(game.save.level)") }.framed(.capsule, h: 14, v: 9); CoinLabel(game.save.coins, size: 14).framed(.capsule, h: 14, v: 9) }
-                    Button { game.panel = .settings } label: { HStack(spacing: 5) { Symbol("rotita", 22); Text("Setări") } }.buttonStyle(BlockButton(color: .edge, dark: false))
+                    if game.save.tutorialDone { HStack(spacing: 5) { Symbol("stea", 18); Text("Level \(game.save.level)") }.framed(.capsule, h: 14, v: 9); CoinLabel(game.save.coins, size: 14).framed(.capsule, h: 14, v: 9) }
+                    Button { game.panel = .settings } label: { HStack(spacing: 5) { Symbol("rotita", 22); Text("Settings") } }.buttonStyle(BlockButton(color: .edge, dark: false))
                 }.font(.chunky(14)).foregroundStyle(.white.opacity(0.85))
                 Spacer()
             }.frame(width: Style.wide ? 400 : 350).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, Style.wide ? 6 : 0)
@@ -54,15 +54,15 @@ struct PauseView: View {
     @State private var confirm = false
     var body: some View {
         VStack(spacing: 9) {
-            CarvedTitle("Pauză", 28); RuneDivider()
-            Button("Continuă") { game.close() }.buttonStyle(BlockButton(wide: true))
+            CarvedTitle("Pause", 28); RuneDivider()
+            Button("Continue") { game.close() }.buttonStyle(BlockButton(wide: true))
             Button { game.panel = .codex } label: { HStack(spacing: 5) { Symbol("stea", 22); Text("Codex") } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
             HStack(spacing: 9) {
-                Button { game.panel = .inventory } label: { HStack(spacing: 5) { Symbol("tolba", 22); Text("Inventar") } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
-                Button { game.panel = .settings } label: { HStack(spacing: 5) { Symbol("rotita", 22); Text("Setări") } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
+                Button { game.panel = .inventory } label: { HStack(spacing: 5) { Symbol("tolba", 22); Text("Inventory") } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
+                Button { game.panel = .settings } label: { HStack(spacing: 5) { Symbol("rotita", 22); Text("Settings") } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
             }
-            if game.sim.mode == .tutorial { Button("Sari peste tutorial") { game.skipTutorial() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
-            else { Button(confirm ? "Sigur? Prada rămâne la tine" : "Înapoi în tabără") { if confirm { game.abandon() } else { confirm = true } }.buttonStyle(BlockButton(color: confirm ? .blood : .edge, dark: false, wide: true)) }
+            if game.sim.mode == .tutorial { Button("Skip the tutorial") { game.skipTutorial() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
+            else { Button(confirm ? "Sure? You keep your loot" : "Back to camp") { if confirm { game.abandon() } else { confirm = true } }.buttonStyle(BlockButton(color: confirm ? .blood : .edge, dark: false, wide: true)) }
         }.frame(width: 300).framed(.panel, h: 28, v: 22).foregroundStyle(.white)
     }
 }
@@ -80,8 +80,8 @@ struct ResultView: View {
                     RuneDivider()
                     Text(r.subtitle).font(.chunky(15, .semibold)).foregroundStyle(.white.opacity(0.85))
                     HStack(spacing: 8) {
-                        stat("putere", "XP", "+\(r.xp)"); stat("moneda", "Monede", "+\(r.coins)"); stat("craniu", "Dușmani", "\(r.kills)"); stat("timp", "Timp", String(format: "%d:%02d", Int(r.time) / 60, Int(r.time) % 60))
-                        if r.levels > 0 { stat("stea", "Niveluri", "+\(r.levels)") }
+                        stat("putere", "XP", "+\(r.xp)"); stat("moneda", "Coins", "+\(r.coins)"); stat("craniu", "Enemies", "\(r.kills)"); stat("timp", "Time", String(format: "%d:%02d", Int(r.time) / 60, Int(r.time) % 60))
+                        if r.levels > 0 { stat("stea", "Levels", "+\(r.levels)") }
                     }
                     if loot > 0 {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -92,8 +92,8 @@ struct ResultView: View {
                         }.frame(maxWidth: 500).fixedSize(horizontal: loot < 8, vertical: true).background(ArtFrame(.inset))
                     }
                     HStack(spacing: 12) {
-                        Button("În tabără") { game.enterCamp() }.buttonStyle(BlockButton(wide: true))
-                        if !r.tutorial { Button(r.victory ? "Încă o dată" : "Încearcă din nou") { game.again(r.mission) }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
+                        Button("To camp") { game.enterCamp() }.buttonStyle(BlockButton(wide: true))
+                        if !r.tutorial { Button(r.victory ? "Once more" : "Try again") { game.again(r.mission) }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
                     }.frame(maxWidth: 380).padding(.top, 2)
                 }.foregroundStyle(.white).framed(.panel, h: 30, v: 20).padding(.horizontal, 10)
                     .task {
@@ -111,7 +111,7 @@ struct SettingsView: View {
     @State private var restore = 0
     var body: some View {
         VStack(spacing: 8) {
-            PanelHeader(title: "Setări", coins: false)
+            PanelHeader(title: "Settings", coins: false)
             // antetul rămâne mereu pe ecran; ce nu încape sub el se derulează
             GeometryReader { g in ScrollView(showsIndicators: false) { columns.frame(minHeight: g.size.height) }.scrollBounceBehavior(.basedOnSize) }
         }.frame(maxWidth: 720).padding(.vertical, 6).foregroundStyle(.white)
@@ -119,28 +119,28 @@ struct SettingsView: View {
     private var columns: some View {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    title("Imagine", "vibratie")
+                    title("Display", "vibratie")
                     HStack(spacing: 4) { ForEach(0..<Quality.all.count, id: \.self) { k in TabButton(text: Quality.all[k].name, on: game.settings.quality == k) { game.settings.quality = k } } }
                     HStack(spacing: 4) { ForEach(GameSettings.rates, id: \.self) { n in TabButton(text: "\(n) FPS", on: game.settings.fps == n) { game.settings.fps = n } } }
-                    Text(game.settings.fps > 60 ? "Mișcarea cea mai fină. Pe Ultra, efectele se simplifică puțin." : "Imaginea cea mai bogată. Pe Ultra, telefonul lucrează la maximum.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.8)
-                    Toggle(isOn: $game.settings.reduceEffects) { label("Efecte reduse", "Mai puține particule și tresăriri") }.toggleStyle(RuneToggle()).padTarget { game.settings.reduceEffects.toggle() }
+                    Text(game.settings.fps > 60 ? "The smoothest motion. On Ultra, effects are slightly simplified." : "The richest image. On Ultra, the phone works at its limit.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.8)
+                    Toggle(isOn: $game.settings.reduceEffects) { label("Reduced effects", "Fewer particles and shakes") }.toggleStyle(RuneToggle()).padTarget { game.settings.reduceEffects.toggle() }
                     HStack(spacing: 14) {
-                        Toggle(isOn: $game.settings.numbers) { label("Cifre daune") }.toggleStyle(RuneToggle()).padTarget { game.settings.numbers.toggle() }
-                        Toggle(isOn: $game.settings.showFPS) { label("Arată FPS") }.toggleStyle(RuneToggle()).padTarget { game.settings.showFPS.toggle() }
+                        Toggle(isOn: $game.settings.numbers) { label("Damage numbers") }.toggleStyle(RuneToggle()).padTarget { game.settings.numbers.toggle() }
+                        Toggle(isOn: $game.settings.showFPS) { label("Show FPS") }.toggleStyle(RuneToggle()).padTarget { game.settings.showFPS.toggle() }
                     }
-                    slider("Tremurul camerei", $game.settings.shake)
+                    slider("Camera shake", $game.settings.shake)
                     Spacer(minLength: 0)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).slab()
                 VStack(alignment: .leading, spacing: 3) {
-                    title("Sunet și atingere", "sunet")
-                    slider("Sunete", $game.settings.sound)
-                    slider("Muzică", $game.settings.music)
-                    Toggle(isOn: $game.settings.haptics) { label("Vibrații") }.toggleStyle(RuneToggle()).padTarget { game.settings.haptics.toggle() }
+                    title("Sound and touch", "sunet")
+                    slider("Sounds", $game.settings.sound)
+                    slider("Music", $game.settings.music)
+                    Toggle(isOn: $game.settings.haptics) { label("Vibrations") }.toggleStyle(RuneToggle()).padTarget { game.settings.haptics.toggle() }
                     Spacer(minLength: 0)
-                    if game.hasSnapshot { Button(restore == 0 ? "Copia dinaintea renașterii" : restore == 1 ? "Te întorci la viața veche?" : "Sigur? Viața de acum se pierde") { if restore < 2 { restore += 1 } else { game.restoreSnapshot() } }.buttonStyle(BlockButton(color: restore > 0 ? .blood : .edge, dark: false, wide: true)) }
-                    if game.screen == .title || game.sim.mode == .camp { Button("Testează versiunea de ceas") { game.openWatchLab() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
-                    if game.screen == .title || game.sim.mode == .camp { Button("Joacă din nou tutorialul") { game.startTutorial() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
-                    Text("Vatra, versiunea \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"). Totul e generat din cod.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.65)).lineLimit(1).minimumScaleFactor(0.8)
+                    if game.hasSnapshot { Button(restore == 0 ? "Copy from before rebirth" : restore == 1 ? "Go back to your old life?" : "Sure? Your current life is lost") { if restore < 2 { restore += 1 } else { game.restoreSnapshot() } }.buttonStyle(BlockButton(color: restore > 0 ? .blood : .edge, dark: false, wide: true)) }
+                    if game.screen == .title || game.sim.mode == .camp { Button("Test the watch version") { game.openWatchLab() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
+                    if game.screen == .title || game.sim.mode == .camp { Button("Play the tutorial again") { game.startTutorial() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)) }
+                    Text("Vatra, version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"). Everything is generated from code.").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.65)).lineLimit(1).minimumScaleFactor(0.8)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).slab()
             }
     }
@@ -161,7 +161,7 @@ struct MapView: View {
     private let d = GameData.shared
     var body: some View {
         VStack(spacing: 8) {
-            PanelHeader(title: "Harta adâncurilor")
+            PanelHeader(title: "Map of the Depths")
             HStack(alignment: .top, spacing: 10) {
                 GeometryReader { g in
                     ScrollViewReader { r in
@@ -198,7 +198,7 @@ struct MapView: View {
     private func node(_ k: Int, _ z: ZoneDef, _ s: CGSize) -> some View {
         let n = DepthMap.nodes[k], open = game.save.isUnlocked(zone: z.id, difficulty: difficulty), on = z.id == zone, left = k % 2 == 0
         let done = (1...6).filter { game.save.completed["\(z.id)-\(difficulty)-\($0)"] != nil }, x = CGFloat(n.x) * s.width, y = CGFloat(n.y) * s.height, room = (left ? x : s.width - x) - 34
-        let state = !open ? "închisă" : done.isEmpty ? "neterminată" : "terminată la amenințarea \(done.max() ?? 1)", mid = (room + 6) / 2, px = left ? x - mid : x + mid
+        let state = !open ? "locked" : done.isEmpty ? "not finished" : "finished at threat \(done.max() ?? 1)", mid = (room + 6) / 2, px = left ? x - mid : x + mid
         return Button { if open { zone = z.id } else { game.sound.play(.denied) } } label: {
             HStack(spacing: 6) {
                 if left { sign(z, open, done, on, .trailing).frame(width: room, alignment: .trailing) }
@@ -216,7 +216,7 @@ struct MapView: View {
         VStack(alignment: side, spacing: 3) {
             Text(z.name).font(.chunky(12)).multilineTextAlignment(side == .trailing ? .trailing : .leading).lineLimit(2).minimumScaleFactor(0.7).foregroundStyle(on ? Color.gold : .white)
             if open { HStack(spacing: 3) { ForEach(1...6, id: \.self) { t in Rectangle().fill(t <= (done.max() ?? 0) ? Color.ember : .black.opacity(0.5)).frame(width: 6, height: 6).overlay(Rectangle().stroke(t <= (done.max() ?? 0) ? Color.gold : .white.opacity(0.45), lineWidth: 1)).rotationEffect(.degrees(45)) } } }
-            else { Text("Închisă").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.7)) }
+            else { Text("Locked").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.7)) }
         }.shadow(color: .black, radius: 1).shadow(color: .black, radius: 3).shadow(color: .black, radius: 3).opacity(open ? 1 : 0.8)
     }
     private var details: some View {
@@ -240,10 +240,10 @@ struct MapView: View {
                             }
                         }
                         if let t = d.difficulty(difficulty).desc { Text(t).font(.chunky(12, .semibold)).foregroundStyle(Color.ember).fixedSize(horizontal: false, vertical: true) }
-                        Text("Amenințare: \(threat)").font(.chunky(13))
+                        Text("Threat: \(threat)").font(.chunky(13))
                         HStack(spacing: 3) {
                             ForEach(1...6, id: \.self) { k in
-                                Button { threat = k } label: { Symbol("craniu", k <= threat ? 26 : 20).saturation(k <= threat ? 1 : 0).opacity(k <= threat ? 1 : 0.4).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(k <= threat ? .danger : .tab)).overlay { if k == threat { ArtFrame(.selected) } }.contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel("Amenințare \(k)").accessibilityAddTraits(k == threat ? .isSelected : [])
+                                Button { threat = k } label: { Symbol("craniu", k <= threat ? 26 : 20).saturation(k <= threat ? 1 : 0).opacity(k <= threat ? 1 : 0.4).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(k <= threat ? .danger : .tab)).overlay { if k == threat { ArtFrame(.selected) } }.contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel("Threat \(k)").accessibilityAddTraits(k == threat ? .isSelected : [])
                             }
                         }
                         if game.save.risksUnlocked { riskList }
@@ -252,12 +252,12 @@ struct MapView: View {
             }.softEdges(10)
             // ce câștigi și cât de greu e rămân mereu la vedere, deasupra butonului
             HStack(spacing: 6) {
-                value("Cere putere", "\(Int(p.rounded())) / \(Int(mine.rounded()))", p > mine + 3 ? .blood : p > mine + 1 ? .gold : .leaf)
-                value("Rar", "\(Int((w[.rar] ?? 0) * 100))%", Rarity.rar.color)
-                value("Unic", "\(Int((w[.unic] ?? 0) * 100))%", Rarity.unic.color)
-                if let y = w[.mitic], y > 0 { value("Mitic", String(format: y < 0.01 ? "%.1f%%" : "%.0f%%", y * 100).replacingOccurrences(of: ".", with: ","), Rarity.mitic.color) }
+                value("Needs power", "\(Int(p.rounded())) / \(Int(mine.rounded()))", p > mine + 3 ? .blood : p > mine + 1 ? .gold : .leaf)
+                value("Rare", "\(Int((w[.rar] ?? 0) * 100))%", Rarity.rar.color)
+                value("Unique", "\(Int((w[.unic] ?? 0) * 100))%", Rarity.unic.color)
+                if let y = w[.mitic], y > 0 { value("Mythic", String(format: y < 0.01 ? "%.1f%%" : "%.0f%%", y * 100), Rarity.mitic.color) }
             }.framed(.inset, h: 9, v: 6)
-            Button { var q = m; let s = UInt64.random(in: 1 ... .max); if deep { q = MissionConfig.depth(start, seed: s, rebirth: game.save.rebirths) } else { q.seed = s }; game.startMission(q) } label: { Text(deep ? "Coboară la etajul \(start)" : "Coboară").font(.chunky(18, .black)).lineLimit(1).minimumScaleFactor(0.7) }.buttonStyle(BlockButton(wide: true)).disabled(!open && !deep)
+            Button { var q = m; let s = UInt64.random(in: 1 ... .max); if deep { q = MissionConfig.depth(start, seed: s, rebirth: game.save.rebirths) } else { q.seed = s }; game.startMission(q) } label: { Text(deep ? "Descend to floor \(start)" : "Descend").font(.chunky(18, .black)).lineLimit(1).minimumScaleFactor(0.7) }.buttonStyle(BlockButton(wide: true)).disabled(!open && !deep)
         }
     }
     private static let signs: [MissionKind: String] = [.drum: "viata", .supravietuire: "scut", .escorta: "inima", .vanatoare: "craniu", .labirint: "harta", .bosi: "sabie", .adancul: "jos"]
@@ -268,29 +268,29 @@ struct MapView: View {
                     let can = game.save.isUnlocked(x.id), on = kind == x.id
                     Button { kind = x.id } label: {
                         Symbol(can ? Self.signs[x.id] ?? "harta" : "lacat", can ? 26 : 20).opacity(can ? 1 : 0.6).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(on ? .tabOn : .tab)).overlay { if on { ArtFrame(.selected) } }.contentShape(Rectangle())
-                    }.buttonStyle(CellButton()).disabled(!can).accessibilityLabel(x.name + (can ? "" : ", se deschide după \(Ro.count(x.after, "zonă terminată", "zone terminate"))")).accessibilityAddTraits(on ? .isSelected : [])
+                    }.buttonStyle(CellButton()).disabled(!can).accessibilityLabel(x.name + (can ? "" : ", opens after \(Say.count(x.after, "finished zone", "finished zones"))")).accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
             Text(d.mission(kind).name).font(.carved(19)).foregroundStyle(Color.gold).lineLimit(1).minimumScaleFactor(0.7)
-            if let next = d.missions.first(where: { !game.save.isUnlocked($0.id) }) { Text("Următorul tip de misiune: după \(Ro.count(next.after, "zonă terminată", "zone terminate")).").font(.chunky(11, .semibold)).foregroundStyle(.white.opacity(0.7)) }
+            if let next = d.missions.first(where: { !game.save.isUnlocked($0.id) }) { Text("Next mission type: after \(Say.count(next.after, "finished zone", "finished zones")).").font(.chunky(11, .semibold)).foregroundStyle(.white.opacity(0.7)) }
         }
     }
     private var depthStart: some View {
         let all = game.save.depthStarts
         return VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) { value("Record", game.save.depthRecord == 0 ? "niciunul" : "etajul \(game.save.depthRecord)", .gold); value("Primul boss", "etajul \((start - 1) / 10 * 10 + 10)", .ember) }.framed(.inset, h: 9, v: 6)
-            Text("Pornește de la etajul \(start)").font(.chunky(13))
+            HStack(spacing: 6) { value("Record", game.save.depthRecord == 0 ? "none" : "floor \(game.save.depthRecord)", .gold); value("First boss", "floor \((start - 1) / 10 * 10 + 10)", .ember) }.framed(.inset, h: 9, v: 6)
+            Text("Start from floor \(start)").font(.chunky(13))
             HStack(spacing: 6) {
-                Button { start = all.last { $0 < start } ?? start } label: { Symbol("stanga", 24).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(.tab)).contentShape(Rectangle()) }.buttonStyle(CellButton()).disabled(start == all.first).opacity(start == all.first ? 0.4 : 1).accessibilityLabel("Mai sus")
-                Button { start = all.first { $0 > start } ?? start } label: { Symbol("dreapta", 24).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(.tab)).contentShape(Rectangle()) }.buttonStyle(CellButton()).disabled(start == all.last).opacity(start == all.last ? 0.4 : 1).accessibilityLabel("Mai jos")
+                Button { start = all.last { $0 < start } ?? start } label: { Symbol("stanga", 24).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(.tab)).contentShape(Rectangle()) }.buttonStyle(CellButton()).disabled(start == all.first).opacity(start == all.first ? 0.4 : 1).accessibilityLabel("Higher")
+                Button { start = all.first { $0 > start } ?? start } label: { Symbol("dreapta", 24).frame(maxWidth: .infinity, minHeight: 44).background(ArtFrame(.tab)).contentShape(Rectangle()) }.buttonStyle(CellButton()).disabled(start == all.last).opacity(start == all.last ? 0.4 : 1).accessibilityLabel("Lower")
             }
-            Text("Viața, esența și săgețile trec cu tine de la un etaj la altul. După fiecare boss poți porni de acolo.").font(.chunky(12, .semibold)).foregroundStyle(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
+            Text("Health, essence and arrows go with you from floor to floor. After each boss you can start from there.").font(.chunky(12, .semibold)).foregroundStyle(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
         }
     }
     private var riskList: some View {
         VStack(alignment: .leading, spacing: 5) {
             let b = mission(threat).bonus()
-            HStack { Text("Riscuri: \(risks.count) din \(d.rules.modes.riskMax)").font(.chunky(13)); Spacer(); if !risks.isEmpty { Text("noroc +\(Int(b.luck * 100))%  XP +\(Int((b.xp - 1) * 100))%").font(.chunky(12)).foregroundStyle(Color.leaf) } }.lineLimit(1).minimumScaleFactor(0.7)
+            HStack { Text("Risks: \(risks.count) of \(d.rules.modes.riskMax)").font(.chunky(13)); Spacer(); if !risks.isEmpty { Text("luck +\(Int(b.luck * 100))%  XP +\(Int((b.xp - 1) * 100))%").font(.chunky(12)).foregroundStyle(Color.leaf) } }.lineLimit(1).minimumScaleFactor(0.7)
             ForEach(d.risks) { r in
                 let on = risks.contains(r.id)
                 Button { if on { risks.remove(r.id) } else if risks.count < d.rules.modes.riskMax { risks.insert(r.id) } else { game.sound.play(.denied) } } label: {
@@ -319,7 +319,7 @@ struct MerchantView: View {
     var body: some View {
         let s = game.save, item = sel, side: CGFloat = Style.wide ? 53 : 46, row: CGFloat = 16, gap: CGFloat = 4 // trei pe rând: toată marfa și prețurile încap
         VStack(spacing: 8) {
-            PanelHeader(title: "Negustor")
+            PanelHeader(title: "Merchant")
             HStack(alignment: .top, spacing: 10) {
                 HeroStage().frame(width: Game.stageWidth(.merchant))
                 VStack(spacing: 6) {
@@ -327,12 +327,12 @@ struct MerchantView: View {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: gap) {
                             ForEach(s.merchant.items) { i in
                                 let sold = s.merchant.sold.contains(i.id)
-                                Button { pick = i.id } label: { VStack(spacing: 1) { ItemCell(item: i, size: side, selected: item?.id == i.id, fresh: false); if sold { Text("Vândut").font(.chunky(12)).foregroundStyle(.white.opacity(0.75)).frame(height: row) } else { CoinLabel(s.price(of: i), size: 12).frame(height: row) } } }.buttonStyle(CellButton()).opacity(sold ? 0.5 : 1)
+                                Button { pick = i.id } label: { VStack(spacing: 1) { ItemCell(item: i, size: side, selected: item?.id == i.id, fresh: false); if sold { Text("Sold").font(.chunky(12)).foregroundStyle(.white.opacity(0.75)).frame(height: row) } else { CoinLabel(s.price(of: i), size: 12).frame(height: row) } } }.buttonStyle(CellButton()).opacity(sold ? 0.5 : 1)
                             }
-                            if let r = s.merchant.relic { Button { pick = Self.relic } label: { VStack(spacing: 1) { RelicCell(id: r, size: side, selected: item == nil); CoinLabel(s.relicCost, size: 12).frame(height: row) } }.buttonStyle(CellButton()).accessibilityLabel(GameData.shared.relic(r)?.name ?? "Relicvă") }
+                            if let r = s.merchant.relic { Button { pick = Self.relic } label: { VStack(spacing: 1) { RelicCell(id: r, size: side, selected: item == nil); CoinLabel(s.relicCost, size: 12).frame(height: row) } }.buttonStyle(CellButton()).accessibilityLabel(GameData.shared.relic(r)?.name ?? "Relic") }
                         }.padding(.horizontal, 2).padding(.top, 4).padding(.bottom, 4)
                     }.softEdges(4)
-                    Button { let ok = game.save.coins >= SaveGame.rerollPrice; game.edit { $0.rerollMerchant(seed: UInt64.random(in: 1 ... .max)) }; game.sound.play(ok ? .buy : .denied); pick = nil } label: { HStack(spacing: 6) { Text("Marfă nouă"); CoinLabel(SaveGame.rerollPrice, size: 13) } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)).disabled(s.coins < SaveGame.rerollPrice)
+                    Button { let ok = game.save.coins >= SaveGame.rerollPrice; game.edit { $0.rerollMerchant(seed: UInt64.random(in: 1 ... .max)) }; game.sound.play(ok ? .buy : .denied); pick = nil } label: { HStack(spacing: 6) { Text("New goods"); CoinLabel(SaveGame.rerollPrice, size: 13) } }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)).disabled(s.coins < SaveGame.rerollPrice)
                 }.frame(maxWidth: .infinity).slab(9)
                 Group {
                     if let i = item { offer(i) } else if let r = s.merchant.relic, let def = GameData.shared.relic(r) {
@@ -350,9 +350,9 @@ struct MerchantView: View {
         let s = game.save, sold = s.merchant.sold.contains(i.id), cost = s.price(of: i)
         return VStack(alignment: .leading, spacing: 7) {
             ItemTitle(item: i)
-            ScrollView { VStack(alignment: .leading, spacing: 8) { Text("Față de ce porți").font(.chunky(11, .semibold)).foregroundStyle(.white.opacity(0.7)); ItemInfo(item: i); RunePreview(item: i) }.padding(.bottom, 12) }.softEdges(12)
-            Button { game.edit { $0.buy(i.id) }; game.sound.play(.buy) } label: { if sold { Text("Vândut") } else { price(cost, s.coins) } }.buttonStyle(BlockButton(wide: true)).disabled(sold || s.coins < cost)
+            ScrollView { VStack(alignment: .leading, spacing: 8) { Text("Compared to what you wear").font(.chunky(11, .semibold)).foregroundStyle(.white.opacity(0.7)); ItemInfo(item: i); RunePreview(item: i) }.padding(.bottom, 12) }.softEdges(12)
+            Button { game.edit { $0.buy(i.id) }; game.sound.play(.buy) } label: { if sold { Text("Sold") } else { price(cost, s.coins) } }.buttonStyle(BlockButton(wide: true)).disabled(sold || s.coins < cost)
         }
     }
-    private func price(_ n: Int, _ have: Int) -> some View { HStack(spacing: 6) { Text(have < n ? "Prea scump" : "Cumpără"); CoinLabel(n, size: 14) } }
+    private func price(_ n: Int, _ have: Int) -> some View { HStack(spacing: 6) { Text(have < n ? "Too expensive" : "Buy"); CoinLabel(n, size: 14) } }
 }

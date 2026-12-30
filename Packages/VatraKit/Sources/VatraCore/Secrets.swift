@@ -91,7 +91,7 @@ extension GameSim {
     }
     /// Ce scrie pe o stelă și semnele desenate pe ea.
     public func inscription(_ p: Prop) -> (text: String, signs: [Int]) {
-        if p.tag == Dungeon.orderTag { return ("Pietrele cântă numai în rândul lor.", stoneOrder) }
+        if p.tag == Dungeon.orderTag { return ("The stones sing only in their own order.", stoneOrder) }
         let l = data.secrets.items
         return p.tag >= 0 && p.tag < l.count ? (l[p.tag].hint, []) : (data.secrets.camp, [])
     }

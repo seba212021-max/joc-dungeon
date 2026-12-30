@@ -54,14 +54,14 @@ struct ArenaView: View {
     @ViewBuilder private func top(_ h: ArenaHUD, _ l: LessonHUD?, _ w: CGFloat) -> some View {
         if l != nil {
             // o atingere în colț deschide pauza, unde tutorialul se poate sări
-            Text("Sari").font(.chunky(14)).foregroundStyle(.white.opacity(0.9)).padding(.horizontal, 9).frame(height: 26).background(ArtFrame(.stone))
+            Text("Skip").font(.chunky(14)).foregroundStyle(.white.opacity(0.9)).padding(.horizontal, 9).frame(height: 26).background(ArtFrame(.stone))
         } else {
             HStack(spacing: 6) {
-                Symbol("pauza", 15).frame(width: 26, height: 26).background(ArtFrame(.stone)).accessibilityElement().accessibilityLabel("Pauză").accessibilityAddTraits(.isButton).accessibilityAction { game.pause() }
+                Symbol("pauza", 15).frame(width: 26, height: 26).background(ArtFrame(.stone)).accessibilityElement().accessibilityLabel("Pause").accessibilityAddTraits(.isButton).accessibilityAction { game.pause() }
                 if let b = h.boss {
                     // viața bossului, în locul valurilor
-                    HStack(spacing: 4) { Symbol("craniu", 18); GeometryReader { r in ZStack(alignment: .leading) { Capsule().fill(.black.opacity(0.75)); Capsule().fill(Color.blood).frame(width: max(0, r.size.width - 3) * b).padding(1.5) } }.frame(width: w * 0.24, height: 8) }.accessibilityElement().accessibilityLabel("Bossul").accessibilityValue("\(Int((b * 100).rounded())) la sută")
-                } else { HStack(spacing: 4) { ForEach(0..<h.waves, id: \.self) { k in Rectangle().fill(k < h.wave ? Color.ember : .black.opacity(0.6)).frame(width: 7, height: 7).overlay(Rectangle().stroke(k < h.wave ? Color.gold : .white.opacity(0.4), lineWidth: 1)).rotationEffect(.degrees(45)) } }.accessibilityElement().accessibilityLabel("Valul \(h.wave) din \(h.waves)") }
+                    HStack(spacing: 4) { Symbol("craniu", 18); GeometryReader { r in ZStack(alignment: .leading) { Capsule().fill(.black.opacity(0.75)); Capsule().fill(Color.blood).frame(width: max(0, r.size.width - 3) * b).padding(1.5) } }.frame(width: w * 0.24, height: 8) }.accessibilityElement().accessibilityLabel("Boss").accessibilityValue("\(Int((b * 100).rounded())) percent")
+                } else { HStack(spacing: 4) { ForEach(0..<h.waves, id: \.self) { k in Rectangle().fill(k < h.wave ? Color.ember : .black.opacity(0.6)).frame(width: 7, height: 7).overlay(Rectangle().stroke(k < h.wave ? Color.gold : .white.opacity(0.4), lineWidth: 1)).rotationEffect(.degrees(45)) } }.accessibilityElement().accessibilityLabel("Wave \(h.wave) of \(h.waves)") }
             }
         }
     }
@@ -91,7 +91,7 @@ struct LifeArc: View {
             Edge(fill: 1, corner: corner).stroke(.white.opacity(0.18), style: .init(lineWidth: 4.5, lineCap: .round))
             Edge(fill: value, corner: corner).stroke(Color.white.opacity(0.85), style: .init(lineWidth: 4.5, lineCap: .round)).animation(.easeOut(duration: 0.7).delay(0.15), value: value)
             Edge(fill: value, corner: corner).stroke(shield ? Color.sky : low ? .blood : .leaf, style: .init(lineWidth: 4.5, lineCap: .round))
-        }.allowsHitTesting(false).accessibilityElement().accessibilityLabel("Viața").accessibilityValue("\(Int((value * 100).rounded())) la sută")
+        }.allowsHitTesting(false).accessibilityElement().accessibilityLabel("Health").accessibilityValue("\(Int((value * 100).rounded())) percent")
     }
 }
 
@@ -103,7 +103,7 @@ struct RelicBadge: View {
     /// Mărirea stă în afara butonului, ca forma lui rotundă să nu o taie.
     var body: some View { badge.bump(hud.ready, 1.2).scaleEffect(call ? 1.25 : 1, anchor: .bottomLeading) }
     @ViewBuilder private var badge: some View {
-        let b = Button { game.useRelic() } label: { image }.buttonStyle(.plain).accessibilityLabel("Relicva")
+        let b = Button { game.useRelic() } label: { image }.buttonStyle(.plain).accessibilityLabel("Relic")
         #if os(watchOS)
         if #available(watchOS 11.0, *) { b.clipShape(Circle()).handGestureShortcut(.primaryAction) } else { b }
         #else
@@ -141,12 +141,12 @@ struct LessonCard: View {
                 } else if !lesson.resting, !lesson.step.text.isEmpty {
                     Text(lesson.text).font(.chunky(18)).foregroundStyle(.white).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75).padding(.horizontal, 10).padding(.vertical, 5)
                         .background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.72))).frame(width: g.size.width * 0.9).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).padding(.top, g.size.width * 0.055 + 30)
-                    if lesson.of > 1 { HStack(spacing: 6) { ForEach(0..<lesson.of, id: \.self) { k in Circle().fill(k < lesson.count ? Color.leaf : .black.opacity(0.6)).frame(width: 9, height: 9).overlay(Circle().stroke(.white.opacity(0.7), lineWidth: 1)) } }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 24).accessibilityElement().accessibilityLabel("\(lesson.count) din \(lesson.of)") }
+                    if lesson.of > 1 { HStack(spacing: 6) { ForEach(0..<lesson.of, id: \.self) { k in Circle().fill(k < lesson.count ? Color.leaf : .black.opacity(0.6)).frame(width: 9, height: 9).overlay(Circle().stroke(.white.opacity(0.7), lineWidth: 1)) } }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 24).accessibilityElement().accessibilityLabel("\(lesson.count) of \(lesson.of)") }
                     if lesson.hand, let hand { HandHint(move: hand, slow: lesson.slow, frozen: frozen).position(x: g.size.width / 2, y: g.size.height * 0.76).transition(.opacity) }
                 }
                 HStack(spacing: 5) { ForEach(0..<5, id: \.self) { k in Rectangle().fill(k < lesson.step.rawValue || lesson.won && k == lesson.step.rawValue ? Color.ember : .black.opacity(0.6)).frame(width: 7, height: 7).overlay(Rectangle().stroke(Color.gold, lineWidth: 1)).rotationEffect(.degrees(45)) } }.position(x: g.size.width / 2, y: g.size.height - 12)
             }
-        }.animation(.spring(duration: 0.3), value: lesson).accessibilityElement(children: .combine).accessibilityValue(lesson.way.map { "Lumina e spre " + LessonHUD.ways[$0] } ?? "")
+        }.animation(.spring(duration: 0.3), value: lesson).accessibilityElement(children: .combine).accessibilityValue(lesson.way.map { "Light direction: " + LessonHUD.ways[$0] } ?? "")
     }
 }
 /// Pauza: aceleași două butoane mari și în luptă, și în tutorial.
@@ -155,9 +155,9 @@ struct PauseCard: View {
     let lesson: Bool
     var body: some View {
         VStack(spacing: 8) {
-            CarvedTitle("Pauză", 24)
-            Button { game.resume() } label: { Text("Continuă").font(.chunky(18)).frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
-            Button { game.abandon() } label: { Text(lesson ? "Sari peste tutorial" : "Ieși cu prada").font(.chunky(16)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 46) }.buttonStyle(WatchButton())
+            CarvedTitle("Pause", 24)
+            Button { game.resume() } label: { Text("Continue").font(.chunky(18)).frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
+            Button { game.abandon() } label: { Text(lesson ? "Skip the tutorial" : "Leave with loot").font(.chunky(16)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 46) }.buttonStyle(WatchButton())
         }.foregroundStyle(.white).padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.78))
     }
 }

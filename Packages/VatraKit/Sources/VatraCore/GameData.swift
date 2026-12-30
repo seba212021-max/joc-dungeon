@@ -2,14 +2,14 @@ import Foundation
 
 public enum Rarity: String, Codable, CaseIterable, Comparable, CodingKeyRepresentable, Sendable {
     case comun, rar, unic, mitic
-    public var name: String { switch self { case .comun: "Comun"; case .rar: "Rar"; case .unic: "Unic"; case .mitic: "Mitic" } }
+    public var name: String { switch self { case .comun: "Common"; case .rar: "Rare"; case .unic: "Unique"; case .mitic: "Mythic" } }
     public var rank: Int { Self.allCases.firstIndex(of: self)! }
     public static func < (a: Rarity, b: Rarity) -> Bool { a.rank < b.rank }
 }
 
 public enum Slot: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable {
     case melee, ranged, armor
-    public var name: String { switch self { case .melee: "Armă"; case .ranged: "Arc"; case .armor: "Armură" } }
+    public var name: String { switch self { case .melee: "Weapon"; case .ranged: "Bow"; case .armor: "Armor" } }
 }
 
 /// Efecte cumulabile, folosite de obiecte unice și rune. Valorile vin din JSON.
@@ -26,75 +26,75 @@ public enum FX: String, Codable, CaseIterable, CodingKeyRepresentable, Sendable 
     case damage, reduction, bossDamage, xp, coins, lives, potionHeal, regen, lastStand, drops, mythicLuck, discount, runePoints, headstart, ash
     /// Descriere scurtă pentru efectele de bază ale obiectelor.
     public func describe(_ v: Double) -> String {
-        let p = "\(v >= 0 ? "+" : "")\(Ro.decimal(v * 100))%"
+        let p = "\(v >= 0 ? "+" : "")\(Say.decimal(v * 100))%"
         switch self {
-        case .burn: return "Arde: \(p) daune în timp"
-        case .poison: return "Otrăvește: \(p) daune în timp"
-        case .chain: return "Fulger în lanț: \(p) șansă"
-        case .frost: return "Încetinește: \(p) șansă"
-        case .lifesteal: return "Fură viață: \(p) din daune"
-        case .crit: return "\(p) șansă critică"
-        case .critDamage: return "\(p) daune critice"
-        case .execute: return "\(p) daune la dușmani răniți"
-        case .opener: return "\(p) daune la viață plină"
-        case .shockwave: return "Undă la a treia lovitură: \(p)"
-        case .echo: return "Lovitură dublă: \(p) șansă"
-        case .weaken: return "Slăbește dușmanii: \(p)"
-        case .explode: return "Dușmanii uciși explodează: \(p)"
-        case .attackSpeed: return "\(p) viteză de atac"
-        case .arrowReturn: return "Păstrează săgeata: \(p) șansă"
-        case .pierce: return "Străpunge +\(Int(v))"
-        case .multishot: return "+\(Ro.count(Int(v), "săgeată", "săgeți")) pe tragere"
-        case .blastArrow: return "Săgeți explozive: \(p)"
-        case .arrowDamage: return "\(p) daune cu arcul"
-        case .arrows: return "+\(Ro.count(Int(v), "săgeată", "săgeți")) în tolbă"
-        case .maxHP: return "\(p) viață maximă"
-        case .thorns: return "Întoarce \(p) din daune"
-        case .aura: return "Aură de jar: \(p) pe secundă"
-        case .rollCooldown: return "Rostogolire mai deasă: \(p)"
-        case .rollFire: return "Rostogolire cu foc: \(p)"
-        case .potionCooldown: return "Poțiune mai deasă: \(p)"
-        case .relicCooldown: return "Relicve mai dese: \(p)"
-        case .relicDamage: return "\(p) putere pentru relicve"
-        case .essence: return "\(p) esență"
-        case .luck: return "\(p) noroc la pradă"
-        case .moveSpeed: return "\(p) viteză de mișcare"
-        case .dodge: return "\(p) șansă de eschivă"
-        case .fury: return "\(p) daune sub jumătate de viață"
-        case .killHeal: return "Vindecă \(p) la fiecare dușman ucis"
-        case .damage: return "\(p) la toate daunele"
-        case .reduction: return "\(p) daune evitate"
-        case .bossDamage: return "\(p) daune la elite și boși"
-        case .xp: return "\(p) experiență"
-        case .coins: return "\(p) monede"
-        case .lives: return "\(v >= 0 ? "+" : "−")\(Ro.count(Int(abs(v)), "viață", "vieți")) pe misiune"
-        case .potionHeal: return "\(p) la vindecarea poțiunii"
-        case .regen: return "\(p) viață pe secundă în afara luptei"
-        case .lastStand: return "O lovitură mortală te lasă în viață, o dată la fiecare vatră"
-        case .drops: return "\(p) șansă de obiecte de la dușmani"
-        case .mythicLuck: return "\(p) șansă de obiecte Mitice"
-        case .discount: return "Prețuri mai mici: \(p)"
-        case .runePoints: return "+\(Ro.count(Int(v), "punct", "puncte")) de rune"
-        case .headstart: return "Obiectele păstrate pornesc cu \(Int(v)) mai sus"
-        case .ash: return "\(p) Cenușă"
-        case .steam: return "Foc și gheață laolaltă: explozie de abur, \(p)"
-        case .plague: return "Otrava trece la dușmanii din jur când unul moare"
-        case .overload: return "Fulgerul îngheață ținta \(Ro.decimal(v)) s"
-        case .killShield: return "Dușman ucis: scut de \(p) din viață"
-        case .gravity: return "A treia lovitură trage dușmanii spre tine"
-        case .homing: return "Săgețile își caută ținta"
-        case .boomerang: return "Săgețile se întorc și lovesc iar"
-        case .rollStrike: return "Rostogolirea lovește: \(p) din armă"
-        case .potionNova: return "Poțiunea explodează în jurul tău"
-        case .killRelic: return "Dușman ucis: relicve cu \(Ro.decimal(v)) s mai aproape"
-        case .wispOnKill: return "Dușman ucis: \(p) șansă de licăr aliat"
-        case .momentum: return "În mișcare: până la \(p) daune"
-        case .stillness: return "Pe loc: \(p) daune"
-        case .frenzy: return "\(p) viteză la fiecare lovitură, adunat"
-        case .timeWarp: return "Eschivă prin pericol: lumea încetinește \(Ro.decimal(v)) s"
-        case .emberShots: return "Tragi cu \(Int(v)) esență în loc de săgeți"
-        case .bloodCost: return "Fiecare atac te costă \(Ro.decimal(v * 100))% din viață"
-        case .taken: return "Primești \(p) daune"
+        case .burn: return "Burns: \(p) damage over time"
+        case .poison: return "Poisons: \(p) damage over time"
+        case .chain: return "Chain lightning: \(p) chance"
+        case .frost: return "Slows: \(p) chance"
+        case .lifesteal: return "Life steal: \(p) of damage"
+        case .crit: return "\(p) critical chance"
+        case .critDamage: return "\(p) critical damage"
+        case .execute: return "\(p) damage to wounded enemies"
+        case .opener: return "\(p) damage at full health"
+        case .shockwave: return "Wave on the third hit: \(p)"
+        case .echo: return "Double strike: \(p) chance"
+        case .weaken: return "Weakens enemies: \(p)"
+        case .explode: return "Slain enemies explode: \(p)"
+        case .attackSpeed: return "\(p) attack speed"
+        case .arrowReturn: return "Keeps the arrow: \(p) chance"
+        case .pierce: return "Pierces +\(Int(v))"
+        case .multishot: return "+\(Say.count(Int(v), "arrow", "arrows")) per shot"
+        case .blastArrow: return "Explosive arrows: \(p)"
+        case .arrowDamage: return "\(p) bow damage"
+        case .arrows: return "+\(Say.count(Int(v), "arrow", "arrows")) in your quiver"
+        case .maxHP: return "\(p) maximum health"
+        case .thorns: return "Returns \(p) of damage"
+        case .aura: return "Ember aura: \(p) per second"
+        case .rollCooldown: return "More frequent rolls: \(p)"
+        case .rollFire: return "Fire roll: \(p)"
+        case .potionCooldown: return "More frequent potions: \(p)"
+        case .relicCooldown: return "More frequent relics: \(p)"
+        case .relicDamage: return "\(p) relic power"
+        case .essence: return "\(p) essence"
+        case .luck: return "\(p) loot luck"
+        case .moveSpeed: return "\(p) movement speed"
+        case .dodge: return "\(p) dodge chance"
+        case .fury: return "\(p) damage below half health"
+        case .killHeal: return "Heals \(p) for every enemy slain"
+        case .damage: return "\(p) to all damage"
+        case .reduction: return "\(p) damage prevented"
+        case .bossDamage: return "\(p) damage to elites and bosses"
+        case .xp: return "\(p) experience"
+        case .coins: return "\(p) coins"
+        case .lives: return "\(v >= 0 ? "+" : "−")\(Say.count(Int(abs(v)), "life", "lives")) per mission"
+        case .potionHeal: return "\(p) potion healing"
+        case .regen: return "\(p) health per second outside combat"
+        case .lastStand: return "A deadly hit leaves you alive, once per hearth"
+        case .drops: return "\(p) chance of items from enemies"
+        case .mythicLuck: return "\(p) chance of Mythic items"
+        case .discount: return "Lower prices: \(p)"
+        case .runePoints: return "+\(Say.count(Int(v), "rune point", "rune points"))"
+        case .headstart: return "Kept items start \(Int(v)) higher"
+        case .ash: return "\(p) Ash"
+        case .steam: return "Fire and ice together: steam explosion, \(p)"
+        case .plague: return "Poison spreads to nearby enemies when one dies"
+        case .overload: return "Lightning freezes the target for \(Say.decimal(v)) s"
+        case .killShield: return "Enemy slain: shield of \(p) of health"
+        case .gravity: return "The third hit pulls enemies toward you"
+        case .homing: return "Arrows seek their target"
+        case .boomerang: return "Arrows come back and strike again"
+        case .rollStrike: return "Your roll strikes: \(p) of weapon damage"
+        case .potionNova: return "Your potion explodes around you"
+        case .killRelic: return "Enemy slain: relics return \(Say.decimal(v)) s sooner"
+        case .wispOnKill: return "Enemy slain: \(p) chance of an allied wisp"
+        case .momentum: return "Moving: up to \(p) damage"
+        case .stillness: return "Standing still: \(p) damage"
+        case .frenzy: return "\(p) speed with every hit, stacking"
+        case .timeWarp: return "Dodge through danger: the world slows for \(Say.decimal(v)) s"
+        case .emberShots: return "You shoot with \(Int(v)) essence instead of arrows"
+        case .bloodCost: return "Every attack costs you \(Say.decimal(v * 100))% of your health"
+        case .taken: return "You take \(p) damage"
         }
     }
 }
@@ -127,7 +127,7 @@ public struct RuneDef: Codable, Identifiable, Sendable {
     public var priceText: String? { price.map { $0.sorted { $0.key.rawValue < $1.key.rawValue }.map { $0.key.describe($0.value) }.joined(separator: ", ") } }
     public func text(tier: Int) -> String {
         let v = values[clamp(tier, 1, values.count) - 1]
-        return desc.replacingOccurrences(of: "{%}", with: Ro.decimal(v * 100) + "%").replacingOccurrences(of: "{n}", with: Ro.decimal(v))
+        return desc.replacingOccurrences(of: "{%}", with: Say.decimal(v * 100) + "%").replacingOccurrences(of: "{n}", with: Say.decimal(v))
     }
 }
 

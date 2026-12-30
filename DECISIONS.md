@@ -2,7 +2,7 @@
 
 | Decizie | De ce |
 |---|---|
-| **Numele**: VATRA, eroul Iscar, 5 zone subterane cu nume și creaturi inventate | Originalitate; limba jocului e româna |
+| **Numele**: VATRA, eroul Iscar, 5 zone subterane cu nume și creaturi inventate | Originalitate; limba jocului a fost româna până la build-ul 60, apoi engleza |
 | **iPhone: Metal scris de mână**, prin MTKView | SceneKit e deprecat pe toate platformele din iOS 26 (documentația Apple). RealityKit ar limita controlul asupra luminilor și al instancing-ului. Un singur format de vârf și un singur tip de instanță acoperă tot jocul |
 | **Shaderele se compilează la pornire**, din text | Xcode 26 cere descărcarea separată a uneltelor Metal pentru fișiere `.metal`; așa proiectul se deschide direct |
 | **Ceas: SpriteKit + sprite-uri redate din aceleași modele voxel** | Metal și RealityKit nu există pe watchOS, SceneKit e deprecat. Sprite-urile gata redate consumă puțin |
@@ -119,3 +119,4 @@
 - Când bossul acoperă eroul, eroul se desenează în fața lui, pe aceeași rază a camerei. O plasă transparentă pe boss strica silueta bossului și tot nu arăta eroul.
 - Obiectivul și lecțiile stau în coloana din stânga, sub viață; mijlocul ecranului rămâne liber pentru luptă. Butoanele se estompează când au un dușman în spate.
 - Numerele de daune caută un loc liber; când nu mai e niciunul, se adună în ultimul.
+- La cererea utilizatorului, toate textele din joc au trecut în engleză (telefon, ceas, VoiceOver, date), fără opțiune de limbă. ID-urile din date și din salvări au rămas aceleași, deci progresul vechi se deschide neschimbat. Numele VATRA și eroul Iscar au rămas. Documentele, instalarea și jurnalele probelor sunt tot în română.

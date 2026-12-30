@@ -34,7 +34,7 @@ struct CoinLabel: View {
     init(_ n: Int, size: CGFloat = 16) { self.n = n; self.size = size }
     var body: some View {
         HStack(spacing: 4) { Symbol("moneda", size * 1.45); Text("\(n)").font(.chunky(size)).monospacedDigit().foregroundStyle(Color.gold).contentTransition(.numericText()) }
-            .accessibilityElement(children: .ignore).accessibilityLabel("Monede: \(n)")
+            .accessibilityElement(children: .ignore).accessibilityLabel("Coins: \(n)")
     }
 }
 extension Rarity {
@@ -59,7 +59,7 @@ struct ItemCell: View {
         }
         .overlay { if selected { ArtFrame(.selected) } }
         .frame(width: size, height: size)
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(item.name()), \(item.rarity.name), putere \(item.power)" + (equipped ? ", echipat" : item.isNew && fresh ? ", nou" : ""))
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(item.name()), \(item.rarity.name), power \(item.power)" + (equipped ? ", equipped" : item.isNew && fresh ? ", new" : ""))
     }
     private func gem(_ c: Color, _ s: CGFloat) -> some View { Rectangle().fill(c).frame(width: s, height: s).overlay(Rectangle().stroke(Color.ink, lineWidth: 1)).rotationEffect(.degrees(45)).padding(s * 0.2) }
 }

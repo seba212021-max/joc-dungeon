@@ -53,16 +53,16 @@ struct TouchSurface: View {
 enum HandMove: Int, CaseIterable {
     case drag, lift, flick, tap, crown, pinch, second
     static let practice: [HandMove] = [.drag, .flick, .tap, .crown, .pinch, .second]
-    var title: String { switch self { case .drag, .lift: "Mers"; case .flick: "Rostogolire"; case .tap: "Relicva"; case .crown: "Coroana"; case .pinch: "Două degete"; case .second: "Al doilea deget" } }
+    var title: String { switch self { case .drag, .lift: "Walking"; case .flick: "Rolling"; case .tap: "Relic"; case .crown: "Crown"; case .pinch: "Double pinch"; case .second: "Second finger" } }
     var text: String {
         switch self {
-        case .drag: "Ține și trage. Ridici, eroul atacă"
-        case .lift: "Ridică degetul. Eroul atacă singur"
-        case .flick: "Mișcă scurt și repede"
-        case .tap: "Atinge scurt, oriunde"
-        case .crown: "Rotește: alegi altă relicvă"
-        case .pinch: "Lipește degetele de două ori"
-        case .second: "Atinge cu alt deget"
+        case .drag: "Hold and drag. Lift, the hero attacks"
+        case .lift: "Lift your finger. The hero attacks alone"
+        case .flick: "Move short and fast"
+        case .tap: "Tap briefly, anywhere"
+        case .crown: "Turn it: pick another relic"
+        case .pinch: "Pinch your fingers twice"
+        case .second: "Tap with another finger"
         }
     }
     /// Cât durează o buclă și momentul cel mai grăitor, pentru imaginile oprite.
@@ -131,39 +131,39 @@ struct GesturesView: View {
                 if move == .pinch { pinch } else { TouchSurface(second: move == .second, send: touch) { pad.cancel() } }
             }.frame(maxHeight: .infinity)
             HStack(spacing: 0) {
-                arrow("stanga", -1, "Gestul dinainte")
-                Text("\(k + 1) din \(HandMove.practice.count)").font(.chunky(13)).frame(maxWidth: .infinity)
-                arrow("dreapta", 1, "Gestul următor")
+                arrow("stanga", -1, "Previous gesture")
+                Text("\(k + 1) of \(HandMove.practice.count)").font(.chunky(13)).frame(maxWidth: .infinity)
+                arrow("dreapta", 1, "Next gesture")
             }
         }.foregroundStyle(.white).padding(.horizontal, 8).background(WatchBackdrop())
     }
     private func arrow(_ s: String, _ d: Int, _ l: String) -> some View { Button { let n = HandMove.practice.count; k = (k + d + n) % n; done = 0; note = nil; pad = TouchPad(TouchReader()) } label: { Symbol(s, 22).frame(width: 60, height: 44).contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel(l) }
-    private func good() { done += 1; say(done == 1 ? "Bravo!" : "Bravo! \(done)"); game.play(.win) }
+    private func good() { done += 1; say(done == 1 ? "Well done!" : "Well done! \(done)"); game.play(.win) }
     private func say(_ t: String) { note = t; let n = done, i = k; DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { if n == done, i == k { note = nil } } }
     @ViewBuilder private var pinch: some View {
-        let b = Button { good() } label: { Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(RoundedRectangle(cornerRadius: 12)) }.buttonStyle(.plain).accessibilityLabel("Exersează")
+        let b = Button { good() } label: { Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(RoundedRectangle(cornerRadius: 12)) }.buttonStyle(.plain).accessibilityLabel("Practice")
         #if os(watchOS)
         if #available(watchOS 11.0, *) { b.handGestureShortcut(.primaryAction) } else { b }
         #else
-        b.disabled(true).overlay(alignment: .bottom) { Text("Doar pe ceasul adevărat").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.8)).padding(.bottom, 6) }
+        b.disabled(true).overlay(alignment: .bottom) { Text("Only on the real watch").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.8)).padding(.bottom, 6) }
         #endif
     }
     private func touch(_ id: AnyHashable, _ p: TouchPad.Phase, _ at: CGPoint, _ t: Double) {
         let was = pad.reader.down, two = pad.most
         let c = pad.handle(id, p, Vec2(at.x, at.y), t)
         if move == .second {
-            if c == .relic, pad.reader.down { good() } else if was, !pad.reader.down { note = two > 1 ? note : "Ține un deget și atinge cu altul" }
+            if c == .relic, pad.reader.down { good() } else if was, !pad.reader.down { note = two > 1 ? note : "Hold one finger and tap with another" }
             return
         }
         guard c != nil || (was && !pad.reader.down) else { return }
         let g: TouchReader.Gesture? = if case .roll = c { .flick } else { pad.reader.last }
         switch (move, g) {
         case (.drag, .drag?), (.flick, .flick?), (.tap, .tap?): good()
-        case (.crown, _): say("Rotește coroana")
-        case (_, .tap?): say("Asta e atingere")
-        case (_, .flick?): say("Asta e glisare")
-        case (_, .drag?): say("Asta e tragere")
-        case (_, .press?): say("Ai ținut pe loc")
+        case (.crown, _): say("Turn the crown")
+        case (_, .tap?): say("That's a tap")
+        case (_, .flick?): say("That's a swipe")
+        case (_, .drag?): say("That's a drag")
+        case (_, .press?): say("You held still")
         default: break
         }
     }
@@ -176,11 +176,11 @@ struct RemindView: View {
         GeometryReader { g in
             let small = g.size.height < 190
             VStack(spacing: small ? 4 : 6) {
-                Text("Bine ai revenit").font(.carved(small ? 16 : 19)).foregroundStyle(Color.gold)
-                row("dreapta", "Ține și trage", "mergi", small)
-                row("rostogol", "Glisează", "te ferești", small)
-                row("esenta", "Atinge", "relicva", small)
-                Button { game.reminded() } label: { Text("Am înțeles").font(.chunky(17)).frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
+                Text("Welcome back").font(.carved(small ? 16 : 19)).foregroundStyle(Color.gold)
+                row("dreapta", "Hold and drag", "walk", small)
+                row("rostogol", "Swipe", "dodge", small)
+                row("esenta", "Tap", "relic", small)
+                Button { game.reminded() } label: { Text("Got it").font(.chunky(17)).frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(WatchButton(kind: .primary, down: .primaryDown))
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.foregroundStyle(.white).padding(.horizontal, 6).background(WatchBackdrop())
     }

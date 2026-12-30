@@ -5,11 +5,11 @@ public enum WatchTip: String, Codable, CaseIterable, Sendable {
     case danger, perfect, crown, pinch, doors
     public var text: String {
         switch self {
-        case .danger: "Semnul roșu lovește. Ieși din el"
-        case .perfect: "Rostogolire perfectă: relicva se încarcă"
-        case .crown: "Rotește coroana: altă relicvă"
-        case .pinch: "Lipește degetele de două ori: relicva"
-        case .doors: "Alege drumul: atinge o ușă"
+        case .danger: "Red marks strike. Step out"
+        case .perfect: "Perfect roll: your relic charges"
+        case .crown: "Turn the crown: another relic"
+        case .pinch: "Pinch fingers twice: use relic"
+        case .doors: "Choose your path: tap a door"
         }
     }
 }

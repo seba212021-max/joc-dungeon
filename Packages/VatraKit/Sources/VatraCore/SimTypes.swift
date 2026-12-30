@@ -157,14 +157,14 @@ public enum TutorialStep: Int, CaseIterable, Sendable, Codable {
     case move, attack, roll, bow, potion, relic, hearth, done
     public var text: String {
         switch self {
-        case .move: "Trage de joystick și mergi spre lumină"
-        case .attack: "Ține apăsat pe ARMĂ: a treia lovitură e cea mai tare"
-        case .roll: "Apasă ROSTOGOLIRE ca să treci prin pericol"
-        case .bow: "Trage cu ARCUL peste apă"
-        case .potion: "Ești rănit. Bea POȚIUNEA"
-        case .relic: "Folosește RELICVA pe grupul de dușmani"
-        case .hearth: "Stai lângă vatră ca să o aprinzi"
-        case .done: "Vatra arde. Ești gata!"
+        case .move: "Drag the joystick and walk to the light"
+        case .attack: "Hold the WEAPON: the third hit is the strongest"
+        case .roll: "Press ROLL to pass through danger"
+        case .bow: "Shoot the BOW across the water"
+        case .potion: "You are wounded. Drink the POTION"
+        case .relic: "Use the RELIC on the group of enemies"
+        case .hearth: "Stand by the hearth to light it"
+        case .done: "The hearth burns. You're ready!"
         }
     }
 }

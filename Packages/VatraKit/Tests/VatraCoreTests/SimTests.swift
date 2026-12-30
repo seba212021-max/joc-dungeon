@@ -212,8 +212,8 @@ final class SimTests: XCTestCase {
             XCTAssertGreaterThan(warn, 0, id); XCTAssertGreaterThan(hit, warn, id)
         }
     }
-    func testRomanianCounts() {
-        XCTAssertEqual([0, 1, 2, 19, 20, 101, 119, 120].map { Ro.count($0, "monedă", "monede") }, ["0 monede", "1 monedă", "2 monede", "19 monede", "20 de monede", "101 monede", "119 monede", "120 de monede"])
+    func testCounts() {
+        XCTAssertEqual([0, 1, 2, 19, 20, 101, 119, 120].map { Say.count($0, "coin", "coins") }, ["0 coins", "1 coin", "2 coins", "19 coins", "20 coins", "101 coins", "119 coins", "120 coins"])
     }
     /// F4: avertizarea haptică vine înainte de lovitură.
     func testWarningComesBeforeHit() {

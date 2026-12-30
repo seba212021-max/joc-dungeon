@@ -8,7 +8,7 @@ public enum WatchLook: String, Codable, CaseIterable, Sendable {
     case quality
     /// 30 de cadre și efecte puține, pentru baterie.
     case saver
-    public var name: String { switch self { case .performance: "Performanță"; case .quality: "Calitate"; case .saver: "Economie" } }
+    public var name: String { switch self { case .performance: "Performance"; case .quality: "Quality"; case .saver: "Saver" } }
     public var next: WatchLook { let a = Self.allCases; return a[(a.firstIndex(of: self)! + 1) % a.count] }
 }
 /// Ritmul ceasului. Dacă ceasul nu ține pasul, întâi scad efectele, abia la urmă cadrele.
@@ -18,9 +18,9 @@ public struct WatchPace: Sendable, Equatable {
     public struct Step: Sendable, Equatable { public let fps: Int, tier: Int, name: String }
     public static func steps(_ l: WatchLook) -> [Step] {
         switch l {
-        case .performance: [Step(fps: 60, tier: 0, name: "Maximă"), Step(fps: 60, tier: 1, name: "Înaltă"), Step(fps: 60, tier: 2, name: "Medie"), Step(fps: 30, tier: 1, name: "30 de cadre")]
-        case .quality: [Step(fps: 30, tier: -1, name: "Tot ce poate"), Step(fps: 30, tier: 0, name: "Maximă"), Step(fps: 30, tier: 1, name: "Înaltă")]
-        case .saver: [Step(fps: 30, tier: 1, name: "Economie")]
+        case .performance: [Step(fps: 60, tier: 0, name: "Maximum"), Step(fps: 60, tier: 1, name: "High"), Step(fps: 60, tier: 2, name: "Medium"), Step(fps: 30, tier: 1, name: "30 frames")]
+        case .quality: [Step(fps: 30, tier: -1, name: "All it can do"), Step(fps: 30, tier: 0, name: "Maximum"), Step(fps: 30, tier: 1, name: "High")]
+        case .saver: [Step(fps: 30, tier: 1, name: "Saver")]
         }
     }
     public let look: WatchLook

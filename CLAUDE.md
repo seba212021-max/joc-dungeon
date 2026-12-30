@@ -1,6 +1,6 @@
 # VATRA: note de lucru
 
-Citește PROGRESS.md întâi, apoi SPEC.md. Deciziile stau în DECISIONS.md. Textele din joc sunt în română.
+Citește PROGRESS.md întâi, apoi SPEC.md. Deciziile stau în DECISIONS.md. Textele din joc sunt în engleză; documentele, comentariile și jurnalele probelor rămân în română.
 
 ## Comenzi (Linux, prin Docker)
 - Teste (rapid, optimizat): `scripts/swift.sh test -c release -Xswiftc -enable-testing --parallel` (un singur test: adaugă `--filter NumeTest`)

@@ -90,7 +90,7 @@ final class WatchArtTests: XCTestCase {
         var ups: [Int] = []; for k in 0..<60_000 { let g = p.grade; if p.frame(p.grade < 3 ? 1.0 / 33 : 1.0 / 30), p.grade < g { ups.append(k) } }
         XCTAssertGreaterThan(ups.count, 1); XCTAssertLessThan(ups.count, 12); XCTAssertEqual(p.next(.performance).grade, p.grade)
         XCTAssertEqual(WatchPace.steps(.performance).dropLast().map(\.tier), [0, 1, 2])
-        var s = WatchPace(.saver); for _ in 0..<2000 { _ = s.frame(1.0 / 15) }; XCTAssertEqual(s.step.name, "Economie")
+        var s = WatchPace(.saver); for _ in 0..<2000 { _ = s.frame(1.0 / 15) }; XCTAssertEqual(s.step.name, "Saver")
         // Calitate stă la 30 și coboară doar efectele
         var q = WatchPace(.quality); XCTAssertEqual(q.step.tier, -1); for _ in 0..<2000 { _ = q.frame(1.0 / 30) }; XCTAssertEqual(q.step.tier, -1); XCTAssertEqual(q.now, 30)
         for _ in 0..<400 { _ = q.frame(1.0 / 20) }; XCTAssertGreaterThan(q.step.tier, -1); XCTAssertEqual(q.step.fps, 30); XCTAssertEqual(q.next(.performance).step.tier, 0)

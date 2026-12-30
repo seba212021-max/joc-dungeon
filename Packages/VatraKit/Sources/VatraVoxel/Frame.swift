@@ -62,9 +62,9 @@ public struct Quality: Sendable, Equatable {
     public var ultra = false, torches = 0, air = 0, occlusion = 0, soft = 0, sharpen: Float = 0
     /// Cât de gros e praful luminat din aer. Mai mult de atât ar spăla culorile.
     public var haze: Float = 0.35
-    public static let low = Quality(name: "Scăzută", scale: 0.55, lights: 6, particles: 260, shadowSize: 1024, shadows: false, bloom: false, maxInstances: 1600)
-    public static let medium = Quality(name: "Medie", scale: 0.75, lights: 12, particles: 600, shadowSize: 1536, shadows: true, bloom: true, maxInstances: 2600)
-    public static let high = Quality(name: "Ridicată", scale: 1.0, lights: 20, particles: 1100, shadowSize: 2048, shadows: true, bloom: true, maxInstances: 4000, minScale: 0.7, maxScale: 1)
+    public static let low = Quality(name: "Low", scale: 0.55, lights: 6, particles: 260, shadowSize: 1024, shadows: false, bloom: false, maxInstances: 1600)
+    public static let medium = Quality(name: "Medium", scale: 0.75, lights: 12, particles: 600, shadowSize: 1536, shadows: true, bloom: true, maxInstances: 2600)
+    public static let high = Quality(name: "High", scale: 1.0, lights: 20, particles: 1100, shadowSize: 2048, shadows: true, bloom: true, maxInstances: 4000, minScale: 0.7, maxScale: 1)
     public static let ultra = Quality(name: "Ultra", scale: 1.0, lights: 32, particles: 2600, shadowSize: 4096, shadows: true, bloom: true, maxInstances: 8000, minScale: 0.8, maxScale: 1.3, ultra: true, torches: 4, air: 20, occlusion: 12, soft: 16, sharpen: 0.35)
     /// Ultra la 120 de cadre: aceleași efecte, cu mai puține probe, ca să încapă în jumătate din timp.
     public static let swift = Quality(name: "Ultra", scale: 0.9, lights: 24, particles: 1800, shadowSize: 3072, shadows: true, bloom: true, maxInstances: 6000, minScale: 0.6, maxScale: 1, ultra: true, torches: 2, air: 10, occlusion: 6, soft: 9, sharpen: 0.5)

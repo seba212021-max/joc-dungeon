@@ -14,16 +14,16 @@ struct WatchLab: View {
             let k = large ? min(1.5, (g.size.height - 34) / Self.screen.height) : Self.real
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 9) {
-                    Text("Ceasul de probă").font(.carved(19)).foregroundStyle(Color.gold)
-                    Text("Aceeași aplicație ca pe ceas, cu o copie a progresului tău. Nimic de aici nu se păstrează pe telefon.").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
-                    Button(large ? "Mărime reală" : "Mărește") { large.toggle() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
-                    Button("Ca la prima pornire") { game.openWatchLab(fresh: true) }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
-                    Button("Închide ceasul") { game.closeWatchLab() }.buttonStyle(BlockButton(wide: true))
+                    Text("Test watch").font(.carved(19)).foregroundStyle(Color.gold)
+                    Text("The same app as on the watch, with a copy of your progress. Nothing here is saved on the phone.").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+                    Button(large ? "Real size" : "Enlarge") { large.toggle() }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
+                    Button("Like the first launch") { game.openWatchLab(fresh: true) }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
+                    Button("Close the watch") { game.closeWatchLab() }.buttonStyle(BlockButton(wide: true))
                 }.frame(width: 200)
                 Spacer(minLength: 0)
                 HStack(spacing: 5) { face(k); Crown(k: k) { watch.crownTicks.turns.send($0) } }
                 Spacer(minLength: 0)
-                Text("Rotița din dreapta ecranului e coroana. Trage de ea în sus sau în jos.").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true).frame(width: 130, alignment: .leading)
+                Text("The wheel to the right of the screen is the crown. Drag it up or down.").font(.chunky(12, .medium)).foregroundStyle(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true).frame(width: 130, alignment: .leading)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.foregroundStyle(.white).background(Color(red: 0.07, green: 0.06, blue: 0.08).ignoresSafeArea()).contentShape(Rectangle())
     }
@@ -56,7 +56,7 @@ struct WatchLab: View {
                     let n = Int((-v.translation.height / step).rounded(.towardZero)), d = n - used
                     if d != 0 { used = n; turn(d) }
                 }.onEnded { _ in used = 0; offset = 0 })
-                .accessibilityElement().accessibilityLabel("Coroana").accessibilityAdjustableAction { turn($0 == .increment ? 1 : -1) }
+                .accessibilityElement().accessibilityLabel("Crown").accessibilityAdjustableAction { turn($0 == .increment ? 1 : -1) }
                 .offset(y: -34 * k)
         }
     }

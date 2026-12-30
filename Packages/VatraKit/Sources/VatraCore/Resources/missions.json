@@ -1,9 +1,9 @@
 [
-  {"id": "drum", "name": "Drumul vetrelor", "desc": "Aprinde trei vetre și învinge bossul zonei.", "xp": 1, "coins": 1, "luck": 0, "after": 0, "hearths": 3, "rewards": 0},
-  {"id": "supravietuire", "name": "Asediul", "desc": "Aprinde vatra din mijloc și rezistă până se face ziuă.", "xp": 1.15, "coins": 1.1, "luck": 0.08, "after": 1, "hearths": 1, "rewards": 2, "time": 150, "every": 9, "group": 3},
-  {"id": "escorta", "name": "Purtătorul de jar", "desc": "Însoțește ucenicul care duce jarul până la ultima vatră. Dacă moare, jarul se pierde.", "xp": 1.15, "coins": 1.15, "luck": 0.08, "after": 2, "hearths": 2, "rewards": 2, "every": 16, "group": 2},
-  {"id": "vanatoare", "name": "Vânătoarea", "desc": "Găsește și învinge patru elite însemnate.", "xp": 1.2, "coins": 1.1, "luck": 0.12, "after": 2, "hearths": 1, "rewards": 2, "count": 4, "hp": 1.7},
-  {"id": "labirint", "name": "Labirintul", "desc": "Trei vetre ascunse într-un labirint. Ceva te caută.", "xp": 1.15, "coins": 1.3, "luck": 0.1, "after": 3, "hearths": 3, "rewards": 2, "every": 42},
-  {"id": "bosi", "name": "Sfatul boșilor", "desc": "Trei boși, unul după altul, în aceeași arenă.", "xp": 1.25, "coins": 1.2, "luck": 0.15, "after": 4, "hearths": 1, "rewards": 1, "count": 3},
-  {"id": "adancul", "name": "Adâncul fără Sfârșit", "desc": "Cobori etaj după etaj, cât reziști. Boss la fiecare zece. Recordul rămâne.", "xp": 1.1, "coins": 1.1, "luck": 0.05, "after": 3, "hearths": 1, "rewards": 1, "every": 10, "power": 0.8}
+  {"id": "drum", "name": "Path of Hearths", "desc": "Light three hearths and defeat the zone's boss.", "xp": 1, "coins": 1, "luck": 0, "after": 0, "hearths": 3, "rewards": 0},
+  {"id": "supravietuire", "name": "The Siege", "desc": "Light the hearth in the middle and hold out until dawn.", "xp": 1.15, "coins": 1.1, "luck": 0.08, "after": 1, "hearths": 1, "rewards": 2, "time": 150, "every": 9, "group": 3},
+  {"id": "escorta", "name": "The Emberbearer", "desc": "Escort the apprentice carrying the ember to the last hearth. If the apprentice dies, the ember is lost.", "xp": 1.15, "coins": 1.15, "luck": 0.08, "after": 2, "hearths": 2, "rewards": 2, "every": 16, "group": 2},
+  {"id": "vanatoare", "name": "The Hunt", "desc": "Find and defeat four marked elites.", "xp": 1.2, "coins": 1.1, "luck": 0.12, "after": 2, "hearths": 1, "rewards": 2, "count": 4, "hp": 1.7},
+  {"id": "labirint", "name": "The Labyrinth", "desc": "Three hearths hidden in a labyrinth. Something is looking for you.", "xp": 1.15, "coins": 1.3, "luck": 0.1, "after": 3, "hearths": 3, "rewards": 2, "every": 42},
+  {"id": "bosi", "name": "Council of Bosses", "desc": "Three bosses, one after another, in the same arena.", "xp": 1.25, "coins": 1.2, "luck": 0.15, "after": 4, "hearths": 1, "rewards": 1, "count": 3},
+  {"id": "adancul", "name": "The Endless Deep", "desc": "Go down floor after floor, as long as you last. A boss every ten. Your record stays.", "xp": 1.1, "coins": 1.1, "luck": 0.05, "after": 3, "hearths": 1, "rewards": 1, "every": 10, "power": 0.8}
 ]

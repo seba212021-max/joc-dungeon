@@ -38,7 +38,7 @@ struct GameSurface: UIViewRepresentable {
             pace(game.auto?.quiet == true ? 5 : game.frozen && frames > 20 ? 1 : game.settings.fps); view?.draw()
         }
         func attach(_ v: MTKView) {
-            guard let d = v.device else { fail("Acest dispozitiv nu are Metal."); return }
+            guard let d = v.device else { fail("This device does not support Metal."); return }
             do { renderer = try Renderer(device: d, pixelFormat: v.colorPixelFormat) } catch { fail("\(error)") }
             v.delegate = self; v.isPaused = true; v.enableSetNeedsDisplay = false; view = v
             let l = CADisplayLink(target: self, selector: #selector(beat)); l.add(to: .main, forMode: .common); link = l; pace(60)
@@ -60,7 +60,7 @@ struct GameSurface: UIViewRepresentable {
             guard game.settings.showFPS else { if game.meter != nil { game.meter = nil }; return }
             shown += 1; worst = max(worst, dt); if since == 0 { since = now; shown = 0; worst = 0 }
             guard now - since >= 0.5 else { return }
-            game.meter = "\(Int((Double(shown) / (now - since)).rounded())) FPS · \(r.pixels.0)×\(r.pixels.1) · placa \(String(format: "%.1f", r.gpuTime)) ms · cel mai lent \(Int((worst * 1000).rounded())) ms"
+            game.meter = "\(Int((Double(shown) / (now - since)).rounded())) FPS · \(r.pixels.0)×\(r.pixels.1) · GPU \(String(format: "%.1f", r.gpuTime)) ms · slowest \(Int((worst * 1000).rounded())) ms"
             shown = 0; since = now; worst = 0
         }
     }

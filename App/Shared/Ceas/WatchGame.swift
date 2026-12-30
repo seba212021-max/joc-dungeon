@@ -17,8 +17,8 @@ struct LessonHUD: Equatable { var step: LessonStep, hand = true, slow = false, r
     var lifted = false
     /// Câte reușite din câte cere lecția.
     var count = 0, of = 0
-    var text: String { lifted ? "Trage puțin, apoi ridică degetul" : step.text }
-    static let ways = ["dreapta", "dreapta sus", "sus", "stânga sus", "stânga", "stânga jos", "jos", "dreapta jos"]
+    var text: String { lifted ? "Drag a little, then lift your finger" : step.text }
+    static let ways = ["right", "upper right", "up", "upper left", "left", "lower left", "down", "lower right"]
 }
 struct ArenaResult { var won: Bool, xp: Int, coins: Int, items: [Item], relics: [String], kills: Int, time: Double, left = false, floor = 0, record = false, mode = WatchMode.arena, ease = false }
 
@@ -27,7 +27,7 @@ struct WatchOptions: Codable, Equatable {
     var leftHand = false, sensitivity = 1, bigButton = false, autopilot = false, secondFinger = false, sound = true
     /// Performanță = 60 de cadre; Calitate = 30, cu tot ce poate ceasul; Economie = 30, cu efecte puține.
     var look = WatchLook.performance, showFPS = false
-    static let names = ["Mică", "Normală", "Mare"]
+    static let names = ["Low", "Normal", "High"]
     init() {}
     /// O opțiune nouă nu le șterge pe cele alese deja.
     init(from d: Decoder) throws {
@@ -291,17 +291,17 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, late = 0, load = 0.0, mi
     /// Tutorialul, de la lecția dată. Nu dă și nu ia nimic.
     func startLesson(_ s: LessonStep = .move) {
         page = nil
-        enter(.lesson, MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 7), "Primii pași") { l in GameSim(mode: .lesson, mission: MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 7), loadout: l, tuning: .watch(), lesson: s) }
+        enter(.lesson, MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 7), "First Steps") { l in GameSim(mode: .lesson, mission: MissionConfig(zone: "galerii", difficulty: "scanteie", threat: 1, seed: 7), loadout: l, tuning: .watch(), lesson: s) }
     }
     private var cleared = 0, best = false, moving = false
     private var startedFrom: Int { get { prefs.integer(forKey: "etaj-start") } set { prefs.set(newValue, forKey: "etaj-start") } }
-    @Published private(set) var loadingText = "Se aprinde arena"
+    @Published private(set) var loadingText = "Lighting the arena"
     /// Camera de acum a ieșirii; `last` = lupta dinainte, de unde eroul vine cu viața pe care o are.
     private func fight(_ last: GameSim?) {
         guard let o = outing else { return }
         if last == nil, cleared == 0, o.mode == .adanc { startedFrom = o.floor }
         let m = o.mission, b = o.brief()
-        let text: String = switch o.mode { case .adanc: "Etajul \(m.floor)"; case .expeditie: b.boss != nil ? "Bossul te așteaptă" : "Camera \(o.room + 1) din \(o.rooms)"; case .duel: "Bossul te așteaptă"; case .zi: "Provocarea zilei"; case .arena: "Se aprinde arena" }
+        let text: String = switch o.mode { case .adanc: "Floor \(m.floor)"; case .expeditie: b.boss != nil ? "The boss awaits" : "Room \(o.room + 1) of \(o.rooms)"; case .duel: "The boss awaits"; case .zi: "Daily Challenge"; case .arena: "Lighting the arena" }
         enter(.arena, m, text, boss: b.boss) { l in o.sim(l, after: last) }
     }
     /// Pregătește lupta în fundal.
@@ -316,7 +316,7 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, late = 0, load = 0.0, mi
                 guard token == self.loadToken else { return }
                 let s = make(l); s.ownedRelics = owned.union(s.ownedRelics); s.knownCombos = combos; s.knownSecrets = secrets
                 self.health.load = took; self.show(ArenaScene(sim: s, art: art))
-                if let b = boss.flatMap({ GameData.shared.boss($0) }) { self.say(b.name, 2) } else if m.kind == .adancul { self.say("Etajul \(m.floor)") }
+                if let b = boss.flatMap({ GameData.shared.boss($0) }) { self.say(b.name, 2) } else if m.kind == .adancul { self.say("Floor \(m.floor)") }
                 else if mode == .arena, let r = m.risks.first.flatMap({ GameData.shared.risk($0) }) { self.say(r.name, 2) }
                 self.play(.start)
             }
@@ -356,7 +356,7 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, late = 0, load = 0.0, mi
             case .relic: if s.mode == .arena { teachPinch() }
             case .telegraph: if s.mode == .arena, s.telegraphs.contains(where: { !$0.harmless && !$0.peaceful && !$0.hitsEnemies && $0.contains(s.hero.pos, radius: 0.3) }) { teach(.danger) }
             case .wave(let n):
-                if s.mode == .arena, n > 1 { say("Valul \(n)") }
+                if s.mode == .arena, n > 1 { say("Wave \(n)") }
                 if n > 1, crownPicks { teach(.crown) }
             case .lesson(let x): coach.reached(x)
             case .lessonWin: play(.win)
@@ -373,7 +373,7 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, late = 0, load = 0.0, mi
             switch r { case .xp(let v): xp += v; case .coins(let v): coins += v; default:
                 now.append(.reward(r))
                 // prada rară se simte și se citește
-                if case .relic(let id) = r { s.ownedRelics.insert(id); play(.rare); say(GameData.shared.relic(id)?.name ?? "Relicvă nouă", 2) }
+                if case .relic(let id) = r { s.ownedRelics.insert(id); play(.rare); say(GameData.shared.relic(id)?.name ?? "New relic", 2) }
                 if case .item(let i) = r, i.rarity >= .unic { play(.rare); say(i.name(), 2) }
             }
         }

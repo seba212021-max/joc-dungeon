@@ -1,13 +1,13 @@
 [
-  {"id": "oviata", "name": "O singură viață", "desc": "Fără reveniri la vatră.", "rule": "oViata", "luck": 0.25, "coins": 0.2, "xp": 0.25},
-  {"id": "farainimi", "name": "Fără inimi", "desc": "Nu cad inimi, iar vetrele vindecă pe jumătate.", "rule": "faraInimi", "luck": 0.12, "coins": 0.1, "xp": 0.12},
-  {"id": "graba", "name": "Pas grăbit", "desc": "Dușmanii se mișcă și lovesc mai repede.", "rule": "graba", "luck": 0.18, "coins": 0.15, "xp": 0.2},
-  {"id": "haita", "name": "Haită", "desc": "Grupuri mai mari în fiecare cameră.", "rule": "haita", "luck": 0.12, "coins": 0.25, "xp": 0.1},
-  {"id": "sticla", "name": "De sticlă", "desc": "Dai și primești mult mai multe daune.", "rule": "sticla", "luck": 0.18, "coins": 0.15, "xp": 0.15},
-  {"id": "seceta", "name": "Secetă", "desc": "Poțiunea revine de două ori mai greu.", "rule": "secetaPotiunii", "luck": 0.1, "coins": 0.1, "xp": 0.1},
-  {"id": "scuturi", "name": "Scuturi de jar", "desc": "Unii dușmani au un scut care trebuie spart.", "rule": "scuturi", "luck": 0.12, "coins": 0.1, "xp": 0.12},
-  {"id": "umbre", "name": "Umbre întoarse", "desc": "Unii dușmani uciși se ridică încă o dată.", "rule": "umbre", "luck": 0.14, "coins": 0.1, "xp": 0.15},
-  {"id": "bezna", "name": "Beznă", "desc": "Lumina ta scade între vetre.", "rule": "bezna", "luck": 0.2, "coins": 0.15, "xp": 0.2},
-  {"id": "greu", "name": "Piele groasă", "desc": "Dușmanii au cu 40% mai multă viață.", "hp": 0.4, "luck": 0.15, "coins": 0.15, "xp": 0.2},
-  {"id": "colti", "name": "Colți ascuțiți", "desc": "Dușmanii lovesc cu 35% mai tare.", "damage": 0.35, "luck": 0.18, "coins": 0.15, "xp": 0.2}
+  {"id": "oviata", "name": "One Life", "desc": "No returning to the hearth.", "rule": "oViata", "luck": 0.25, "coins": 0.2, "xp": 0.25},
+  {"id": "farainimi", "name": "No Hearts", "desc": "No hearts drop, and hearths heal half as much.", "rule": "faraInimi", "luck": 0.12, "coins": 0.1, "xp": 0.12},
+  {"id": "graba", "name": "Quickened", "desc": "Enemies move and strike faster.", "rule": "graba", "luck": 0.18, "coins": 0.15, "xp": 0.2},
+  {"id": "haita", "name": "Pack", "desc": "Larger groups in every room.", "rule": "haita", "luck": 0.12, "coins": 0.25, "xp": 0.1},
+  {"id": "sticla", "name": "Made of Glass", "desc": "You deal and take much more damage.", "rule": "sticla", "luck": 0.18, "coins": 0.15, "xp": 0.15},
+  {"id": "seceta", "name": "Drought", "desc": "The potion takes twice as long to return.", "rule": "secetaPotiunii", "luck": 0.1, "coins": 0.1, "xp": 0.1},
+  {"id": "scuturi", "name": "Ember Shields", "desc": "Some enemies have a shield you must break.", "rule": "scuturi", "luck": 0.12, "coins": 0.1, "xp": 0.12},
+  {"id": "umbre", "name": "Returning Shades", "desc": "Some slain enemies rise once more.", "rule": "umbre", "luck": 0.14, "coins": 0.1, "xp": 0.15},
+  {"id": "bezna", "name": "Darkness", "desc": "Your light fades between hearths.", "rule": "bezna", "luck": 0.2, "coins": 0.15, "xp": 0.2},
+  {"id": "greu", "name": "Thick Skin", "desc": "Enemies have 40% more health.", "hp": 0.4, "luck": 0.15, "coins": 0.15, "xp": 0.2},
+  {"id": "colti", "name": "Sharp Fangs", "desc": "Enemies hit 35% harder.", "damage": 0.35, "luck": 0.18, "coins": 0.15, "xp": 0.2}
 ]

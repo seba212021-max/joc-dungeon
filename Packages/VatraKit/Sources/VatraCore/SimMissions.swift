@@ -7,15 +7,15 @@ extension GameSim {
     public var objective: Objective? {
         guard mode == .mission else { return nil }
         let hearths = props.filter { $0.kind == .hearth }.count
-        if props.contains(where: { $0.kind == .exit }) { return Objective(text: mission.kind == .adancul ? "Coboară mai adânc" : "Ieși prin portal", count: 1, total: 1, time: nil) }
+        if props.contains(where: { $0.kind == .exit }) { return Objective(text: mission.kind == .adancul ? "Go deeper" : "Leave through the portal", count: 1, total: 1, time: nil) }
         switch mission.kind {
-        case .drum: return hearthsLit < hearths ? Objective(text: "Aprinde vetrele", count: hearthsLit, total: hearths, time: nil) : Objective(text: "Învinge bossul", count: 0, total: 1, time: nil)
-        case .supravietuire: return hearthsLit == 0 ? Objective(text: "Aprinde vatra din mijloc", count: 0, total: 1, time: nil) : Objective(text: "Rezistă", count: 0, total: 0, time: max(0, goalTime))
-        case .escorta: return Objective(text: ally?.threatened == true ? "Apără ucenicul" : "Însoțește ucenicul", count: Int(100 * max(0, ally?.hp ?? 0) / max(1, ally?.maxHP ?? 1)), total: 100, time: nil)
-        case .vanatoare: return Objective(text: "Elite însemnate", count: goalCount, total: goalTotal, time: nil)
-        case .labirint: return Objective(text: "Găsește vetrele", count: hearthsLit, total: hearths, time: nil)
-        case .bosi: return hearthsLit < hearths ? Objective(text: "Aprinde vatra", count: 0, total: 1, time: nil) : Objective(text: "Boși învinși", count: goalCount, total: goalTotal, time: nil)
-        case .adancul: return Objective(text: hearthsLit < hearths ? "Aprinde vatra" : mission.isBossFloor ? "Învinge bossul" : "Curăță ultima sală", count: 0, total: 1, time: nil)
+        case .drum: return hearthsLit < hearths ? Objective(text: "Light the hearths", count: hearthsLit, total: hearths, time: nil) : Objective(text: "Defeat the boss", count: 0, total: 1, time: nil)
+        case .supravietuire: return hearthsLit == 0 ? Objective(text: "Light the hearth in the middle", count: 0, total: 1, time: nil) : Objective(text: "Hold out", count: 0, total: 0, time: max(0, goalTime))
+        case .escorta: return Objective(text: ally?.threatened == true ? "Defend the apprentice" : "Escort the apprentice", count: Int(100 * max(0, ally?.hp ?? 0) / max(1, ally?.maxHP ?? 1)), total: 100, time: nil)
+        case .vanatoare: return Objective(text: "Marked elites", count: goalCount, total: goalTotal, time: nil)
+        case .labirint: return Objective(text: "Find the hearths", count: hearthsLit, total: hearths, time: nil)
+        case .bosi: return hearthsLit < hearths ? Objective(text: "Light the hearth", count: 0, total: 1, time: nil) : Objective(text: "Bosses defeated", count: goalCount, total: goalTotal, time: nil)
+        case .adancul: return Objective(text: hearthsLit < hearths ? "Light the hearth" : mission.isBossFloor ? "Defeat the boss" : "Clear the last hall", count: 0, total: 1, time: nil)
         }
     }
     func setupMission() {

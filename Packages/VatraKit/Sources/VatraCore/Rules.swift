@@ -39,17 +39,15 @@ public struct RulesDef: Codable, Sendable {
     public let combat: Combat, enemies: Enemies, world: World, stock: Stock, modes: Modes
 }
 
-/// Numere în română: „1 monedă”, „5 monede”, „25 de monede”.
-public enum Ro {
+/// Numere în textele jocului (în engleză): „1 coin”, „25 coins”.
+public enum Say {
     /// Înlocuiește {%} și {n} dintr-o descriere cu valoarea dată.
     public static func fill(_ s: String, _ v: Double) -> String {
         s.replacingOccurrences(of: "{%}", with: decimal(abs(v) * 100) + "%").replacingOccurrences(of: "{n}", with: "\(Int(abs(v).rounded()))")
     }
-    /// Număr cu cel mult o zecimală, scris românește: 1,4.
-    public static func decimal(_ v: Double) -> String { let r = (v * 10).rounded() / 10; return r == r.rounded() ? "\(Int(r))" : "\(r)".replacingOccurrences(of: ".", with: ",") }
+    /// Număr cu cel mult o zecimală: 1.4.
+    public static func decimal(_ v: Double) -> String { let r = (v * 10).rounded() / 10; return r == r.rounded() ? "\(Int(r))" : "\(r)" }
     public static func count(_ n: Int, _ one: String, _ many: String) -> String {
-        if n == 1 { return "1 \(one)" }
-        let r = abs(n) % 100
-        return n == 0 || (r >= 1 && r <= 19) ? "\(n) \(many)" : "\(n) de \(many)"
+        n == 1 ? "1 \(one)" : "\(n) \(many)"
     }
 }

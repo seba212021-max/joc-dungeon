@@ -4,16 +4,16 @@ import Foundation
 public enum WatchMode: String, Codable, CaseIterable, Sendable {
     case arena, expeditie, duel, zi, adanc
     public var name: String {
-        switch self { case .arena: "Arenă"; case .expeditie: "Expediție"; case .duel: "Duel cu boss"; case .zi: "Provocarea zilei"; case .adanc: "Adâncul" }
+        switch self { case .arena: "Arena"; case .expeditie: "Expedition"; case .duel: "Boss Duel"; case .zi: "Daily Challenge"; case .adanc: "The Deep" }
     }
 }
 
 /// Ce aduce o cameră din expediție.
 public enum RoomKind: String, Codable, CaseIterable, Sendable {
     case lupta, elita, comoara, vatra, boss
-    public var name: String { switch self { case .lupta: "Pândă"; case .elita: "Elită"; case .comoara: "Comoară"; case .vatra: "Vatră"; case .boss: "Boss" } }
+    public var name: String { switch self { case .lupta: "Ambush"; case .elita: "Elite"; case .comoara: "Treasure"; case .vatra: "Hearth"; case .boss: "Boss" } }
     /// Ce câștigi, atât de scurt încât să încapă sub iconiță.
-    public var gain: String { switch self { case .lupta: "scurtă"; case .elita: "+ obiect"; case .comoara: "+ monede"; case .vatra: "+ viață"; case .boss: "+ pradă" } }
+    public var gain: String { switch self { case .lupta: "short"; case .elita: "+ item"; case .comoara: "+ coins"; case .vatra: "+ health"; case .boss: "+ loot" } }
 }
 
 /// Regulile modurilor de pe ceas; valorile stau în `outings.json`.

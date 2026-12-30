@@ -30,7 +30,7 @@ public enum GameRule: String, Codable, CaseIterable, Sendable {
 
 public struct AshNode: Codable, Identifiable, Sendable {
     public let id: String, branch: String, col: Int, row: Int, name: String, desc: String, fx: FX, value: Double, ranks: Int, cost: Int, needs: [String]
-    public func text(rank: Int) -> String { Ro.fill(desc, value * Double(max(1, rank))) }
+    public func text(rank: Int) -> String { Say.fill(desc, value * Double(max(1, rank))) }
 }
 public struct RebirthDef: Codable, Sendable {
     public struct Ash: Codable, Sendable { public let base, perLevel, perClear, perRebirth: Double, xpPerAsh, coinsPerAsh: Int }

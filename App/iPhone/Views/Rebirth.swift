@@ -27,7 +27,7 @@ extension VatraCore.FX { // VatraVoxel are și el un tip FX
 }
 struct AshLabel: View {
     var n: Int, size: CGFloat = 16
-    var body: some View { HStack(spacing: 4) { Symbol("cenusa", size * 1.5); Text("\(n)").font(.chunky(size)).monospacedDigit().foregroundStyle(Color(red: 1, green: 0.9, blue: 0.8)).contentTransition(.numericText()) }.accessibilityElement(children: .ignore).accessibilityLabel("Cenușă: \(n)") }
+    var body: some View { HStack(spacing: 4) { Symbol("cenusa", size * 1.5); Text("\(n)").font(.chunky(size)).monospacedDigit().foregroundStyle(Color(red: 1, green: 0.9, blue: 0.8)).contentTransition(.numericText()) }.accessibilityElement(children: .ignore).accessibilityLabel("Ash: \(n)") }
 }
 
 /// Vatra din tabără: arborele de Cenușă și Renașterea Jarului.
@@ -38,11 +38,11 @@ struct RebirthView: View {
     var body: some View {
         VStack(spacing: 7) {
             HStack(spacing: 8) {
-                CarvedTitle("Vatra", 26)
-                HStack(spacing: 4) { TabButton(text: "Arborele de Cenușă", on: tab == .tree) { tab = .tree }; TabButton(text: "Renașterea Jarului", on: tab == .rebirth) { tab = .rebirth } }.frame(maxWidth: 330)
+                CarvedTitle("The Hearth", 26)
+                HStack(spacing: 4) { TabButton(text: "Tree of Ash", on: tab == .tree) { tab = .tree }; TabButton(text: "Rebirth of the Ember", on: tab == .rebirth) { tab = .rebirth } }.frame(maxWidth: 330)
                 Spacer(minLength: 4)
                 AshLabel(n: game.save.ashFree).padding(.horizontal, 14).frame(height: 40).background(ArtFrame(.capsule)).bump(game.save.ashFree, 1.1)
-                Button { game.close() } label: { Symbol("inchide", 24).frame(width: 44, height: 44).background(ArtFrame(.stone)).contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel("Închide")
+                Button { game.close() } label: { Symbol("inchide", 24).frame(width: 44, height: 44).background(ArtFrame(.stone)).contentShape(Rectangle()) }.buttonStyle(CellButton()).accessibilityLabel("Close")
             }
             switch tab { case .tree: AshTree(); case .rebirth: RebirthSheet() }
         }.padding(.vertical, 8).foregroundStyle(.white)
@@ -88,20 +88,20 @@ struct AshTree: View {
             }.frame(width: 44, height: 44)
                 .overlay(alignment: .bottom) { HStack(spacing: 2) { ForEach(0..<n.ranks, id: \.self) { k in Rectangle().fill(k < r ? Color.ember : .black.opacity(0.75)).frame(width: 7, height: 7).overlay(Rectangle().stroke(k < r ? Color.gold : .white.opacity(0.5), lineWidth: 1)).rotationEffect(.degrees(45)) } }.offset(y: 4) }
                 .overlay { if pick == n.id { ArtFrame(.selected) } }.contentShape(Rectangle())
-        }.buttonStyle(CellButton()).accessibilityLabel(n.name).accessibilityValue(open ? "treapta \(r) din \(n.ranks)" : "închis").accessibilityAddTraits(pick == n.id ? .isSelected : [])
+        }.buttonStyle(CellButton()).accessibilityLabel(n.name).accessibilityValue(open ? "rank \(r) of \(n.ranks)" : "locked").accessibilityAddTraits(pick == n.id ? .isSelected : [])
     }
     @ViewBuilder private var detail: some View {
         if let n = d.node(pick) {
             let s = game.save, r = s.ashRank(n.id), open = n.needs.allSatisfy { s.ashRank($0) > 0 }, full = r >= n.ranks
             VStack(alignment: .leading, spacing: 6) {
                 Text(n.name).font(.carved(17)).foregroundStyle(Color.gold).lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
-                Text("Treapta \(r) din \(n.ranks)").font(.chunky(12, .semibold)).foregroundStyle(.white.opacity(0.75))
-                if r > 0 { row("Acum", n.text(rank: r), .white.opacity(0.85)) }
-                if !full { row(r > 0 ? "Apoi" : "Dă", n.text(rank: r + 1), .leaf) }
-                if !open { row("Cere", n.needs.compactMap { d.node($0)?.name }.joined(separator: ", "), .gold) }
+                Text("Rank \(r) of \(n.ranks)").font(.chunky(12, .semibold)).foregroundStyle(.white.opacity(0.75))
+                if r > 0 { row("Now", n.text(rank: r), .white.opacity(0.85)) }
+                if !full { row(r > 0 ? "Next" : "Gives", n.text(rank: r + 1), .leaf) }
+                if !open { row("Needs", n.needs.compactMap { d.node($0)?.name }.joined(separator: ", "), .gold) }
                 Spacer(minLength: 0)
-                if s.ashSpent > 0 { Button("Ia Cenușa înapoi") { game.edit { $0.resetAsh() }; game.sound.play(.recycle) }.font(.chunky(12)).foregroundStyle(Color.sky).frame(maxWidth: .infinity, minHeight: 36).contentShape(Rectangle()) }
-                Button { game.edit { $0.investAsh(n.id) }; game.sound.play(.rune); game.haptics.tap() } label: { HStack(spacing: 5) { Text(full ? "Treapta maximă" : open ? "Aprinde" : "Închis"); if !full { Symbol("cenusa", 20); Text("\(n.cost)") } } }.buttonStyle(BlockButton(wide: true)).disabled(!s.canInvestAsh(n))
+                if s.ashSpent > 0 { Button("Take the Ash back") { game.edit { $0.resetAsh() }; game.sound.play(.recycle) }.font(.chunky(12)).foregroundStyle(Color.sky).frame(maxWidth: .infinity, minHeight: 36).contentShape(Rectangle()) }
+                Button { game.edit { $0.investAsh(n.id) }; game.sound.play(.rune); game.haptics.tap() } label: { HStack(spacing: 5) { Text(full ? "Maximum rank" : open ? "Light" : "Locked"); if !full { Symbol("cenusa", 20); Text("\(n.cost)") } } }.buttonStyle(BlockButton(wide: true)).disabled(!s.canInvestAsh(n))
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
@@ -119,30 +119,30 @@ struct RebirthSheet: View {
         let s = game.save, p = s.rebirthPreview(keep: keep), need = min(d.keep, s.choices.count)
         ZStack {
             HStack(alignment: .top, spacing: 8) {
-                column("Pierzi", "jos", .blood) {
-                    line("Nivelul", "\(p.level) → 1"); line("Monedele", "\(p.coins) → 0"); line("Zonele deschise", p.zonesLost == 0 ? "niciuna" : "\(p.zonesLost) → 0"); line("Obiecte", "\(p.itemsLost)"); line("Puncte de rune", "\(s.runePointsTotal) → \(Int(s.ashFX[.runePoints] ?? 0))")
-                    note("Zonele se redeschid câte două, drumul îl știi deja.")
+                column("You lose", "jos", .blood) {
+                    line("Level", "\(p.level) → 1"); line("Coins", "\(p.coins) → 0"); line("Open zones", p.zonesLost == 0 ? "none" : "\(p.zonesLost) → 0"); line("Items", "\(p.itemsLost)"); line("Rune points", "\(s.runePointsTotal) → \(Int(s.ashFX[.runePoints] ?? 0))")
+                    note("Zones reopen two at a time; you already know the way.")
                 }.frame(width: Style.wide ? 178 : 150)
-                column("Păstrezi", "scut", .sky) {
-                    HStack(spacing: 10) { small("stea", "\(p.relics)", "relicve"); small("harta", "\(p.codex)", "în Codex"); small("putere", "\(p.secrets)", "secrete") }
-                    Text("Alege \(Ro.count(need, "obiect", "obiecte")): \(keep.count) din \(need)").font(.chunky(13)).foregroundStyle(keep.count == need ? Color.leaf : Color.gold)
+                column("You keep", "scut", .sky) {
+                    HStack(spacing: 10) { small("stea", "\(p.relics)", "relics"); small("harta", "\(p.codex)", "in the Codex"); small("putere", "\(p.secrets)", "secrets") }
+                    Text("Choose \(Say.count(need, "item", "items")): \(keep.count) of \(need)").font(.chunky(13)).foregroundStyle(keep.count == need ? Color.leaf : Color.gold)
                     ScrollView {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 5)], spacing: 5) {
                             ForEach(sorted) { i in Button { toggle(i.id, need) } label: { ItemCell(item: i, size: 48, selected: keep.contains(i.id), equipped: keep.contains(i.id), fresh: false).opacity(keep.count == need && !keep.contains(i.id) ? 0.55 : 1) }.buttonStyle(CellButton()) }
                         }.padding(.horizontal, 2).padding(.top, 4).padding(.bottom, 12)
                     }.softEdges(10)
-                    if let k = p.kept.first { note("Pornesc cu puterea \(k.power) și o recâștigă pe măsură ce găsești obiecte mai bune.") }
+                    if let k = p.kept.first { note("They start at power \(k.power) and regain theirs as you find better items.") }
                 }.frame(maxWidth: .infinity)
-                column("Primești", "sus", .leaf) {
-                    HStack(spacing: 6) { Symbol("cenusa", 34); VStack(alignment: .leading, spacing: 0) { Text("+\(p.ash) Cenușă").font(.chunky(18, .black)).foregroundStyle(Color.ember); Text("rămâne pentru totdeauna").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.75)) } }.lineLimit(1).minimumScaleFactor(0.75)
-                    if let n = p.cycleName { line("Viața \(p.next + 1)", n); Text(p.cycleDesc ?? "").font(.chunky(12, .semibold)).foregroundStyle(.white.opacity(0.9)).fixedSize(horizontal: false, vertical: true) }
-                    else { note("Dușmanii sunt mai tari cu fiecare viață, iar prada mai bună.") }
-                    note("Eroul și vatra se schimbă.")
+                column("You receive", "sus", .leaf) {
+                    HStack(spacing: 6) { Symbol("cenusa", 34); VStack(alignment: .leading, spacing: 0) { Text("+\(p.ash) Ash").font(.chunky(18, .black)).foregroundStyle(Color.ember); Text("stays forever").font(.chunky(11, .medium)).foregroundStyle(.white.opacity(0.75)) } }.lineLimit(1).minimumScaleFactor(0.75)
+                    if let n = p.cycleName { line("Life \(p.next + 1)", n); Text(p.cycleDesc ?? "").font(.chunky(12, .semibold)).foregroundStyle(.white.opacity(0.9)).fixedSize(horizontal: false, vertical: true) }
+                    else { note("Enemies grow stronger with every life, and the loot gets better.") }
+                    note("The hero and the hearth change.")
                     Spacer(minLength: 0)
-                    if s.canRebirth { Button("Renaște") { step = 1 }.buttonStyle(BlockButton(wide: true)).disabled(keep.count != need) }
+                    if s.canRebirth { Button("Be reborn") { step = 1 }.buttonStyle(BlockButton(wide: true)).disabled(keep.count != need) }
                     else {
-                        condition("Nivelul \(d.level)", s.level >= d.level, "\(min(s.level, d.level)) din \(d.level)")
-                        condition(GameData.shared.zone(GameData.shared.zones.last!.id).name, s.rebirthZoneDone, "pe \(GameData.shared.difficulty(d.zoneDifficulty).name)")
+                        condition("Level \(d.level)", s.level >= d.level, "\(min(s.level, d.level)) of \(d.level)")
+                        condition(GameData.shared.zone(GameData.shared.zones.last!.id).name, s.rebirthZoneDone, "on \(GameData.shared.difficulty(d.zoneDifficulty).name)")
                     }
                 }.frame(width: Style.wide ? 226 : 178)
             }
@@ -154,15 +154,15 @@ struct RebirthSheet: View {
     /// Două întrebări diferite, cu butoanele în locuri diferite, ca o apăsare dublă să nu treacă de amândouă.
     private func confirm(_ p: RebirthPreview) -> some View {
         VStack(spacing: 10) {
-            CarvedTitle(step == 1 ? "Stingi jarul?" : "Ultima întrebare", 26); RuneDivider()
-            Text(step == 1 ? "Pierzi nivelul \(p.level), \(Ro.count(p.coins, "monedă", "monede")) și \(Ro.count(p.itemsLost, "obiect", "obiecte")). Păstrezi \(Ro.count(p.kept.count, "obiect", "obiecte")) și \(Ro.count(p.relics, "relicvă", "relicve")). Primești \(p.ash) Cenușă." : "Înainte să renaști, jocul face o copie a progresului. O găsești în Setări.")
+            CarvedTitle(step == 1 ? "Put out the ember?" : "One last question", 26); RuneDivider()
+            Text(step == 1 ? "You lose level \(p.level), \(Say.count(p.coins, "coin", "coins")) and \(Say.count(p.itemsLost, "item", "items")). You keep \(Say.count(p.kept.count, "item", "items")) and \(Say.count(p.relics, "relic", "relics")). You receive \(p.ash) Ash." : "Before you are reborn, the game makes a copy of your progress. You will find it in Settings.")
                 .font(.chunky(14, .semibold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            if failed { Text("Copia nu s-a putut salva, așa că nu s-a schimbat nimic. Eliberează spațiu pe telefon și încearcă din nou.").font(.chunky(13)).foregroundStyle(Color.gold).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+            if failed { Text("The copy could not be saved, so nothing has changed. Free up some space on your phone and try again.").font(.chunky(13)).foregroundStyle(Color.gold).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
             HStack(spacing: 10) {
                 if step == 1 {
-                    Button("Mai rămân") { step = 0 }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)); Button("Merg mai departe") { step = 2 }.buttonStyle(BlockButton(wide: true))
+                    Button("I'll stay") { step = 0 }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true)); Button("Go on") { step = 2 }.buttonStyle(BlockButton(wide: true))
                 } else {
-                    Button("Renasc acum") { failed = !game.rebirth(keep: keep) }.buttonStyle(BlockButton(color: .blood, wide: true)); Button("Mă întorc") { step = 0; failed = false }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
+                    Button("Be reborn now") { failed = !game.rebirth(keep: keep) }.buttonStyle(BlockButton(color: .blood, wide: true)); Button("Go back") { step = 0; failed = false }.buttonStyle(BlockButton(color: .edge, dark: false, wide: true))
                 }
             }
         }.frame(width: 380).framed(.panel, h: 28, v: 20).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black.opacity(0.6)).contentShape(Rectangle()).environment(\.padLayer, 2)

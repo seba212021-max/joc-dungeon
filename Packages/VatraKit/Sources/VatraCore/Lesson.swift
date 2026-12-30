@@ -15,12 +15,12 @@ public enum LessonStep: Int, CaseIterable, Codable, Sendable {
     /// Cel mult șase cuvinte.
     public var text: String {
         switch self {
-        case .move: "Ține și trage ca să mergi"
-        case .strike: "Ridică degetul. Eroul atacă singur"
-        case .roll: "Glisează ca să te ferești"
-        case .relic: "Atinge ca să folosești relicva"
+        case .move: "Hold and drag to walk"
+        case .strike: "Lift your finger. Hero attacks alone"
+        case .roll: "Swipe to dodge"
+        case .relic: "Tap to use your relic"
         case .fight: ""
-        case .done: "Ești gata de luptă!"
+        case .done: "You're ready to fight!"
         }
     }
 }

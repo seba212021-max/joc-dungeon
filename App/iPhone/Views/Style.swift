@@ -17,7 +17,7 @@ struct PanelHeader: View {
             Spacer()
             if coins { CoinLabel(game.save.coins).padding(.horizontal, 14).frame(height: 40).background(ArtFrame(.capsule)).bump(game.save.coins, 1.08) }
             Button { game.close() } label: { Symbol("inchide", 24).frame(width: 44, height: 44).background(ArtFrame(.stone)).contentShape(Rectangle()) }.buttonStyle(CellButton())
-                .accessibilityLabel("Închide")
+                .accessibilityLabel("Close")
         }
     }
 }
@@ -28,7 +28,7 @@ struct HeroStage: View {
     var body: some View {
         Color.clear.contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 2).onChanged { game.turn($0.translation.width - last); last = $0.translation.width }.onEnded { _ in last = 0 })
-            .padTarget(adjust: { game.turn($0 * 30) }).accessibilityLabel("Personajul tău. Trage pentru a-l roti.")
+            .padTarget(adjust: { game.turn($0 * 30) }).accessibilityLabel("Your character. Drag to rotate.")
     }
 }
 extension View {
@@ -48,7 +48,7 @@ struct RuneToggle: ToggleStyle {
                 Image(uiImage: IconCache.image("comutator-\(c.isOn)") { UIArtThumb.make(c.isOn) }).interpolation(.none).padding(.horizontal, 1)
             }.frame(width: 64, height: 44).contentShape(Rectangle())
         }.contentShape(Rectangle()).onTapGesture { withAnimation(.spring(duration: 0.22)) { c.isOn.toggle() }; PadMenu.shared.feedback?() }
-            .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityValue(c.isOn ? "Pornit" : "Oprit")
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityValue(c.isOn ? "On" : "Off")
     }
 }
 /// Cursor din același set: jgheab de bronz, umplutură de jar, buton rotund.
