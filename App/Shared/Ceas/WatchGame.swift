@@ -234,7 +234,7 @@ struct WatchHealth { var pace = WatchPace(), bytes = 0, late = 0, load = 0.0, mi
         s.finger = r.down ? p : nil
         s.controls.stick = r.stick.length > 0 ? ArenaScene.direction(r.stick.x, r.stick.y) * r.stick.length : .zero
         if was, !r.down, let g = r.last {
-            if g == .tap, p.x < Self.corner.width, p.y < Self.corner.height { pause(); return }
+            if g == .tap || g == .press, p.x < Self.corner.width, p.y < Self.corner.height { pause(); return }
             s.sim.touched(g)
         }
         switch c { case .roll(let d): s.controls.askRoll(ArenaScene.direction(d.x, d.y), s.sim); case .relic: useRelic(); case nil: break }

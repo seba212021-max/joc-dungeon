@@ -35,7 +35,7 @@ struct ArenaView: View {
                 TouchSurface(second: game.options.secondFinger, send: game.touch) { game.touchLost() }.accessibilityHidden(true)
                 if game.options.bigButton, l == nil, let id = game.relicID { corner(big(id, h), left ? .bottomLeading : .bottomTrailing, 5) }
                 if game.crownShown, let id = game.relicID { CrownPick(id: id).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: crownLeft ? .leading : .trailing).padding(.bottom, g.size.height * 0.44).allowsHitTesting(false) }
-                if game.countdown > 0 { CarvedTitle("\(game.countdown)", 64).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.35)) }
+                if game.countdown > 0 { CarvedTitle("\(game.countdown)", 64).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.35)).allowsHitTesting(false) } // degetul trece prin ea: pauza merge și acum
                 if game.fingerSpot { Ellipse().fill(Color(red: 0.78, green: 0.58, blue: 0.48)).frame(width: 74, height: 88).position(x: w * 0.6, y: g.size.height * 0.78) }
                 if game.leaving { PauseCard(lesson: l != nil) }
             }

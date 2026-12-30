@@ -64,12 +64,15 @@ import XCTest
             let a = Double(n) * .pi / 4; pull(cos(a), -sin(a), 0.25); if k == 1 { snap("ceas-1-dupa-mers") }
         }
         // degetul ridicat după ultima lumină poate încheia singur lecția a doua, deci e bună și a treia
-        for _ in 0..<30 where !text("Ridică degetul").exists && !text("Glisează").exists { usleep(400_000) }
+        // fiecare întrebare despre ecran oprește jocul cam o jumătate de secundă, deci se întreabă rar
+        for _ in 0..<40 where !text("Ridică degetul").exists && !text("Glisează").exists { sleep(2) }
         XCTAssert(text("Ridică degetul").exists || text("Glisează").exists, "tragerea nu duce eroul la lumini"); snap("ceas-2-atac")
         for _ in 0..<12 where text("Ridică degetul").exists { pull(0.5, 0.2, 0.2); sleep(3) }
-        XCTAssert(text("Glisează").waitForExistence(timeout: 15), "eroul nu atacă singur"); snap("ceas-3-rostogolire")
+        for _ in 0..<20 where !text("Glisează").exists { sleep(2) }
+        XCTAssert(text("Glisează").exists, "eroul nu atacă singur"); snap("ceas-3-rostogolire")
         for _ in 0..<20 where text("Glisează").exists { flick(); sleep(2) }
-        XCTAssert(text("Atinge ca să").waitForExistence(timeout: 15), "glisarea nu rostogolește"); snap("ceas-4-relicva")
+        for _ in 0..<20 where !text("Atinge ca să").exists { sleep(2) }
+        XCTAssert(text("Atinge ca să").exists, "glisarea nu rostogolește"); snap("ceas-4-relicva")
         for _ in 0..<10 where text("Atinge ca să").exists { at(0.6, 0.6).tap(); sleep(2) }
         XCTAssertFalse(text("Atinge ca să").exists, "atingerea nu folosește relicva"); sleep(3); snap("ceas-5-lupta")
         // lupta finală, apoi meniul se deschide singur
