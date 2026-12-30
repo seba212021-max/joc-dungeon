@@ -44,6 +44,8 @@ Versiunea a intrat în `main` după o rulare completă verde pe ramura `ceas` (r
 
 Publicată în **build-ul 60** (rularea 52696154368 pe `main`, totul verde: teste, capturi, proba cu atingeri pe telefon și pe ceasul de probă, IPA cu aplicația de ceas, instalarea pe Windows și pe Mac). Ultimele reparații: pauza răspunde și în numărătoarea de la revenire, și la o apăsare lungă.
 
+Textele jocului sunt în engleză, pe telefon și pe ceas, din **build-ul 64** (rularea 52833418190 pe `main`, toate joburile verzi). Același build repară o închidere a jocului de pe ceas: când calitatea grafică scădea automat în mijlocul unei lupte, numărul de scântei putea ieși negativ (`WatchDirector.free`, testul `testQualityCanDropInTheMiddleOfAFight`). Defectul exista și în build-ul 60.
+
 Rămâne de văzut doar pe un ceas adevărat: lista din WATCH.md.
 
 - [x] C1. WATCH.md, controale cu un deget, tutorial, ceasul de probă de pe iPhone. Build-ul 36 publicat; capturile privite la mărimea reală, pe 46 și 42 mm
