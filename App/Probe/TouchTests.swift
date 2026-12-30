@@ -39,7 +39,8 @@ import XCTest
         tap("Coboară")
         XCTAssert(app.buttons["Pauză"].firstMatch.waitForExistence(timeout: 90), "misiunea nu a pornit"); sleep(3)
         walk(1, 0, 1); attack.press(forDuration: 1); roll.tap(); snap("5-misiune")
-        tap("Pauză"); snap("6-pauza"); tap("Continuă"); sleep(1)
+        tap("Pauză"); if !app.buttons["Continuă"].firstMatch.waitForExistence(timeout: 20) { tap("Pauză") } // pe o mașină foarte lentă atingerea se poate pierde
+        snap("6-pauza"); tap("Continuă"); sleep(1)
         tap("Inventar"); XCTAssert(app.buttons["Închide"].firstMatch.waitForExistence(timeout: 10), "inventarul nu s-a deschis"); snap("7-inventar"); tap("Închide")
         tap("Pauză"); tap("Înapoi în tabără"); tap("Sigur? Prada rămâne la tine"); tap("În tabără", 30)
         XCTAssert(app.buttons["Setări"].firstMatch.waitForExistence(timeout: 60), "nu s-a întors în tabără")
@@ -73,7 +74,8 @@ import XCTest
         XCTAssertFalse(text("Atinge ca să").exists, "atingerea nu folosește relicva"); sleep(3); snap("ceas-5-lupta")
         // lupta finală, apoi meniul se deschide singur
         let fight = app.buttons["Luptă"].firstMatch
-        for k in 0..<60 where !fight.exists { if k % 3 == 2 { at(0.6, 0.6).tap() }; sleep(2) }
+        // atinge acolo unde meniul nu are niciun buton: deschis între timp, ar porni singur o arenă
+        for k in 0..<60 where !fight.exists { if k % 3 == 2 { at(0.5, 0.4).tap() }; sleep(2) }
         if !fight.exists { snap("ceas-5-ramas") }
         XCTAssert(fight.exists, "tutorialul de ceas nu s-a terminat"); snap("ceas-6-meniu"); fight.tap(); sleep(4)
         // pauza întâi: prima arenă are doar cinci dușmani și se poate termina cât proba caută butoane
