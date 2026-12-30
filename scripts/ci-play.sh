@@ -17,7 +17,13 @@ boot() { LIM=90 sim boot "$1" || true; LIM=420 sim bootstatus "$1" -b >/dev/null
 box() { sim get_app_container "$1" "$2" data; }
 file() { local b k; for k in 1 2 3 4; do b=$(box "$1" "$2"); [ -n "$b" ] && break; sleep 3; done; echo "$b/Library/Application Support/proba.txt"; }
 run() { # run <dispozitiv> <id> <probă>: pornește aplicația de la zero
-  rm -f "$(file "$1" "$2")"; local k; for k in 1 2 3; do LIM=300 sim launch --terminate-running-process "$1" "$2" -auto "$3" >/dev/null && return 0; say "lansarea $3 a eșuat ($k)"; done; bad "lansarea $3"; return 1; }
+  local k f n; for k in 1 2 3; do
+    rm -f "$(file "$1" "$2")"
+    if LIM=300 sim launch --terminate-running-process "$1" "$2" -auto "$3" >/dev/null; then
+      # aplicația își face jurnalul la pornire; dacă lipsește, WatchConnectivity a trezit-o înaintea noastră, fără argumente, și lansarea doar a adus-o în față
+      f=$(file "$1" "$2"); for n in $(seq 20); do [ -f "$f" ] && return 0; sleep 3; done; say "$3: aplicația a pornit fără probă ($k)"
+    else say "lansarea $3 a eșuat ($k)"; fi
+  done; bad "lansarea $3"; return 1; }
 # o listă goală înseamnă că simulatorul nu răspunde, nu că aplicația s-a închis
 alive() { local l; for _ in 1 2 3 4; do l=$(sim spawn "$1" launchctl list 2>/dev/null); [ "$(wc -l <<<"$l")" -gt 20 ] && { grep -q "$2" <<<"$l"; return; }; sleep 5; done; say "simulatorul nu răspunde"; return 0; }
 finish() { # finish <dispozitiv> <id> <probă> <limită s>: așteaptă GATA, apoi arată jurnalul

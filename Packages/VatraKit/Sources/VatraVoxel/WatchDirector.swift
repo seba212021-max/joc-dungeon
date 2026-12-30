@@ -49,17 +49,19 @@ public final class WatchDirector {
     }
     private func r(_ a: Float, _ b: Float) -> Float { Float(rng.range(Double(a), Double(b))) }
     private var room: Int { limit(170, 96, 48, 22) }
+    /// Câte scântei mai încap. Când treapta coboară, cele pornite pot trece de limita nouă: atunci zero, nu un număr negativ.
+    private func free(_ n: Int) -> Int { max(0, min(n, room - bits.count)) }
 
     // MARK: Evenimente
     private func mark(_ m: Mark) { if marks.count < limit(80, 54, 34, 20) { marks.append(m) } }
     private func ring(_ p: Vec2, _ c: F3, _ r: Float, dur: Float = 0.4, a: Float = 0.9, delay: Float = 0) { mark(Mark(f: .ring, p: p, r0: r * 0.2, r1: r, dur: dur, c: c, a: a, k: F4(0.3, 4, 0, 0), delay: delay, hold: 0.25)) }
     private func flash(_ p: Vec2, _ c: F3, _ r: Float, _ dur: Float = 0.35, _ power: Float = 1.4) { if flashes.count < 6 { flashes.append(Flash(p: p, c: c, r: r, dur: dur, power: power)) } }
     private func burst(_ p: Vec2, _ h: Float, _ c: F3, _ n: Int, speed: Float = 2.2, up: Float = 2.4, size: Int = 1, life: Float = 0.55, glow: Bool = false, dir: Float? = nil) {
-        for _ in 0..<min(n, room - bits.count) { let a = dir.map { $0 + r(-0.7, 0.7) } ?? r(0, 6.283), v = speed * r(0.35, 1), l = life * r(0.7, 1.2); bits.append(Bit(p: F3(Float(p.x), h, Float(p.y)), v: F3(cos(a) * v, up * r(0.4, 1.1), sin(a) * v), c: c * r(0.8, 1.15), size: max(0, min(2, size - (rng.chance(0.4) ? 1 : 0))), life: l, max: l, fall: 9, glow: glow, s: r(0.75, 1.1))) }
+        for _ in 0..<free(n) { let a = dir.map { $0 + r(-0.7, 0.7) } ?? r(0, 6.283), v = speed * r(0.35, 1), l = life * r(0.7, 1.2); bits.append(Bit(p: F3(Float(p.x), h, Float(p.y)), v: F3(cos(a) * v, up * r(0.4, 1.1), sin(a) * v), c: c * r(0.8, 1.15), size: max(0, min(2, size - (rng.chance(0.4) ? 1 : 0))), life: l, max: l, fall: 9, glow: glow, s: r(0.75, 1.1))) }
     }
     /// Scântei care urcă și se sting.
     private func sparks(_ p: Vec2, _ rad: Float, _ c: F3, _ n: Int, up: Float = 1.2, h: Float = 0.2) {
-        for _ in 0..<min(n, room - bits.count) { let a = r(0, 6.283), q = rad * r(0, 1), l = r(0.45, 0.95); bits.append(Bit(p: F3(Float(p.x) + cos(a) * q, h * r(0, 1.6), Float(p.y) + sin(a) * q), v: F3(r(-0.2, 0.2), up * r(0.6, 1.3), r(-0.2, 0.2)), c: c, size: 0, life: l, max: l, fall: -0.4, glow: true, s: r(0.7, 1.1))) }
+        for _ in 0..<free(n) { let a = r(0, 6.283), q = rad * r(0, 1), l = r(0.45, 0.95); bits.append(Bit(p: F3(Float(p.x) + cos(a) * q, h * r(0, 1.6), Float(p.y) + sin(a) * q), v: F3(r(-0.2, 0.2), up * r(0.6, 1.3), r(-0.2, 0.2)), c: c, size: 0, life: l, max: l, fall: -0.4, glow: true, s: r(0.7, 1.1))) }
     }
     private func number(_ p: Vec2, _ v: Double, _ c: F3, _ size: Float, bang: Bool = false) {
         guard v >= 0.5, pops.count < 8 else { return }

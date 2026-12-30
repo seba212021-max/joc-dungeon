@@ -80,6 +80,16 @@ final class WatchArtTests: XCTestCase {
         }
         let a = marks(0), c = marks(2); XCTAssertGreaterThan(a.0, 0); XCTAssertEqual(a.0, c.0); XCTAssertLessThan(c.1, a.1); XCTAssertLessThanOrEqual(c.2, 2)
     }
+    /// Treapta poate coborî în plină luptă: scânteile deja pornite trec atunci de noua limită, iar jocul merge mai departe.
+    func testQualityCanDropInTheMiddleOfAFight() {
+        let s = arena("forja", boss: true), d = WatchDirector(sim: s, info: info(s)); d.settle(d.view); var b = ThumbBot(seed: 4)
+        for k in 0..<1200 where s.outcome == .running {
+            d.tier = k / 20 % 4 - 1
+            s.step(1.0 / 60, b.input(s, 1.0 / 60)); var ev = s.drainEvents()
+            ev += (0..<6).map { (j: Int) -> SimEvent in SimEvent.hit(id: -1, pos: s.hero.pos + Vec2.fromAngle(Double(j)) * 1.2, amount: 1234, crit: true, element: j % 2 == 0 ? .fire : .lightning, heavy: true) }
+            d.step(1.0 / 60, ev)
+        }
+    }
     /// 60 de cadre din start; scad întâi efectele, apoi cadrele; pauzele nu se socotesc sacadări.
     func testPaceLowersQualityBeforeFrames() {
         var p = WatchPace(); XCTAssertEqual(p.step.fps, 60)
