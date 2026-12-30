@@ -62,7 +62,18 @@ final class ArenaScene: SKScene {
     private func applyTier() { let t = pace.step.tier, s = skin; director.tier = t; bodies?.each { $0.shader = s }; ground.shader = shaders.ground(t); pieces.forEach { $0.shader = shaders.ground(t) }; warm = 4 }
 
     // MARK: Cadru
+    // LABORATOR: un rând pe secundă în /tmp/vatra-cadre.txt
+    private var jN = 0, jT = 0.0, jCPU = 0.0, jGap = 0.0, jSim = 0.0, jLast = 0.0
+    private func jurnal(_ a: Double) {
+        let b = CACurrentMediaTime(); jCPU += b - a; jN += 1; if jLast > 0 { jGap = max(jGap, a - jLast) }; jLast = a
+        guard b - jT >= 1 else { return }
+        let l = sim.lesson
+        let r = String(format: "%.1f cadre %d in %.1f s, sim +%.2f, cpu/cadru %.1f ms, gol %.0f ms, lectia %d rest %.2f used %d, lucruri %d, treapta %d fps %d, inamici %d\n", Date().timeIntervalSince1970, jN, b - jT, sim.time - jSim, jCPU / Double(jN) * 1000, jGap * 1000, l?.step.rawValue ?? -1, l?.rest ?? -1, l?.used == true ? 1 : 0, director.items.count, pace.step.tier, pace.step.fps, sim.enemies.count)
+        if let f = fopen("/tmp/vatra-cadre.txt", "a") { fputs(r, f); fclose(f) }
+        jN = 0; jT = b; jCPU = 0; jGap = 0; jSim = sim.time
+    }
     override func update(_ now: TimeInterval) {
+        let j0 = CACurrentMediaTime(); defer { jurnal(j0) }
         if frozen { frames += 1; if frames < 5 { director.settle(span); draw(); MainActor.assumeIsolated { hud(1) } }; return }
         guard !asleep else { return }
         let gap = last == 0 ? 0 : now - last, dt = gap == 0 ? 1.0 / Double(pace.step.fps) : min(0.07, gap); last = now

@@ -40,14 +40,15 @@ fi; if pas 2; then
 # 2. atingeri adevărate, pe o instalare nouă
 touch_run() { # atingeri <jurnal>
   fresh; sim terminate "$P" $ID >/dev/null 2>&1; rm -rf "$OUT/atingeri.xcresult" "$OUT/atingeri"; local r=0
-  lim 900 xcodebuild -project App/Vatra.xcodeproj -scheme Proba -configuration Release -destination "id=$P" -derivedDataPath "$DD" -resultBundlePath "$OUT/atingeri.xcresult" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO test-without-building > "$OUT/$1.log" 2>&1 || r=1
+  lim 900 xcodebuild -project App/Vatra.xcodeproj -scheme Proba -configuration Release -destination "id=$P" -derivedDataPath "$DD" -resultBundlePath "$OUT/atingeri.xcresult" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -only-testing:VatraProbe/TouchTests/testWatchByTouch test-without-building > "$OUT/$1.log" 2>&1 || r=1
   grep -E 'error:|Test Case|\*\*' "$OUT/$1.log" | tail -20; xcrun xcresulttool export attachments --path "$OUT/atingeri.xcresult" --output-path "$OUT/atingeri" >/dev/null 2>&1; rm -rf "$OUT/atingeri.xcresult"; rm -f "$OUT"/atingeri/*.mp4 # filmările trec de limita GitHub
   return $r
 }
 # o mașină CI poate rămâne fără procesor câteva minute: ce pică e jucat încă o dată de la zero, iar prima încercare rămâne în jurnal
-if touch_run atingeri; then say "atingerile merg"
-else say "atingerile au picat o dată (atingeri-1.log), încă o încercare; încărcare: $(uptime)"; mv "$OUT/atingeri.log" "$OUT/atingeri-1.log"; rm -rf "$OUT/atingeri-1"; mv "$OUT/atingeri" "$OUT/atingeri-1" 2>/dev/null
-  if touch_run atingeri; then say "atingerile merg la a doua încercare"; else bad "proba cu atingeri"; fi; fi
+for k in $(seq 1 60); do l=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$l" -lt 12 ] && break; sleep 10; done; say "încărcare: $(uptime)"
+( for k in $(seq 1 60); do sleep 12; p=$(pgrep -f 'Vatra.app/Vatra' | head -1); echo "$(date +%s) $(uptime | sed 's/.*averages*: //') $(ps -Ao %cpu,comm -r | sed -n 2,6p | sed 's#/.*/##' | tr '\n' ';')" >> "$OUT/masina.txt"; [ -n "$p" ] && sample "$p" 2 -file "$OUT/sample-$(date +%s).txt" >/dev/null 2>&1; done ) & SP=$!
+touch_run atingeri && say merge || bad "proba cu atingeri"
+kill $SP; cp /tmp/vatra-cadre.txt "$OUT/cadre.txt"
 fi
 # 3. prima oră a unui jucător nou, apoi închidere forțată și repornire: nu se pierde nimic
 keep() { local a b; a=$(last "$P" $ID); sim terminate "$P" $ID; run "$P" $ID verifica && finish "$P" $ID verifica 120; b=$(last "$P" $ID); [ -n "$a" ] && [ "$a" = "$b" ] && say "$1: progresul e la loc după repornire" || bad "$1: după repornire „${b}”, era „${a}”"; }
