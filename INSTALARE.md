@@ -32,7 +32,7 @@ Ai nevoie de iPhone cu iOS 17 sau mai nou și, pentru ceas, de watchOS 10 sau ma
 irm https://raw.githubusercontent.com/seba212021-max/joc-dungeon/main/install.ps1 | iex
 ```
 
-Pe Desktop apare folderul **JocDungeon**, cu fișierul `JocDungeon.ipa`. Comanda ia mereu ultima versiune care a trecut toate verificările.
+Pe Desktop apare folderul **JocDungeon**, cu fișierul `JocDungeon.ipa`. Comanda ia mereu ultima versiune care a trecut toate verificările. Are aproximativ 650 MB (grafica ceasului e pregătită dinainte), deci descărcarea și instalarea, mai ales cea pe ceas, durează mai mult decât la versiunile vechi.
 
 ### Pasul 2. Pregătește PC-ul și telefonul
 

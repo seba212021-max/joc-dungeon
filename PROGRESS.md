@@ -42,6 +42,8 @@ Previzualizare: `relicva-<id>:zona`, `echip-<obiect>-<obiect>:zona` = luptă cu 
 ## Versiunea de ceas (criteriile din WATCH.md)
 Versiunea a intrat în `main` după o rulare completă verde pe ramura `ceas` (rularea 52635486502: teste, 143 de capturi pe 46 și 42 mm, proba jucată pe telefon și pe ceas, IPA). Reparațiile de la final și motivele lor: DECISIONS.md, rândurile cu matricele lămpilor și „Cel mult 220 de lucruri pe un cadru”.
 
+Publicată în **build-ul 60** (rularea 52696154368 pe `main`, totul verde: teste, capturi, proba cu atingeri pe telefon și pe ceasul de probă, IPA cu aplicația de ceas, instalarea pe Windows și pe Mac). Ultimele reparații: pauza răspunde și în numărătoarea de la revenire, și la o apăsare lungă.
+
 Rămâne de văzut doar pe un ceas adevărat: lista din WATCH.md.
 
 - [x] C1. WATCH.md, controale cu un deget, tutorial, ceasul de probă de pe iPhone. Build-ul 36 publicat; capturile privite la mărimea reală, pe 46 și 42 mm
