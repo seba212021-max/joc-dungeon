@@ -1,0 +1,11 @@
+pornire: viața 3, nivel 34, xp 418125, monede 34255, obiecte 173, relicve 18, ucideri 1301, adânc 11, versiune 6
+sesiune: activare 2, telefon instalat true, aproape true, în coadă 0 
+sesiune: activare 2, telefon instalat true, aproape true, în coadă 1 
+arena Arena galerii infern 1: reușită, 29 s de joc în 7 s, de trimis 4
+netrimise cu telefonul departe: 4
+sesiune: activare 2, telefon instalat true, aproape true, în coadă 0 
+sesiune: activare 2, telefon instalat true, aproape true, în coadă 1 
+sesiune: activare 2, telefon instalat true, aproape true, în coadă 0 
+telefonul a confirmat tot
+stare: viața 4, nivel 1, xp 0, monede 0, obiecte 9, relicve 18, ucideri 1309, adânc 11, versiune 6
+GATA offline

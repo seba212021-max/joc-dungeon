@@ -1,0 +1,6 @@
+pornire: viața 3, nivel 34, xp 418125, monede 34255, obiecte 173, relicve 18, ucideri 1301, adânc 11, versiune 6
+evenimente ratate de telefon înainte de renaștere: 27
+după renaștere: viața 4, nivel 1, xp 0, monede 0, obiecte 8, relicve 18, ucideri 1301, adânc 11, versiune 6
+legătură: viața 4, nivel 1, xp 0, monede 0, obiecte 8, relicve 18, ucideri 1301, adânc 11, versiune 6
+sesiune: activare 2, împerecheat true, ceas instalat true, aproape true 
+legătură: viața 4, nivel 1, xp 0, monede 0, obiecte 9, relicve 18, ucideri 1309, adânc 11, versiune 6

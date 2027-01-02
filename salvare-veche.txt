@@ -1,0 +1,3 @@
+pornire: viața 1, nivel 7, xp 10281, monede 322, obiecte 23, relicve 2, ucideri 0, adânc 0, versiune 6
+stare: viața 1, nivel 7, xp 10281, monede 322, obiecte 23, relicve 2, ucideri 0, adânc 0, versiune 6
+GATA verifica

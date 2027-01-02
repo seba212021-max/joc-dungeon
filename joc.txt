@@ -1,0 +1,10 @@
+pornire: viața 1, nivel 1, xp 0, monede 0, obiecte 3, relicve 1, ucideri 0, adânc 0, versiune 6
+tutorial: terminat în 15 s de joc
+meniuri: 24 cadre/s, cel mai lung cadru 566 ms, memorie 137 MB
+misiune drum galerii scanteie 1: reușită, 182 s de joc în 32 s, 42 cadre/s, cel mai lung cadru 163 ms, memorie 172 MB
+misiune drum cisterne scanteie 1: reușită, 178 s de joc în 37 s, 32 cadre/s, cel mai lung cadru 349 ms, memorie 189 MB
+misiune drum ocna scanteie 1: reușită, 157 s de joc în 29 s, 38 cadre/s, cel mai lung cadru 432 ms, memorie 192 MB
+meniuri: 33 cadre/s, cel mai lung cadru 416 ms, memorie 181 MB
+după prima oră: viața 1, nivel 4, xp 2069, monede 384, obiecte 5, relicve 6, ucideri 150, adânc 0, versiune 6
+stare: viața 1, nivel 4, xp 2069, monede 384, obiecte 5, relicve 6, ucideri 150, adânc 0, versiune 6
+GATA joc

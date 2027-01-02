@@ -1,0 +1,23 @@
+pornire: viața 1, nivel 4, xp 2069, monede 384, obiecte 5, relicve 6, ucideri 150, adânc 0, versiune 6
+salvare avansată: viața 3, nivel 33, xp 382875, monede 14250, obiecte 23, relicve 6, ucideri 0, adânc 0, versiune 6
+misiune drum galerii scanteie 2: reușită, 128 s de joc în 25 s, 27 cadre/s, cel mai lung cadru 219 ms, memorie 164 MB
+misiune drum cisterne flacara 2: reușită, 109 s de joc în 24 s, 25 cadre/s, cel mai lung cadru 451 ms, memorie 191 MB
+misiune drum ocna scanteie 2: reușită, 87 s de joc în 23 s, 19 cadre/s, cel mai lung cadru 262 ms, memorie 183 MB
+misiune drum forja flacara 2: reușită, 143 s de joc în 31 s, 23 cadre/s, cel mai lung cadru 156 ms, memorie 188 MB
+misiune drum bolta scanteie 2: reușită, 88 s de joc în 19 s, 27 cadre/s, cel mai lung cadru 151 ms, memorie 184 MB
+misiune drum ghetar flacara 2: reușită, 158 s de joc în 34 s, 24 cadre/s, cel mai lung cadru 287 ms, memorie 192 MB
+misiune drum stup scanteie 2: reușită, 110 s de joc în 21 s, 41 cadre/s, cel mai lung cadru 111 ms, memorie 184 MB
+misiune drum arhiva flacara 2: reușită, 197 s de joc în 38 s, 38 cadre/s, cel mai lung cadru 185 ms, memorie 191 MB
+misiune drum orologiu scanteie 2: reușită, 100 s de joc în 20 s, 35 cadre/s, cel mai lung cadru 151 ms, memorie 181 MB
+misiune drum inima flacara 2: pierdută, 81 s de joc în 18 s, 38 cadre/s, cel mai lung cadru 134 ms, memorie 190 MB
+misiune supravietuire galerii scanteie 2: reușită, 156 s de joc în 34 s, 32 cadre/s, cel mai lung cadru 259 ms, memorie 181 MB
+misiune escorta ocna scanteie 2: reușită, 70 s de joc în 14 s, 30 cadre/s, cel mai lung cadru 224 ms, memorie 183 MB
+misiune vanatoare bolta scanteie 2: reușită, 55 s de joc în 15 s, 28 cadre/s, cel mai lung cadru 236 ms, memorie 188 MB
+misiune labirint stup scanteie 2: reușită, 85 s de joc în 16 s, 40 cadre/s, cel mai lung cadru 189 ms, memorie 182 MB
+misiune bosi orologiu scanteie 2: reușită, 68 s de joc în 16 s, 44 cadre/s, cel mai lung cadru 167 ms, memorie 180 MB
+misiune adancul galerii scanteie 1: reușită, 360 s de joc în 92 s, 31 cadre/s, cel mai lung cadru 396 ms, memorie 181 MB
+meniuri: 22 cadre/s, cel mai lung cadru 362 ms, memorie 177 MB
+după renaștere: viața 4, nivel 1, xp 0, monede 0, obiecte 8, relicve 18, ucideri 1285, adânc 11, versiune 6
+meniuri: 33 cadre/s, cel mai lung cadru 217 ms, memorie 178 MB
+stare: viața 3, nivel 34, xp 417833, monede 34879, obiecte 170, relicve 18, ucideri 1285, adânc 11, versiune 6
+GATA tur
