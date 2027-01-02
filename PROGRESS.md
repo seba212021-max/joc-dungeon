@@ -57,3 +57,10 @@ Rămâne de văzut doar pe un ceas adevărat: lista din WATCH.md.
 - [x] C7. Performanță (60), Calitate (30), Economie și „Arată FPS” pe ceas; proba de memorie și procesor; comparația din aplicație trimisă. Scene de captură: `cal-<scenă>` = aceeași scenă în Calitate
 
 Capturile „înainte” sunt pe ramura `capturi-ceas-inainte`. Scene noi pe ceas: `lectie1`…`lectie5`, `gesturi`, `amintire`, `pauza`, `coroana`, `sfat`, `buton`, `deget` (pata de mărimea degetului), `lupta-<zonă>`, `boss-<zonă>`, `etaj`, câte una pentru fiecare pagină și mod (lista e în `scripts/ci-screenshots.sh`); pe iPhone, `ceas-<scenă>` deschide aceeași scenă în ceasul de probă.
+
+## Testele finale și folderul de pe PC (2 ianuarie 2027)
+- [x] **Build-ul 67** (rularea 53245507830 pe `main`, toate joburile verzi; `probleme.txt` gol, 143 de capturi). Fișierul publicat a fost descărcat și verificat: suma SHA-256, versiunea 67 în ambele aplicații, 110 imagini identice pe telefon și pe ceas, ceasul pentru arm64_32 și arm64.
+- [x] 176 de teste și 12.000 de misiuni jucate de bot, fără blocaj.
+- [x] `pc.ps1`: jocul, codul și pașii de instalare într-un folder gol; testat pe Windows (jobul `pc`).
+- [x] `INTEGRARE.md`: note pentru o aplicație cu mai multe jocuri. Îmbinarea se face separat.
+- Neîncercat: instalarea pe un iPhone și un Apple Watch adevărate. Semnarea cu biblioteca din WatchBridge nu a fost probată; i-am citit doar codul.

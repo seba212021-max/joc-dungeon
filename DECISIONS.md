@@ -120,3 +120,6 @@
 - Obiectivul și lecțiile stau în coloana din stânga, sub viață; mijlocul ecranului rămâne liber pentru luptă. Butoanele se estompează când au un dușman în spate.
 - Numerele de daune caută un loc liber; când nu mai e niciunul, se adună în ultimul.
 - La cererea utilizatorului, toate textele din joc au trecut în engleză (telefon, ceas, VoiceOver, date), fără opțiune de limbă. ID-urile din date și din salvări au rămas aceleași, deci progresul vechi se deschide neschimbat. Numele VATRA și eroul Iscar au rămas. Documentele, instalarea și jurnalele probelor sunt tot în română.
+- Numărul versiunii din ambele aplicații este numărul rulării din CI. Înainte era mereu 1, iar ceasul putea păstra desenul vechi al eroului după o actualizare.
+- `pc.ps1` nu descarcă WatchBridge, doar trimite la pagina lui: e un program nesemnat, făcut de altcineva, și alegerea rămâne a utilizatorului.
+- Botul de test încheie camera cu ultima vatră înainte să se întoarcă la ucenic. Cele două misiuni care nu se terminau erau din cauza lui; jocul nu s-a schimbat.
