@@ -6,7 +6,7 @@ Alege după calculatorul tău:
 | --- | --- | --- | --- |
 | [Windows](#a-windows) | Jocul pe iPhone. Aplicația de ceas, **experimental** | 7 zile, apoi reînnoiești | 0 |
 | [Mac cu Xcode](#b-mac-cu-xcode) | Jocul pe iPhone și pe ceas | 7 zile, apoi reînnoiești | 0 |
-| [TestFlight](#c-testflight) | Jocul pe iPhone și pe ceas, fără cablu | până la 90 de zile pe build | 99 USD pe an |
+| [TestFlight](#c-testflight) | Jocul pe iPhone, fără cablu. **Nu și pe ceas** în forma de acum | până la 90 de zile pe build | 99 USD pe an |
 
 **Ce nu a fost verificat:** jocul a fost compilat și pornit doar în simulatoarele Apple. Pașii cu un telefon și un ceas real nu au putut fi încercați de aici. Uneltele de mai jos sunt făcute de alte persoane, nu de Apple și nici de noi.
 
@@ -40,7 +40,7 @@ Pe Desktop apare folderul **JocDungeon**, cu fișierul `JocDungeon.ipa`. Comanda
 irm https://raw.githubusercontent.com/seba212021-max/joc-dungeon/main/pc.ps1 | iex
 ```
 
-În folder apar `Joc` (fișierul `JocDungeon.ipa`), `Proiect` (tot codul, cu imaginile ceasului), `CITESTE.txt` și legătura „Pasii urmatori”. Comanda nu scrie peste nimic: dacă folderul nu e gol, se oprește. Îți trebuie 2 GB liberi.
+În folder apar `Joc` (fișierul `JocDungeon.ipa`), `Proiect` (tot codul, cu imaginile ceasului), `CITESTE.txt` (pe scurt, instalarea pe telefon și pe ceas) și legătura „Pasii urmatori”. Dacă vrei să pui jocul într-o aplicație cu mai multe jocuri, citește `Proiect\INTEGRARE.md`. Comanda nu scrie peste nimic: dacă folderul nu e gol, se oprește. Îți trebuie 2 GB liberi.
 
 ### Pasul 2. Pregătește PC-ul și telefonul
 
@@ -60,17 +60,26 @@ iPASide scoate aplicația de ceas dacă nu alegi altceva în opțiunile avansate
 
 ### Pasul 3, varianta 2: iPhone și Apple Watch (EXPERIMENTAL)
 
-> **Experimental.** Folosește [WatchBridge](https://github.com/AdminZachary/WatchBridge), un proiect neoficial al comunității. Autorul spune că a încercat drumul complet pe dispozitive reale, dar și că fiecare combinație de iOS și watchOS trebuie testată. Noi nu am putut încerca. Autorul nu precizează dacă merge cu un Apple ID gratuit. Dacă nu merge, jocul de pe iPhone rămâne întreg și fără ceas.
+> **Experimental.** Folosește [WatchBridge](https://github.com/AdminZachary/WatchBridge), un proiect neoficial al comunității. Autorul spune că a încercat drumul complet pe dispozitive reale, dar și că fiecare combinație de iOS și watchOS trebuie testată. Noi nu am putut încerca. Codul lui ține cont de conturile gratuite (7 zile, 3 aplicații), dar autorul nu spune clar că a încercat ceasul cu un astfel de cont. Am citit codul: structura și identificatorii jocului trec de verificările lui, iar transferul pe ceas nu are o limită de mărime sau de timp total. Dacă nu merge, jocul de pe iPhone rămâne întreg și fără ceas.
 
 Îți trebuie Windows 10 (22H2) sau Windows 11, un cablu și **un singur** Apple Watch asociat cu iPhone-ul.
+
+**Înainte să începi, ca transferul să meargă repede:**
+
+- Ține iPhone-ul pe cablu, nu pe Wi-Fi: programul renunță la copierea prin Wi-Fi pe iPhone după 5 minute.
+- Pornește Wi-Fi pe iPhone și pe ceas, în aceeași rețea. Aplicația de ceas are 334 MB. La autor, 200 MB au durat puțin peste 2 minute prin Wi-Fi și 14 minute prin Bluetooth; pentru noi înseamnă cam 4 minute sau cam 25 de minute.
+- Pune ceasul pe încărcător, deblocat și lângă iPhone, și lasă-l așa până la final.
+- Ai nevoie de cel puțin 2 GB liberi pe iPhone și 1 GB pe ceas.
 
 1. Din [pagina de versiuni](https://github.com/AdminZachary/WatchBridge/releases/latest) descarcă `watchbridge-windows.zip`. Dezarhivează-l și pornește `WatchBridge.exe`. Programul nu e semnat, deci Windows poate avertiza.
 2. Conectează iPhone-ul prin cablu și alege-l în program.
 3. Asociază ceasul din program și confirmă pe ceas că ai încredere. Cere apoi activarea comutatorului **Developer Mode**.
 4. Pe ceas: **Configurări > Intimitate și securitate > Mod dezvoltator** (Settings > Privacy & Security > Developer Mode). Pornește-l, repornește ceasul și confirmă.
 5. În program apasă **Check again**.
-6. Conectează-te cu Apple ID-ul, alege `JocDungeon.ipa` din folderul de pe Desktop și pornește semnarea și instalarea. Programul pune întâi jocul pe iPhone, apoi aplicația pe ceas.
+6. Conectează-te cu Apple ID-ul, alege `JocDungeon.ipa` (din folderul `JocDungeon` de pe Desktop sau din `Joc`, dacă ai pus și codul) și pornește semnarea și instalarea. Programul pune întâi jocul pe iPhone, apoi aplicația pe ceas.
 7. Continuă cu Pasul 4, apoi deschide **Vatra** pe ceas.
+
+Dacă programul spune că rezultatul nu e confirmat, uită-te întâi pe ceas: jocul poate fi deja instalat. Reînnoirea automată din program e doar pentru iPhone. La 7 zile repeți pasul 6 pentru ceas, fără să ștergi jocul.
 
 **Sideloadly** e o altă unealtă cunoscută pentru Windows. Am găsit relatări că scoate aplicația de ceas la instalare și nu i-am putut verifica pagina oficială, deci nu o recomandăm pentru ceas.
 
@@ -113,7 +122,9 @@ Cea mai comodă variantă pentru folosire lungă și pentru prieteni, dar cere *
 
 1. Înscrie-te în program și creează aplicația în App Store Connect, cu identificatorul tău (`VATRA_ID`, vezi B5).
 2. În Xcode: **Product > Archive**, apoi **Distribute App > TestFlight**.
-3. Instalează aplicația **TestFlight** pe iPhone și acceptă invitația. Aplicația de ceas vine în același pachet.
+3. Instalează aplicația **TestFlight** pe iPhone și acceptă invitația.
+
+**Pentru ceas nu merge acum:** Apple primește în App Store Connect doar aplicații de ceas [sub 75 MB](https://developer.apple.com/help/app-store-connect/reference/maximum-build-file-sizes/), iar a noastră are 334 MB, din cauza graficii pregătite dinainte. Ar trebui făcută o variantă mai mică. Instalarea prin cablu (A și B) nu trece prin această limită.
 
 Un build TestFlight expiră după 90 de zile. Poți invita până la 100 de colegi din echipă și [până la 10.000 de testeri externi](https://developer.apple.com/testflight/). Pentru cei externi, Apple verifică întâi primul build.
 
@@ -130,9 +141,9 @@ Un build TestFlight expiră după 90 de zile. Poți invita până la 100 de cole
 | Eroare despre App ID-uri sau numărul de aplicații | Ai atins limita contului gratuit. Șterge o altă aplicație instalată așa sau așteaptă 7 zile. |
 | Progresul de pe ceas nu apare pe telefon | Deschide jocul pe ambele, cu telefonul aproape. Câștigurile rămân salvate pe ceas până le confirmă telefonul. |
 
-## Surse, verificate pe 28 decembrie 2026
+## Surse, verificate pe 28 decembrie 2026 (WatchBridge și limita pentru ceas: 2 ianuarie 2027)
 
-- [WatchBridge: cerințe, pași, limite](https://github.com/AdminZachary/WatchBridge) (versiunea 0.1.9)
+- [WatchBridge: cerințe, pași, limite](https://github.com/AdminZachary/WatchBridge) (versiunea 0.1.10 din cod; [transferul pe ceas, cu duratele măsurate](https://github.com/AdminZachary/WatchBridge/blob/main/docs/watch-install-transfer.md))
 - [iPASide: cerințe, pași, limite, aplicații de ceas](https://github.com/pwnapplehat/iPASide) (versiunea 1.3.0)
 - [Apple: ce poate face un cont gratuit](https://developer.apple.com/support/compare-memberships/)
 - [Apple: costul programului](https://developer.apple.com/programs/whats-included/) și [TestFlight](https://developer.apple.com/testflight/)

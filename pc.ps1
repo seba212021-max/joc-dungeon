@@ -80,7 +80,18 @@ function Copy-JocDungeon {
             "VATRA, $versiune", '',
             'Joc\JocDungeon.ipa   jocul pentru iPhone, cu aplicatia de Apple Watch inauntru',
             'Proiect\             tot codul din care e facut, cu imaginile ceasului',
-            'Pasii urmatori       cum pui jocul pe telefon si pe ceas', '',
+            'Proiect\INTEGRARE.md cum il pui intr-o aplicatie cu mai multe jocuri',
+            'Pasii urmatori       ghidul intreg de instalare, pe internet (si in Proiect\INSTALARE.md)', '',
+            'INSTALAREA PE IPHONE SI PE CEAS, PE SCURT',
+            '1. Instaleaza Apple Devices din Microsoft Store.',
+            '2. Descarca watchbridge-windows.zip de la https://github.com/AdminZachary/WatchBridge/releases/latest si porneste WatchBridge.exe.',
+            '   Este un program neoficial, facut de altcineva. Cu ceasul nostru nu a putut fi incercat.',
+            '3. Leaga iPhone-ul prin cablu. Porneste Wi-Fi pe iPhone si pe ceas. Pune ceasul pe incarcator, deblocat, langa iPhone.',
+            '4. In program: alege iPhone-ul, asociaza ceasul, cere Developer Mode. Pe ceas: Settings > Privacy & Security > Developer Mode, apoi repornire.',
+            '5. In program: Check again, conecteaza-te cu Apple ID-ul tau, alege Joc\JocDungeon.ipa si instaleaza.',
+            '   Pe ceas se copiaza 334 MB: cateva minute prin Wi-Fi, cam 25 de minute prin Bluetooth.',
+            '6. Pe iPhone: Settings > General > VPN & Device Management > Apple ID-ul tau > Trust, apoi porneste Developer Mode si acolo.',
+            'Cu un Apple ID gratuit, jocul merge 7 zile; apoi repeti pasul 5 peste cel vechi, fara sa-l stergi.', '',
             'Jocul ruleaza pe iPhone si pe Apple Watch, nu pe Windows.')
 
         New-Item -ItemType Directory -Force -Path $folder | Out-Null
