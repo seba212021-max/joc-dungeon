@@ -108,8 +108,9 @@ public struct Bot {
             let last = s.dungeon.objects.last { $0.kind == .hearth }
             // ucenicul nu pornește cât are dușmani lângă el
             if let e = s.enemies.filter({ $0.alive && $0.state != .asleep && $0.pos.distance(a.pos) < 6.2 }).min(by: { $0.pos.distance(s.hero.pos) < $1.pos.distance(s.hero.pos) }) { return reach(e) }
-            if a.pos.distance(s.hero.pos) > 4.5 { return a.pos.tile }
+            // camera ultimei vetre se curăță înainte de întoarcerea la ucenic, altfel botul se răzgândește la fiecare pas între cei doi
             if let l = last, a.pos.distance(l.pos) < 5, let e = s.enemies.filter({ $0.room == l.room }).min(by: { $0.pos.distance(s.hero.pos) < $1.pos.distance(s.hero.pos) }) { return reach(e) }
+            if a.pos.distance(s.hero.pos) > 4.5 { return a.pos.tile }
             if let l = last { return l.pos.distance(s.hero.pos) < 2 ? a.pos.tile : l.pos.tile }
         }
         case .vanatoare: if let e = s.enemies.filter({ $0.target2 }).min(by: { dist($0.pos) < dist($1.pos) }) { return reach(e) }

@@ -34,6 +34,14 @@ irm https://raw.githubusercontent.com/seba212021-max/joc-dungeon/main/install.ps
 
 Pe Desktop apare folderul **JocDungeon**, cu fișierul `JocDungeon.ipa`. Comanda ia mereu ultima versiune care a trecut toate verificările. Are aproximativ 650 MB (grafica ceasului e pregătită dinainte), deci descărcarea și instalarea, mai ales cea pe ceas, durează mai mult decât la versiunile vechi.
 
+**Vrei și tot codul, nu doar jocul?** Fă un folder gol oriunde pe PC și rulează comanda aceasta. Îți cere folderul: îl tragi cu mouse-ul în fereastră și apeși Enter.
+
+```powershell
+irm https://raw.githubusercontent.com/seba212021-max/joc-dungeon/main/pc.ps1 | iex
+```
+
+În folder apar `Joc` (fișierul `JocDungeon.ipa`), `Proiect` (tot codul, cu imaginile ceasului), `CITESTE.txt` și legătura „Pasii urmatori”. Comanda nu scrie peste nimic: dacă folderul nu e gol, se oprește. Îți trebuie 2 GB liberi.
+
 ### Pasul 2. Pregătește PC-ul și telefonul
 
 1. Instalează **Apple Devices** din Microsoft Store (sau iTunes). De aici vine legătura prin cablu.
