@@ -119,11 +119,13 @@ jobs:
       - name: Build dispozitiv + IPA
         run: |
           set -o pipefail
-          xcodebuild -project App/Vatra.xcodeproj -scheme Vatra -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/dev CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build-dev.log | grep -E 'error:|BUILD|\*\*' || { tail -60 build-dev.log; exit 1; }
+          # numărul rulării e numărul versiunii: eroul desenat și păstrat de ceas se reface la fiecare actualizare
+          xcodebuild -project App/Vatra.xcodeproj -scheme Vatra -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/dev CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER build 2>&1 | tee build-dev.log | grep -E 'error:|BUILD|\*\*' || { tail -60 build-dev.log; exit 1; }
           mkdir -p build/ipa/Payload && cp -R build/dev/Build/Products/Release-iphoneos/Vatra.app build/ipa/Payload/
           (cd build/ipa && zip -qry ../../JocDungeon.ipa Payload)
           unzip -l JocDungeon.ipa > ipa.txt
           grep 'Payload/Vatra.app/Watch/VatraWatch.app/VatraWatch$' ipa.txt || { echo 'Aplicația de ceas lipsește din IPA'; cat ipa.txt; exit 1; }
+          for a in Vatra.app Vatra.app/Watch/VatraWatch.app; do v=$(plutil -extract CFBundleVersion raw "build/ipa/Payload/$a/Info.plist"); echo "$a: versiunea $v"; [ "$v" = "$GITHUB_RUN_NUMBER" ] || exit 1; done
           # imaginile ceasului au ajuns în ambele aplicații
           for a in Vatra.app Vatra.app/Watch/VatraWatch.app; do n=$(ls "build/ipa/Payload/$a" | grep -c '\.vatra$'); echo "$a: $n imagini"; [ "$n" -gt 60 ] || exit 1; done
           du -sh build/ipa/Payload/Vatra.app build/ipa/Payload/Vatra.app/Watch/VatraWatch.app; ls -la JocDungeon.ipa
@@ -185,6 +187,10 @@ jobs:
           Stop-Process $p
           if ($e -notlike 'Fisierul descarcat este incomplet*') { throw "Mesaj neasteptat: $e" }
           if (Test-Path $env:JOC_FOLDER) { throw 'A scris un fisier neverificat' }
+  pc:
+    needs: publicare
+    permissions: { contents: read }
+    uses: ./.github/workflows/pc.yml
   mac:
     needs: publicare
     runs-on: macos-26

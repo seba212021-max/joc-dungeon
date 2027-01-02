@@ -1,0 +1,71 @@
+# pc.ps1 pe un Windows adevărat: tot jocul și tot codul într-un folder gol
+name: PC
+on:
+  push:
+    paths: [pc.ps1, .github/workflows/pc.yml]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  folder:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env: { JOC_FARA_DESCHIDERE: '1' }
+    steps:
+      - name: Codul de referință, fără schimbarea capetelor de linie
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          $v = gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName
+          "VERSIUNE=$v" >> $env:GITHUB_ENV
+          git clone -q --depth 1 --branch $v "https://github.com/$env:GITHUB_REPOSITORY" "$env:RUNNER_TEMP\referinta" 2>$null
+          git -C "$env:RUNNER_TEMP\referinta" log -1 --oneline
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - name: Comanda, cu folderul tras în fereastră (Windows PowerShell 5.1)
+        shell: pwsh
+        run: |
+          $f = Join-Path $env:RUNNER_TEMP 'Jocul meu, ăsta'; New-Item -ItemType Directory $f | Out-Null
+          "`"$f`"" | powershell -NoProfile -Command "[Console]::InputEncoding = [Text.Encoding]::UTF8; irm https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/pc.ps1 | iex"
+          if ($LASTEXITCODE) { throw 'Comanda a picat' }
+          Get-ChildItem $f -Force; Get-Content "$f\CITESTE.txt"
+          if ((Get-ChildItem $f -Force).Count -ne 4) { throw 'Alte fișiere decât trebuie' }
+          if ((Get-Content "$f\CITESTE.txt" -First 1) -ne "VATRA, $env:VERSIUNE") { throw 'Altă versiune' }
+          if (Get-ChildItem $env:RUNNER_TEMP -Force -Filter '.vatra-*') { throw 'A rămas folderul de lucru' }
+      - name: Codul e același, fișier cu fișier, iar imaginile ceasului sunt la loc
+        shell: pwsh
+        run: |
+          $p = Join-Path $env:RUNNER_TEMP 'Jocul meu, ăsta\Proiect'; $r = "$env:RUNNER_TEMP\referinta"; $n = 0
+          foreach ($c in git -C $r -c core.quotepath=off ls-files) { if ((Get-FileHash "$p\$c").Hash -ne (Get-FileHash "$r\$c").Hash) { throw "Diferit: $c" }; $n++ }
+          $a = Get-ChildItem "$p\App\Shared\Ceas\Atlas"; $t = (Get-ChildItem $p -Recurse -File -Force).Count
+          "$n fișiere de cod identice, $($a.Count) imagini de ceas, $t fișiere în total"
+          if ($t -ne $n + $a.Count) { throw 'Fișiere în plus sau în minus' }
+      - name: Un folder care nu e gol, un fișier, nimic ales
+        shell: powershell
+        run: |
+          $s = irm https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/pc.ps1
+          function Pica($folder, $mesaj) { $env:JOC_FOLDER = $folder; $e = $null; try { iex $s } catch { $e = $_.Exception.Message }; if ($e -notlike $mesaj) { throw "Mesaj neasteptat: $e" } }
+          $d = Join-Path $env:RUNNER_TEMP 'plin'; New-Item -ItemType Directory $d | Out-Null; Set-Content "$d\al meu.txt" 'x'
+          Pica $d 'Folderul nu e gol*'; Pica "$d\al meu.txt" 'Ai ales un fisier*'; Pica 'ceva' 'Nu inteleg folderul*'; Pica 'C:\' '*'
+          if ((Get-ChildItem $d -Force).Count -ne 1) { throw 'A atins folderul plin' }
+      - name: Descărcare eșuată și fișier stricat, folderul rămâne gol (PowerShell 7)
+        shell: pwsh
+        run: |
+          $s = irm https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/pc.ps1
+          $env:JOC_FOLDER = Join-Path $env:RUNNER_TEMP 'gol'; New-Item -ItemType Directory $env:JOC_FOLDER | Out-Null
+          $d = Join-Path $env:RUNNER_TEMP 'stricat'; New-Item -ItemType Directory $d | Out-Null
+          Set-Content "$d\JocDungeon.ipa" 'gresit'; Set-Content "$d\cod.zip" 'gresit'; Set-Content "$d\JocDungeon.ipa.sha256" ('0' * 64)
+          $p = Start-Process python -ArgumentList '-m','http.server','8765','--directory',$d -PassThru -WindowStyle Hidden; Start-Sleep 4
+          foreach ($t in @('http://127.0.0.1:8765/nimic', 'Nu am putut descarca*'), @('http://127.0.0.1:8765', 'Fisierul descarcat este incomplet*')) {
+            $env:JOC_SURSA = $t[0]; $e = $null; try { iex $s } catch { $e = $_.Exception.Message }
+            if ($e -notlike $t[1]) { throw "Mesaj neasteptat: $e" }
+            if (Get-ChildItem $env:JOC_FOLDER -Force) { throw 'Folderul nu a ramas gol' }
+            if (Get-ChildItem $env:RUNNER_TEMP -Force -Filter '.vatra-*') { throw 'A ramas folderul de lucru' }
+          }
+          Stop-Process $p
+      - name: Al doilea drum întreg, în PowerShell 7, într-un folder care nu există încă
+        shell: pwsh
+        run: |
+          $env:JOC_FOLDER = Join-Path $env:RUNNER_TEMP 'Jocuri\Vatra'
+          irm https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/pc.ps1 | iex
+          if (-not (Test-Path "$env:JOC_FOLDER\Proiect\App\Vatra.xcodeproj\project.pbxproj")) { throw 'Lipsește proiectul' }

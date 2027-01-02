@@ -68,6 +68,8 @@ phone() {
   [[ "${SCURT:-}" == *aer* ]] && for s in 71-aer0:lupta:cisterne:0 72-aer2:lupta:cisterne:1 73-aer0:lupta:galerii:0 74-aer2:lupta:galerii:1; do
     IFS=: read -r n d z k <<<"$s"; go "$P" "$n" $id -demo "$d" -zona "$z" -aer "$k" || continue; sleep 4; shot "$P" "$OUT/iphone-$n.png"; say "iPhone: $n"
   done
+  # doar la cerere (nume „repetat”): prima lecție din ceasul de probă, pornită de șase ori și privită la 2, 5, 10 și 20 s
+  [[ "${SCURT:-}" == *repetat* ]] && for k in 1 2 3 4 5 6; do go "$P" "lectie-$k" $id -demo ceas-lectie3 || continue; for t in 2 5 10 20; do sleep $((t == 2 ? 2 : t / 2)); shot "$P" "$OUT/iphone-75-lectie-$k-$t.png"; done; say "iPhone: lecția $k"; done
   [ -n "${SCURT:-}" ] && return 0
   # ceasul de probă de pe telefon
   for s in 58-ceas-lectie:ceas-lectie3 59-ceas-lupta:ceas-arena 60-ceas-meniu:ceas-meniu; do
